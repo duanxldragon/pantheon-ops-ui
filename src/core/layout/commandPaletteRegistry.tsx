@@ -31,6 +31,8 @@ export function CommandAndOverlayHost({
   onConfirm,
   onNavigate,
   onNotifyToast,
+  onLockScreen,
+  onLogout,
   notifications,
   onMarkAllRead,
   onMarkRead,
@@ -41,6 +43,8 @@ export function CommandAndOverlayHost({
   onConfirm: () => void;
   onNavigate: (v: View) => void;
   onNotifyToast: (title: string, desc: string) => void;
+  onLockScreen: () => void;
+  onLogout: () => void;
   notifications: NotificationItem[];
   onMarkAllRead: () => void;
   onMarkRead: (id: string) => void;
@@ -99,6 +103,36 @@ export function CommandAndOverlayHost({
           onClose();
         },
       },
+      {
+        id: 'cmd-profile',
+        group: '快捷命令',
+        title: '打开个人中心',
+        subtitle: '查看操作员资料、MFA 与安全会话设置',
+        action: () => {
+          onNavigate('profile');
+          onClose();
+        },
+      },
+      {
+        id: 'cmd-lock',
+        group: '快捷命令',
+        title: '锁定当前控制台屏幕',
+        subtitle: '离开工位时临时保护当前变更会话',
+        action: () => {
+          onClose();
+          onLockScreen();
+        },
+      },
+      {
+        id: 'cmd-logout',
+        group: '快捷命令',
+        title: '退出登录（查看登录页）',
+        subtitle: '返回 Pantheon Ops 统一认证登录页',
+        action: () => {
+          onClose();
+          onLogout();
+        },
+      },
     ];
 
     const pageEntries: CommandEntry[] = (Object.keys(viewTitles) as View[]).map((v) => ({
@@ -113,7 +147,7 @@ export function CommandAndOverlayHost({
     }));
 
     return [...base, ...pageEntries];
-  }, [onClose, onNavigate, onOpen]);
+  }, [onClose, onLockScreen, onLogout, onNavigate, onOpen]);
 
   const filteredCommands = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

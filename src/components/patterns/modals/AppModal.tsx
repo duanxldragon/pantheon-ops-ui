@@ -7,7 +7,7 @@ export interface AppModalProps {
   subtitle?: React.ReactNode;
   onCancel?: () => void;
   footer?: React.ReactNode;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
   children: React.ReactNode;
 }
@@ -24,19 +24,23 @@ const AppModal: React.FC<AppModalProps> = ({
 }) => {
   if (!visible) return null;
 
-  const sizeClass =
-    size === 'sm' ? 'confirm-dialog' : size === 'lg' ? 'quick-modal' : 'quick-modal';
+  const sizeClassMap: Record<NonNullable<AppModalProps['size']>, string> = {
+    sm: 'app-modal app-modal--sm',
+    md: 'app-modal app-modal--md',
+    lg: 'app-modal app-modal--lg',
+    xl: 'app-modal app-modal--xl',
+  };
 
   return (
     <div className="overlay-scrim" onMouseDown={onCancel}>
       <section
-        className={className ? `${sizeClass} ${className}` : sizeClass}
+        className={className ? `${sizeClassMap[size]} ${className}` : sizeClassMap[size]}
         role="dialog"
         aria-modal="true"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {(title || onCancel) && (
-          <header className="flex items-start justify-between gap-3">
+          <header className="app-modal__header">
             <div className="min-w-0 flex-1">
               {title ? <h2>{title}</h2> : null}
               {subtitle ? <p>{subtitle}</p> : null}
@@ -48,8 +52,8 @@ const AppModal: React.FC<AppModalProps> = ({
             ) : null}
           </header>
         )}
-        {children}
-        {footer ? <footer>{footer}</footer> : null}
+        <div className="app-modal__body">{children}</div>
+        {footer ? <footer className="app-modal__footer">{footer}</footer> : null}
       </section>
     </div>
   );

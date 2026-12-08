@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Check, Database, ExternalLink, Focus, Server } from 'lucide-react';
-import { PageContainer, ScaledDagStage } from '../../../components';
+import { AlertTriangle, Check, Copy, Database, ExternalLink, Focus, Server, Terminal } from 'lucide-react';
+import { AppDrawer, PageContainer, ScaledDagStage } from '../../../components';
 import type { Overlay, View } from '../../../core/router/types';
 import { StatusBadge } from '../shared';
 
@@ -37,6 +37,8 @@ const ServiceTopologyCanvas: React.FC<{
   const [focusAbnormal, setFocusAbnormal] = useState(false);
   const [timeWindow, setTimeWindow] = useState('最近 30 分钟');
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [runbookOpen, setRunbookOpen] = useState(false);
+  const [runbookChecks, setRunbookChecks] = useState<string[]>(['已确认 v2.7.1 发布变更时间与错误拐点吻合']);
   const [layers, setLayers] = useState<Record<string, boolean>>({
     service: true,
     deploy: true,
@@ -55,6 +57,15 @@ const ServiceTopologyCanvas: React.FC<{
   const isNodeVisible = (n: TopoNodeDef) => layers[n.layer];
   const isNodeDimmed = (n: TopoNodeDef) =>
     focusAbnormal && n.state === 'ok' && n.id !== 'order-api' && n.id !== 'traffic';
+
+  const copyCommand = async (cmd: string) => {
+    try {
+      await navigator.clipboard.writeText(cmd);
+    } catch {
+      // clipboard fallback
+    }
+    onToast('已复制诊断命令', cmd);
+  };
 
   return (
     <PageContainer>
@@ -81,7 +92,7 @@ const ServiceTopologyCanvas: React.FC<{
           <button
             type="button"
             className="btn"
-            onClick={() => onToast('已打开支付故障 Runbook', '包含连接池诊断脚本与回滚前置检查')}
+            onClick={() => setRunbookOpen(true)}
           >
             查看运行手册
           </button>
@@ -382,6 +393,91 @@ const ServiceTopologyCanvas: React.FC<{
           ))}
         </div>
       </div>
+
+      <AppDrawer
+        visible={runbookOpen}
+        width="lg"
+        title="Runbook · 支付连接池耗尽应急预案"
+        subtitle="SOP-PAY-014 · 适用于 payment-service / payment-db 连接数打满"
+        onClose={() => setRunbookOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn btn-sm" onClick={() => setRunbookOpen(false)}>
+              关闭
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setRunbookOpen(false);
+                onOverlay('deployConfirm');
+              }}
+            >
+              执行回滚至 v2.7.0
+            </button>
+          </>
+        }
+      >
+        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
+          <div className="insight-box danger m-0">
+            <strong>核心止血原则</strong>
+            <p className="mt-1">当前 5xx 错误率超过 15% 且连接池持续满载，优先回滚镜像至稳定版本 v2.7.0，再排查慢 SQL 或参数变更。</p>
+          </div>
+
+          <div className="panel p-3.5">
+            <strong className="block text-[13px] mb-2">应急排查核验清单</strong>
+            <div className="flex flex-col gap-2">
+              {[
+                '已确认 v2.7.1 发布变更时间与错误拐点吻合',
+                '已检查 payment-db 活跃线程及长事务锁等待',
+                '已保留异常 Pod (payment-7d9f) 现场堆栈日志',
+              ].map((step) => (
+                <label key={step} className="flex items-start gap-2.5 text-[12.5px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 w-4 h-4 accent-[var(--primary)]"
+                    checked={runbookChecks.includes(step)}
+                    onChange={() =>
+                      setRunbookChecks((prev) =>
+                        prev.includes(step) ? prev.filter((x) => x !== step) : [...prev, step],
+                      )
+                    }
+                  />
+                  <span>{step}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="panel p-3.5">
+            <strong className="block text-[13px] mb-2">标准诊断命令</strong>
+            <div className="flex flex-col gap-2">
+              {[
+                { label: '查看崩溃 Pod 日志', cmd: 'kubectl logs -n prod pod/payment-7d9f --previous --tail=120' },
+                { label: '检查连接池活跃会话', cmd: "mysql -h 10.24.8.12 -e 'SHOW FULL PROCESSLIST;'" },
+              ].map((item) => (
+                <div key={item.label} className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e6ebf2]">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[12px] font-medium text-[#475467] flex items-center gap-1.5">
+                      <Terminal size={13} />
+                      {item.label}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => copyCommand(item.cmd)}
+                    >
+                      <Copy size={13} />
+                      复制
+                    </button>
+                  </div>
+                  <code className="block text-[11.5px] mono text-[#151e2e] break-all">{item.cmd}</code>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </AppDrawer>
     </PageContainer>
   );
 };

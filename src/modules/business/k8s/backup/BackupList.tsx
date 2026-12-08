@@ -1,38 +1,140 @@
-import React, { useState } from 'react';
-import { PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
-import { BusinessPageHeader, MetricCardGrid, StatusBadge } from '../../shared';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Download } from 'lucide-react';
+import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
+import type { View } from '../../../../core/router/types';
+import {
+  BusinessPageHeader,
+  DataExportModal,
+  DetailAuditDrawer,
+  MetricCardGrid,
+  ResourceFormModal,
+  StatusBadge,
+} from '../../shared';
+import { ClusterContextBar } from '../shared/ClusterContextBar';
+import { useK8sClusters } from '../shared/K8sClusterContext';
+
+interface BackupPlanDef {
+  cluster: string;
+  name: string;
+  freq: string;
+  latest: string;
+  baseState: '已验证' | '待演练' | '不可用';
+}
+
+interface SnapshotRecord {
+  time: string;
+  id: string;
+  size: string;
+  status: string;
+  tone: 'ok' | 'warn';
+}
 
 const BackupList: React.FC<{
+  onView?: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onToast }) => {
+}> = ({ onView, onToast }) => {
+  const { activeCluster } = useK8sClusters();
   const [onlyRisk, setOnlyRisk] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState('payment-prod');
   const [verifiedMap, setVerifiedMap] = useState<Record<string, boolean>>({});
+  const [planDefs, setPlanDefs] = useState<BackupPlanDef[]>([
+    { cluster: 'prod-k3s', name: 'order-prod', freq: '每小时', latest: '14:00', baseState: '已验证' },
+    { cluster: 'prod-k3s', name: 'payment-prod', freq: '每 30 分钟', latest: '14:00', baseState: '待演练' },
+    { cluster: 'prod-k3s', name: 'observability', freq: '每天 02:00', latest: '02:00', baseState: '已验证' },
+    { cluster: 'prod-k3s', name: 'legacy-app', freq: '每天 03:00', latest: '失败', baseState: '不可用' },
+    { cluster: 'prod-edge', name: 'edge-gateway', freq: '每小时', latest: '14:00', baseState: '已验证' },
+    { cluster: 'prod-edge', name: 'iot-ingest', freq: '每 30 分钟', latest: '13:30', baseState: '待演练' },
+    { cluster: 'staging-k8s', name: 'order-staging', freq: '每天 01:00', latest: '01:00', baseState: '已验证' },
+    { cluster: 'legacy-prod', name: 'legacy-billing', freq: '每天 03:00', latest: '失败', baseState: '不可用' },
+  ]);
 
-  const plans = [
-    { name: 'order-prod', freq: '每小时', latest: '14:00', state: '已验证', tone: 'ok' as const },
-    { name: 'payment-prod', freq: '每 30 分钟', latest: '14:00', state: verifiedMap['payment-prod'] ? '演练通过' : '待演练', tone: (verifiedMap['payment-prod'] ? 'ok' : 'warn') as 'ok' | 'warn' },
-    { name: 'observability', freq: '每天 02:00', latest: '02:00', state: '已验证', tone: 'ok' as const },
-    { name: 'legacy-app', freq: '每天 03:00', latest: '失败', state: '不可用', tone: 'danger' as const },
-  ].filter((p) => (onlyRisk ? p.tone !== 'ok' : true));
+  const [createPlanOpen, setCreatePlanOpen] = useState(false);
+  const [drillModalOpen, setDrillModalOpen] = useState(false);
+  const [drillSnapshot, setDrillSnapshot] = useState('14:00');
+  const [drillNamespace, setDrillNamespace] = useState('velero-drill-tmp');
+  const [exportOpen, setExportOpen] = useState(false);
+  const [inspectSnap, setInspectSnap] = useState<SnapshotRecord | null>(null);
+
+  const clusterPlans = useMemo(() => {
+    const matched = planDefs.filter((p) => p.cluster === activeCluster.id);
+    if (matched.length > 0) return matched;
+    const defaultNs = activeCluster.namespaces[0]?.name ?? 'default';
+    return [
+      {
+        cluster: activeCluster.id,
+        name: defaultNs,
+        freq: '每小时',
+        latest: '14:00',
+        baseState: '待演练' as const,
+      },
+    ];
+  }, [planDefs, activeCluster]);
+
+  useEffect(() => {
+    setSelectedPlan(clusterPlans[0]?.name ?? '');
+  }, [activeCluster.id]);
+
+  const plans = clusterPlans
+    .map((p) => {
+      const planKey = `${activeCluster.id}:${p.name}`;
+      const verified = verifiedMap[planKey];
+      const state = verified ? '演练通过' : p.baseState;
+      const tone = verified || p.baseState === '已验证' ? ('ok' as const) : p.baseState === '待演练' ? ('warn' as const) : ('danger' as const);
+      return { ...p, state, tone };
+    })
+    .filter((p) => (onlyRisk ? p.tone !== 'ok' : true));
+
+  const currentPlanKey = `${activeCluster.id}:${selectedPlan}`;
+  const isCurrentVerified = !!verifiedMap[currentPlanKey];
+
+  const snapshots: SnapshotRecord[] = ['14:00', '13:30', '13:00', '12:30', '12:00'].map((t, i) => ({
+    time: t,
+    id: `${activeCluster.name}-${selectedPlan}-${t.replace(':', '')}`,
+    size: i === 0 ? '1.2 GB' : '1.1 GB',
+    status: i === 0 && !isCurrentVerified ? '待验证' : '可恢复',
+    tone: i === 0 && !isCurrentVerified ? 'warn' : 'ok',
+  }));
+
+  const snapshotColumns = ['备份时间', '快照 ID', '快照大小', '校验状态'];
+
+  const executeDrill = () => {
+    setVerifiedMap((prev) => ({ ...prev, [currentPlanKey]: true }));
+    setDrillModalOpen(false);
+    onToast(
+      `已完成 ${activeCluster.name} / ${selectedPlan} 隔离恢复演练`,
+      `快照 ${drillSnapshot} 已恢复至 ${drillNamespace}，Pod 与数据一致性校验全部通过`,
+    );
+  };
 
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="Kubernetes / 备份与恢复"
+        eyebrow={`Kubernetes / ${activeCluster.name} / 备份与恢复`}
         title="备份与恢复工作台"
         description="不要只看备份是否完成，更要持续验证恢复点是否真的可恢复"
         action="新建备份计划"
-        onAction={() => onToast('已打开备份计划向导', '支持 Velero 资源快照与 PVC 卷快照')}
-        onSecondaryAction={(msg) => onToast(msg, '备份与恢复')}
+        onAction={() => setCreatePlanOpen(true)}
+        onSecondaryAction={(msg) => onToast(msg, `备份与恢复 (${activeCluster.name})`)}
       />
+
+      <ClusterContextBar onView={onView} onToast={onToast} />
 
       <MetricCardGrid
         items={[
-          { label: '保护命名空间', value: '18 / 20', note: '覆盖率 90%' },
+          { label: `${activeCluster.name} 保护计划`, value: `${clusterPlans.length} / ${activeCluster.namespaces.length}`, note: '命名空间覆盖' },
           { label: '最近恢复点', value: '14:00', note: 'RPO 目标 1 小时' },
-          { label: '可恢复验证', value: verifiedMap['payment-prod'] ? '17 / 18' : '16 / 18', note: verifiedMap['payment-prod'] ? '1 个未完成演练' : '2 个未完成演练', tone: 'warn' },
-          { label: '失败任务', value: '1', note: '对象存储超时', tone: 'danger' },
+          {
+            label: '可恢复验证',
+            value: `${plans.filter((p) => p.tone === 'ok').length} / ${clusterPlans.length}`,
+            note: plans.some((p) => p.tone === 'warn') ? '存在待演练计划' : '演练校验通过',
+            tone: plans.some((p) => p.tone === 'warn') ? 'warn' : 'ok',
+          },
+          {
+            label: '失败任务',
+            value: String(clusterPlans.filter((p) => p.baseState === '不可用').length),
+            note: clusterPlans.some((p) => p.baseState === '不可用') ? '对象存储超时' : '近 24 小时无失败',
+            tone: clusterPlans.some((p) => p.baseState === '不可用') ? 'danger' : 'ok',
+          },
         ]}
       />
 
@@ -43,7 +145,7 @@ const BackupList: React.FC<{
             <div className="card-head">
               <div className="card-head-title">
                 <strong>保护计划</strong>
-                <small>按恢复风险排序</small>
+                <small>{activeCluster.name} · 按恢复风险排序</small>
               </div>
               <button
                 type="button"
@@ -76,13 +178,13 @@ const BackupList: React.FC<{
         }
         rightRail={
           <SideRailPanel title="恢复风险">
-            <div className={`insight-box ${verifiedMap[selectedPlan] ? 'info' : ''}`}>
+            <div className={`insight-box ${isCurrentVerified ? 'info' : ''}`}>
               <strong>
-                {verifiedMap[selectedPlan] ? '最近恢复点已演练通过' : '最新恢复点未演练'}
+                {isCurrentVerified ? '最近恢复点已演练通过' : '最新恢复点未演练'}
               </strong>
               <p>
-                {verifiedMap[selectedPlan]
-                  ? '临时命名空间内已完成 Pod 启动与 MySQL 一致性核验。'
+                {isCurrentVerified
+                  ? `已经在 ${activeCluster.name} 临时命名空间内完成 Pod 启动与数据库一致性核验。`
                   : '资源和卷快照已完成，但尚未在隔离命名空间验证应用启动和数据一致性。'}
               </p>
             </div>
@@ -96,10 +198,7 @@ const BackupList: React.FC<{
             <button
               type="button"
               className="btn btn-primary btn-wide"
-              onClick={() => {
-                setVerifiedMap((prev) => ({ ...prev, [selectedPlan]: true }));
-                onToast(`已启动 ${selectedPlan} 恢复演练`, '全部 4 项验证已通过');
-              }}
+              onClick={() => setDrillModalOpen(true)}
             >
               立即恢复演练
             </button>
@@ -109,16 +208,13 @@ const BackupList: React.FC<{
         <section className="col-main p-4 gap-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <strong className="text-[15px]">{selectedPlan} 恢复验证链</strong>
+              <strong className="text-[15px]">{activeCluster.name} / {selectedPlan} 恢复验证链</strong>
               <small className="block text-[12px] text-[#667085]">最近快照 14:00</small>
             </div>
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={() => {
-                setVerifiedMap((prev) => ({ ...prev, [selectedPlan]: true }));
-                onToast(`已完成 ${selectedPlan} 隔离恢复演练`, '临时命名空间内服务拉起与数据库一致性校验均通过');
-              }}
+              onClick={() => setDrillModalOpen(true)}
             >
               发起恢复演练
             </button>
@@ -129,8 +225,8 @@ const BackupList: React.FC<{
               { step: '资源快照', desc: '42 个对象', ok: true },
               { step: '卷快照', desc: '3 个 PVC', ok: true },
               { step: '对象存储', desc: 'MinIO / velero', ok: true },
-              { step: '隔离恢复', desc: verifiedMap[selectedPlan] ? '演练通过' : '尚未验证', ok: !!verifiedMap[selectedPlan] },
-              { step: '应用校验', desc: verifiedMap[selectedPlan] ? '接口 200' : '等待恢复', ok: !!verifiedMap[selectedPlan] },
+              { step: '隔离恢复', desc: isCurrentVerified ? '演练通过' : '尚未验证', ok: isCurrentVerified },
+              { step: '应用校验', desc: isCurrentVerified ? '接口 200' : '等待恢复', ok: isCurrentVerified },
             ].map((s, idx) => (
               <div key={s.step} className="p-3 rounded-lg border border-[#e2e7ef] bg-[#f8fafc]">
                 <strong className="block text-[13px] mb-1">
@@ -143,25 +239,165 @@ const BackupList: React.FC<{
 
           <div className="panel">
             <div className="card-head">
-              <strong className="text-[13.5px]">可用恢复点</strong>
+              <div className="card-head-title">
+                <strong>可用恢复点</strong>
+                <small>{activeCluster.name} / {selectedPlan} · 共 {snapshots.length} 个快照点</small>
+              </div>
+              <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
+                <Download size={13} />
+                <span>导出快照</span>
+              </button>
             </div>
-            <div className="divide-y divide-[#edf1f6]">
-              {['14:00', '13:30', '13:00', '12:30', '12:00'].map((t, i) => (
-                <div key={t} className="p-3 flex items-center justify-between text-[13px] tabular">
-                  <time className="mono text-[#475467]">{t}</time>
-                  <span className="mono">
-                    {selectedPlan}-{t.replace(':', '')}
-                  </span>
-                  <span>{i === 0 ? '1.2 GB' : '1.1 GB'}</span>
-                  <StatusBadge tone={i === 0 && !verifiedMap[selectedPlan] ? 'warn' : 'ok'}>
-                    {i === 0 && !verifiedMap[selectedPlan] ? '待验证' : '可恢复'}
-                  </StatusBadge>
-                </div>
-              ))}
-            </div>
+            <AppTable>
+              <thead>
+                <tr>
+                  <th>备份时间</th>
+                  <th>快照 ID</th>
+                  <th>快照大小</th>
+                  <th>校验状态</th>
+                  <th className="text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshots.map((s) => (
+                  <tr key={s.id}>
+                    <td className="mono">{s.time}</td>
+                    <td className="mono font-medium">{s.id}</td>
+                    <td className="tabular">{s.size}</td>
+                    <td>
+                      <StatusBadge tone={s.tone}>{s.status}</StatusBadge>
+                    </td>
+                    <td className="text-right">
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            setDrillSnapshot(s.time);
+                            setDrillModalOpen(true);
+                          }}
+                        >
+                          恢复演练
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setInspectSnap(s)}
+                        >
+                          详情
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </AppTable>
           </div>
         </section>
       </PageSplitLayout>
+
+      <ResourceFormModal
+        visible={createPlanOpen}
+        title={`新建 Velero 备份保护计划 · ${activeCluster.name}`}
+        subtitle={`目标集群：${activeCluster.name} (${activeCluster.version})`}
+        submitLabel="保存并启用计划"
+        fields={[
+          {
+            name: 'name',
+            label: '命名空间 / 计划名称',
+            type: 'select',
+            options: activeCluster.namespaces.map((n) => n.name),
+            required: true,
+          },
+          { name: 'freq', label: '快照调度周期', type: 'select', options: ['每 30 分钟', '每小时', '每天 02:00', '每周日 03:00'], required: true },
+          { name: 'bucket', label: '目标对象存储桶', type: 'select', options: ['MinIO / velero-prod', 'Aliyun OSS / k8s-backup'], required: true },
+        ]}
+        onCancel={() => setCreatePlanOpen(false)}
+        onSubmit={(vals) => {
+          const plan: BackupPlanDef = {
+            cluster: activeCluster.id,
+            name: vals.name.trim(),
+            freq: vals.freq,
+            latest: '刚刚',
+            baseState: '待演练',
+          };
+          setPlanDefs((prev) => [plan, ...prev]);
+          setSelectedPlan(plan.name);
+          setCreatePlanOpen(false);
+          onToast(`已在 ${activeCluster.name} 创建备份计划「${plan.name}」`, `${plan.freq} · 存储至 ${vals.bucket}`);
+        }}
+      />
+
+      <AppModal
+        visible={drillModalOpen}
+        size="md"
+        title={`隔离恢复演练向导 · ${activeCluster.name} / ${selectedPlan}`}
+        subtitle="在独立隔离命名空间挂载快照并校验应用接口健康"
+        onCancel={() => setDrillModalOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDrillModalOpen(false)}>
+              取消
+            </button>
+            <button type="button" className="btn btn-primary" onClick={executeDrill}>
+              启动沙箱恢复演练
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <div className="insight-box info m-0">
+            <strong>非侵入演练隔离说明</strong>
+            <p className="mt-1">演练将在独立命名空间中执行恢复，不会覆盖生产实例或生产数据库卷，验证结束后自动清理临时资源。</p>
+          </div>
+          <label className="form-field m-0">
+            <span>选择恢复点快照</span>
+            <select value={drillSnapshot} onChange={(e) => setDrillSnapshot(e.target.value)}>
+              {['14:00', '13:30', '13:00', '12:30', '12:00'].map((t) => (
+                <option key={t} value={t}>
+                  {activeCluster.name}-{selectedPlan}-{t.replace(':', '')} ({t})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="form-field m-0">
+            <span>目标隔离命名空间</span>
+            <input value={drillNamespace} onChange={(e) => setDrillNamespace(e.target.value)} />
+          </label>
+        </div>
+      </AppModal>
+
+      {inspectSnap && (
+        <DetailAuditDrawer
+          visible={true}
+          mode="detail"
+          title={inspectSnap.id}
+          subtitle={`${activeCluster.name} / ${selectedPlan} · 备份时间 ${inspectSnap.time}`}
+          kvList={[
+            { label: '所属集群', value: activeCluster.name },
+            { label: '快照 ID', value: inspectSnap.id },
+            { label: '保护命名空间', value: selectedPlan },
+            { label: '备份大小', value: inspectSnap.size },
+            { label: '存储后端', value: 'MinIO / velero-prod' },
+            { label: '校验状态', value: inspectSnap.status },
+          ]}
+          relations={[
+            { name: `${selectedPlan}-resources.tar.gz`, kind: 'Kubernetes 清单归档', status: '完整性通过' },
+            { name: `${selectedPlan}-pvc-csi`, kind: 'CSI 卷快照', status: inspectSnap.status },
+          ]}
+          onClose={() => setInspectSnap(null)}
+        />
+      )}
+
+      <DataExportModal
+        visible={exportOpen}
+        title={`${activeCluster.name} / ${selectedPlan} 可用恢复点清单`}
+        columns={snapshotColumns}
+        filteredRows={snapshots.map((s) => [s.time, s.id, s.size, s.status])}
+        allRows={snapshots.map((s) => [s.time, s.id, s.size, s.status])}
+        onCancel={() => setExportOpen(false)}
+        onExportDone={(summary) => onToast('导出成功', summary)}
+      />
     </PageContainer>
   );
 };

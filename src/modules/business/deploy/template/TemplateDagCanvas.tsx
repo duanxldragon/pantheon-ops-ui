@@ -11,8 +11,9 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { PageContainer, ScaledDagStage } from '../../../../components';
+import { AppModal, PageContainer, ScaledDagStage } from '../../../../components';
 import type { View } from '../../../../core/router/types';
+import { ResourceFormModal, StatusBadge } from '../../shared';
 
 interface TemplateNodeItem {
   id: string;
@@ -103,6 +104,10 @@ const TemplateDagCanvas: React.FC<{
   const [failPolicy, setFailPolicy] = useState<'stop' | 'continue'>('stop');
   const [conditionExpr, setConditionExpr] = useState("env == 'prod' && !skip_verify");
 
+  const [validateModalOpen, setValidateModalOpen] = useState(false);
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [addComponentOpen, setAddComponentOpen] = useState(false);
+
   const selected = nodes.find((n) => n.id === selectedId) ?? nodes[0];
 
   const updateSelected = (patch: Partial<TemplateNodeItem>) => {
@@ -133,14 +138,14 @@ const TemplateDagCanvas: React.FC<{
           <button
             type="button"
             className="btn"
-            onClick={() => onToast('模板草稿已保存', '版本 v4-draft · 含 5 个编排步骤')}
+            onClick={() => onToast('模板草稿已保存', `版本 v4-draft · 含 ${nodes.length} 个编排步骤`)}
           >
             保存草稿
           </button>
           <button
             type="button"
             className="btn"
-            onClick={() => onToast('编排校验通过', '拓扑无环 · 并行分支与审批门禁有效')}
+            onClick={() => setValidateModalOpen(true)}
           >
             验证编排
           </button>
@@ -154,7 +159,7 @@ const TemplateDagCanvas: React.FC<{
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => onToast('模板已发布 v4', '可在部署任务与服务管理中引用')}
+            onClick={() => setPublishModalOpen(true)}
           >
             发布模板
           </button>
@@ -168,7 +173,7 @@ const TemplateDagCanvas: React.FC<{
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => onToast('支持自定义插件', '可从软件组件库注册扩展步骤')}
+              onClick={() => setAddComponentOpen(true)}
               aria-label="添加自定义组件"
             >
               <Plus size={14} />
@@ -525,6 +530,101 @@ const TemplateDagCanvas: React.FC<{
           </div>
         </aside>
       </div>
+
+      <AppModal
+        visible={validateModalOpen}
+        size="md"
+        title="编排静态校验报告"
+        subtitle={`订单服务标准发布 · 共检查 ${nodes.length} 个 DAG 节点`}
+        onCancel={() => setValidateModalOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setValidateModalOpen(false)}>
+              关闭
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setValidateModalOpen(false);
+                setPublishModalOpen(true);
+              }}
+            >
+              校验通过，立即发布
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2.5">
+          {[
+            { item: '有向无环图 (DAG) 拓扑检测', detail: '未检测到环形依赖或孤立节点', status: '通过' },
+            { item: '凭据与变量引用校验', detail: '全部 {{ target.ip }} 变量均可解析', status: '通过' },
+            { item: '生产发布人工审批门禁', detail: '已配置授权人（王晨 / 张伟）', status: '通过' },
+            { item: '超时与失败熔断策略', detail: `当前策略：${failPolicy === 'stop' ? '失败阻断后续' : '记录告警继续'}`, status: '合规' },
+          ].map((chk) => (
+            <div
+              key={chk.item}
+              className="p-3 rounded-lg border border-[#e2e7ef] bg-[#f8fafc] flex items-center justify-between gap-3"
+            >
+              <div>
+                <strong className="block text-[13px] text-[#151e2e]">{chk.item}</strong>
+                <small className="text-[12px] text-[#667085]">{chk.detail}</small>
+              </div>
+              <StatusBadge tone="ok">{chk.status}</StatusBadge>
+            </div>
+          ))}
+        </div>
+      </AppModal>
+
+      <ResourceFormModal
+        visible={publishModalOpen}
+        title="发布任务模板正式版本"
+        subtitle={`共包含 ${nodes.length} 个执行节点，发布后可立即被部署任务引用`}
+        submitLabel="确认发布"
+        fields={[
+          { name: 'version', label: '发布版本号', required: true, defaultValue: 'v4' },
+          { name: 'scope', label: '可用范围', type: 'select', options: ['订单中心（全部环境）', '仅生产环境', '全平台共享模板'], required: true },
+          { name: 'changelog', label: '版本变更说明', type: 'textarea', defaultValue: '新增连续 3 次健康检查与审批熔断策略', required: true },
+        ]}
+        onCancel={() => setPublishModalOpen(false)}
+        onSubmit={(vals) => {
+          setPublishModalOpen(false);
+          onToast(`模板已发布 ${vals.version}`, `${vals.scope} · ${vals.changelog}`);
+        }}
+      />
+
+      <ResourceFormModal
+        visible={addComponentOpen}
+        title="向画布添加自定义步骤"
+        subtitle="新步骤将追加到当前发布编排画布"
+        submitLabel="添加到画布"
+        fields={[
+          { name: 'title', label: '步骤名称', required: true, placeholder: '例如：灰度切流验证' },
+          { name: 'kind', label: '步骤类型', type: 'select', options: ['Shell 脚本', '配置渲染', '健康检查', '人工审批'], required: true },
+          { name: 'target', label: '执行命令 / 目标地址', required: true, defaultValue: 'curl -fsS http://{{ target.ip }}:8080/metrics' },
+          { name: 'timeout', label: '超时时间', defaultValue: '30 秒', required: true },
+        ]}
+        onCancel={() => setAddComponentOpen(false)}
+        onSubmit={(vals) => {
+          const id = `custom-${nodes.length + 1}`;
+          const newNode: TemplateNodeItem = {
+            id,
+            x: 50 + (nodes.length % 3) * 240,
+            y: 456,
+            title: vals.title.trim(),
+            sub: `${vals.kind} · ${vals.timeout}`,
+            kind: vals.kind,
+            tag: vals.kind === '人工审批' ? 'GATE' : 'STEP',
+            target: vals.target.trim(),
+            expect: 'exit 0',
+            timeout: vals.timeout.trim(),
+          };
+          setNodes((prev) => [...prev, newNode]);
+          setSelectedId(id);
+          setAddComponentOpen(false);
+          onToast(`已添加步骤「${newNode.title}」`, '可在右侧配置面板进一步调整条件与失败策略');
+        }}
+      />
     </PageContainer>
   );
 };

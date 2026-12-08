@@ -1,35 +1,73 @@
 import React, { useState } from 'react';
-import { Plus, Search } from 'lucide-react';
-import { PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
-import type { Overlay, View } from '../../../core/router/types';
-import { BusinessPageHeader, MetricCardGrid, StatusBadge } from '../shared';
+import { Download, Plus, Search, Upload } from 'lucide-react';
+import { AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
+import type { Overlay, Tone, View } from '../../../core/router/types';
+import {
+  BusinessPageHeader,
+  DataExportModal,
+  DataImportModal,
+  DetailAuditDrawer,
+  MetricCardGrid,
+  ResourceFormModal,
+  StatusBadge,
+} from '../shared';
+
+interface ServiceItem {
+  name: string;
+  domain: string;
+  owner: string;
+  tone: Tone;
+  state: string;
+  ver: string;
+  inst: string;
+  avail: string;
+  p95: string;
+}
+
+interface InstanceItem {
+  id: string;
+  kind: string;
+  loc: string;
+  ver: string;
+  state: string;
+  tone: Tone;
+}
 
 const ServiceCatalog: React.FC<{
   onView: (v: View) => void;
   onOverlay: (v: Overlay) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onOverlay, onToast }) => {
-  const services = [
+  const [services, setServices] = useState<ServiceItem[]>([
     { name: 'order-api', domain: '订单中心', owner: '订单研发组', tone: 'ok', state: '健康', ver: 'v4.12.0', inst: '4 / 4', avail: '99.96%', p95: '42ms' },
     { name: 'payment-service', domain: '订单中心', owner: '支付平台组', tone: 'danger', state: '严重', ver: 'v2.7.1', inst: '2 / 3', avail: '98.24%', p95: '2.8s' },
     { name: 'inventory-service', domain: '商品中心', owner: '供应链组', tone: 'ok', state: '健康', ver: 'v3.2.5', inst: '3 / 3', avail: '99.99%', p95: '28ms' },
     { name: 'pricing-service', domain: '订单中心', owner: '价格引擎组', tone: 'ok', state: '健康', ver: 'v1.9.0', inst: '2 / 2', avail: '99.95%', p95: '34ms' },
-  ];
+  ]);
 
   const [query, setQuery] = useState('');
   const [selectedSvc, setSelectedSvc] = useState('payment-service');
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
 
-  const visibleServices = services.filter(
-    (s) => !query.trim() || s.name.toLowerCase().includes(query.trim().toLowerCase()),
-  );
-  const current = services.find((s) => s.name === selectedSvc) ?? services[1];
-
-  const instances = [
+  const [allInstances, setAllInstances] = useState<InstanceItem[]>([
     { id: 'payment-7d9f', kind: 'Kubernetes', loc: 'pod/payment-7d9f', ver: 'v2.7.1', state: '异常', tone: 'danger' },
     { id: 'payment-a81c', kind: 'Kubernetes', loc: 'pod/payment-a81c', ver: 'v2.7.1', state: '健康', tone: 'ok' },
     { id: 'payment-vm-01', kind: '虚拟机', loc: '10.24.6.21:8080', ver: 'v2.7.0', state: '健康', tone: 'ok' },
-  ].filter((inst) => (onlyAbnormal ? inst.tone !== 'ok' : true));
+  ]);
+
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [inspectInstance, setInspectInstance] = useState<InstanceItem | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+
+  const visibleServices = services.filter(
+    (s) => !query.trim() || s.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const current = services.find((s) => s.name === selectedSvc) ?? services[1] ?? services[0];
+
+  const instances = allInstances.filter((inst) => (onlyAbnormal ? inst.tone !== 'ok' : true));
+  const instanceColumns = ['实例 ID', '载体类型', '运行位置', '版本', '状态'];
 
   return (
     <PageContainer>
@@ -38,15 +76,15 @@ const ServiceCatalog: React.FC<{
         title="服务管理"
         description="将应用、服务、实例、运行资源和负责人组织成可运营的服务模型"
         action="登记服务"
-        onAction={() => onToast('已打开服务登记表单', '支持关联代码仓库、部署模板与 SLO 目标')}
+        onAction={() => setRegisterOpen(true)}
         onSecondaryAction={(msg) => onToast(msg, '服务管理')}
       />
 
       <MetricCardGrid
         items={[
           { label: '应用', value: '18', note: '覆盖 6 个业务域' },
-          { label: '服务', value: '54', note: '生产服务 42' },
-          { label: '运行实例', value: '126', note: '健康 119', tone: 'ok' },
+          { label: '服务', value: String(50 + services.length), note: `生产服务 ${38 + services.length}` },
+          { label: '运行实例', value: String(123 + allInstances.length), note: `健康 ${122 + allInstances.filter((i) => i.tone === 'ok').length}`, tone: 'ok' },
           { label: '未纳管实例', value: '7', note: '需要建立服务归属', tone: 'warn' },
         ]}
       />
@@ -60,7 +98,7 @@ const ServiceCatalog: React.FC<{
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => onToast('新增服务分组', '可归属至指定业务域')}
+                onClick={() => setGroupModalOpen(true)}
                 aria-label="新增"
               >
                 <Plus size={14} />
@@ -180,40 +218,190 @@ const ServiceCatalog: React.FC<{
                 <strong>生产实例</strong>
                 <small>prod · {instances.length} 个实例</small>
               </div>
-              <button
-                type="button"
-                className={`btn btn-sm ${onlyAbnormal ? 'btn-primary' : ''}`}
-                onClick={() => setOnlyAbnormal((v) => !v)}
-              >
-                {onlyAbnormal ? '显示全部' : '仅看异常'}
-              </button>
-            </div>
-            <div className="divide-y divide-[#edf1f6]">
-              {instances.map((r) => (
-                <div
-                  key={r.id}
-                  className="p-3.5 flex items-center justify-between gap-3 text-[13px]"
+              <div className="flex items-center gap-2 flex-wrap">
+                <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
+                  <Upload size={13} />
+                  <span>导入</span>
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
+                  <Download size={13} />
+                  <span>导出</span>
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${onlyAbnormal ? 'btn-primary' : ''}`}
+                  onClick={() => setOnlyAbnormal((v) => !v)}
                 >
-                  <div className="min-w-0">
-                    <strong className="block">{r.id}</strong>
-                    <small className="text-[12px] text-[#667085] mono">{r.loc}</small>
-                  </div>
-                  <span className="text-[#475467] hidden sm:inline">{r.kind}</span>
-                  <span className="mono">{r.ver}</span>
-                  <StatusBadge tone={r.tone}>{r.state}</StatusBadge>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => onView('instances')}
-                  >
-                    详情 ›
-                  </button>
-                </div>
-              ))}
+                  {onlyAbnormal ? '显示全部' : '仅看异常'}
+                </button>
+              </div>
             </div>
+            <AppTable>
+              <thead>
+                <tr>
+                  <th>实例 ID</th>
+                  <th>载体类型</th>
+                  <th>运行位置</th>
+                  <th>版本</th>
+                  <th>状态</th>
+                  <th className="text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {instances.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <strong>{r.id}</strong>
+                    </td>
+                    <td>{r.kind}</td>
+                    <td className="mono">{r.loc}</td>
+                    <td className="mono">{r.ver}</td>
+                    <td>
+                      <StatusBadge tone={r.tone}>{r.state}</StatusBadge>
+                    </td>
+                    <td className="text-right">
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setInspectInstance(r)}
+                        >
+                          详情
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => onView('topology')}
+                        >
+                          运行拓扑
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </AppTable>
           </div>
         </section>
       </PageSplitLayout>
+
+      <ResourceFormModal
+        visible={registerOpen}
+        title="登记新服务"
+        subtitle="关联业务域、负责团队与默认部署模板"
+        submitLabel="登记服务"
+        fields={[
+          { name: 'name', label: '服务名称', required: true, placeholder: '例如：billing-worker' },
+          { name: 'domain', label: '所属业务域', type: 'select', options: ['订单中心', '商品中心', '会员中心', '履约中心'], required: true },
+          { name: 'owner', label: '负责团队', required: true, defaultValue: '核心交易组' },
+          { name: 'ver', label: '当前基线版本', defaultValue: 'v1.0.0', required: true },
+        ]}
+        onCancel={() => setRegisterOpen(false)}
+        onSubmit={(vals) => {
+          const item: ServiceItem = {
+            name: vals.name.trim(),
+            domain: vals.domain,
+            owner: vals.owner.trim(),
+            tone: 'ok',
+            state: '健康',
+            ver: vals.ver.trim(),
+            inst: '2 / 2',
+            avail: '100.0%',
+            p95: '18ms',
+          };
+          setServices((prev) => [item, ...prev]);
+          setSelectedSvc(item.name);
+          setRegisterOpen(false);
+          onToast(`已登记服务 ${item.name}`, `${item.domain} · ${item.owner}`);
+        }}
+      />
+
+      <ResourceFormModal
+        visible={groupModalOpen}
+        title="新增应用与服务分组"
+        subtitle="用于聚合微服务目录与配置统一 SLO 目标"
+        submitLabel="创建分组"
+        fields={[
+          { name: 'groupName', label: '分组名称', required: true, placeholder: '例如：清结算域服务组' },
+          { name: 'domain', label: '归属业务域', type: 'select', options: ['订单中心', '商品中心', '会员中心', '履约中心'], required: true },
+          { name: 'slo', label: '可用性 SLO 目标', type: 'select', options: ['99.99%', '99.95%', '99.9%'] },
+        ]}
+        onCancel={() => setGroupModalOpen(false)}
+        onSubmit={(vals) => {
+          setGroupModalOpen(false);
+          onToast(`已创建服务分组「${vals.groupName}」`, `${vals.domain} · SLO ${vals.slo}`);
+        }}
+      />
+
+      {inspectInstance && (
+        <DetailAuditDrawer
+          visible={true}
+          mode="detail"
+          title={inspectInstance.id}
+          subtitle={`${inspectInstance.kind} · ${inspectInstance.loc}`}
+          kvList={[
+            { label: '所属服务', value: current.name },
+            { label: '运行载体', value: inspectInstance.kind },
+            { label: '定位地址', value: inspectInstance.loc },
+            { label: '镜像/版本', value: inspectInstance.ver },
+            { label: '运行状态', value: inspectInstance.state },
+            { label: '重启次数', value: inspectInstance.tone === 'danger' ? '4 次（Readiness 失败）' : '0 次' },
+          ]}
+          relations={[
+            { name: current.name, kind: '归属服务', status: current.state },
+            { name: 'payment-db (MySQL)', kind: '上游连接池依赖', status: inspectInstance.tone === 'danger' ? '连接池告警' : '正常' },
+          ]}
+          onClose={() => setInspectInstance(null)}
+          onEdit={() => {
+            setInspectInstance(null);
+            onView('instances');
+          }}
+        />
+      )}
+
+      <DataImportModal
+        visible={importOpen}
+        title={`${current.name} 生产实例`}
+        columns={instanceColumns}
+        sampleRows={[
+          ['payment-e42b', 'Kubernetes', 'pod/payment-e42b', 'v2.7.1', '健康'],
+          ['payment-vm-02', '虚拟机', '10.24.6.22:8080', 'v2.7.1', '健康'],
+        ]}
+        onCancel={() => setImportOpen(false)}
+        onImport={(importedRows, mode) => {
+          const nextItems: InstanceItem[] = importedRows.map((cells) => {
+            const state = cells[4] || '健康';
+            const tone: Tone = state.includes('异常') || state.includes('严重') ? 'danger' : state.includes('告警') ? 'warn' : 'ok';
+            return {
+              id: cells[0] || `inst-${Date.now().toString().slice(-4)}`,
+              kind: cells[1] || 'Kubernetes',
+              loc: cells[2] || 'pod/imported',
+              ver: cells[3] || current.ver,
+              state,
+              tone,
+            };
+          });
+          setAllInstances((prev) => {
+            if (mode === 'upsert') {
+              const incomingIds = new Set(nextItems.map((i) => i.id));
+              return [...nextItems, ...prev.filter((i) => !incomingIds.has(i.id))];
+            }
+            return [...nextItems, ...prev];
+          });
+          setImportOpen(false);
+          onToast(`已导入 ${nextItems.length} 个生产实例`, `${current.name} · ${mode === 'upsert' ? '同 ID 覆盖更新' : '追加纳管'}`);
+        }}
+      />
+
+      <DataExportModal
+        visible={exportOpen}
+        title={`${current.name} 生产实例清单`}
+        columns={instanceColumns}
+        filteredRows={instances.map((i) => [i.id, i.kind, i.loc, i.ver, i.state])}
+        allRows={allInstances.map((i) => [i.id, i.kind, i.loc, i.ver, i.state])}
+        onCancel={() => setExportOpen(false)}
+        onExportDone={(summary) => onToast('导出成功', summary)}
+      />
     </PageContainer>
   );
 };

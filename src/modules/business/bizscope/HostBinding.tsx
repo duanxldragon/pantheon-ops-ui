@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
+import { AppModal, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
 import { BusinessPageHeader, MetricCardGrid, StatusBadge } from '../shared';
 
 const HostBinding: React.FC<{
@@ -12,6 +12,9 @@ const HostBinding: React.FC<{
     { name: 'shared-minio', kind: '对象存储', env: '生产环境', rec: '平台共享域', conf: '冲突', risk: '冲突', tone: 'danger' as const, done: false },
   ]);
   const [selectedName, setSelectedName] = useState('ops-prod-18');
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [batchChecked, setBatchChecked] = useState<string[]>(['ops-prod-18', 'payment-cache-02', 'staging-runner-04']);
+
   const active = items.find((i) => i.name === selectedName) ?? items[0];
 
   const confirmOwnership = (name: string) => {
@@ -21,6 +24,8 @@ const HostBinding: React.FC<{
     onToast(`已完成 ${name} 归属确认`, '已同步更新 CMDB 与权限边界');
   };
 
+  const pendingItems = items.filter((i) => !i.done);
+
   return (
     <PageContainer>
       <BusinessPageHeader
@@ -28,7 +33,10 @@ const HostBinding: React.FC<{
         title="资源归属工作台"
         description="识别未归属、冲突归属和跨域共享资源，保持权限与变更边界准确"
         action="批量分配"
-        onAction={() => onToast('批量分配已就绪', '当前 3 个高置信度资源支持一键确认')}
+        onAction={() => {
+          setBatchChecked(pendingItems.filter((i) => i.conf !== '冲突').map((i) => i.name));
+          setBatchModalOpen(true);
+        }}
         onSecondaryAction={(msg) => onToast(msg, '资源归属')}
       />
 
@@ -126,6 +134,73 @@ const HostBinding: React.FC<{
           </div>
         </section>
       </PageSplitLayout>
+
+      <AppModal
+        visible={batchModalOpen}
+        size="md"
+        title="批量分配与归属确认"
+        subtitle="勾选待认领的高置信度资源，批量写入 CMDB 业务归属标签"
+        onCancel={() => setBatchModalOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setBatchModalOpen(false)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={batchChecked.length === 0}
+              onClick={() => {
+                setItems((prev) =>
+                  prev.map((i) =>
+                    batchChecked.includes(i.name)
+                      ? { ...i, done: true, risk: '已归属', tone: 'ok' as unknown as 'warn' }
+                      : i,
+                  ),
+                );
+                setBatchModalOpen(false);
+                onToast(`已批量确认 ${batchChecked.length} 项资源归属`, 'CMDB 资产归属关系已同步');
+              }}
+            >
+              确认分配 ({batchChecked.length})
+            </button>
+          </>
+        }
+      >
+        {pendingItems.length === 0 ? (
+          <div className="insight-box info m-0">
+            <strong>当前列表已全部归属完成</strong>
+            <p className="mt-1">暂无待分配的未归属资源。</p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {pendingItems.map((item) => (
+              <label
+                key={item.name}
+                className="flex items-center justify-between gap-3 p-3 rounded-lg border border-[#e2e7ef] cursor-pointer hover:bg-[#f8fafc]"
+              >
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 accent-[var(--primary)]"
+                    checked={batchChecked.includes(item.name)}
+                    onChange={() =>
+                      setBatchChecked((prev) =>
+                        prev.includes(item.name) ? prev.filter((x) => x !== item.name) : [...prev, item.name],
+                      )
+                    }
+                  />
+                  <div>
+                    <strong className="block text-[13px]">{item.name}</strong>
+                    <small className="text-[12px] text-[#667085]">{item.kind} · {item.env} → {item.rec}</small>
+                  </div>
+                </div>
+                <StatusBadge tone={item.tone}>置信度 {item.conf}</StatusBadge>
+              </label>
+            ))}
+          </div>
+        )}
+      </AppModal>
     </PageContainer>
   );
 };

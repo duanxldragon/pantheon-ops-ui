@@ -33,6 +33,8 @@ export interface LayoutSideMenuProps {
   onView: (v: View) => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  operatorName: string;
+  onOpenProfile: () => void;
 }
 
 const LayoutSideMenu: React.FC<LayoutSideMenuProps> = ({
@@ -40,6 +42,8 @@ const LayoutSideMenu: React.FC<LayoutSideMenuProps> = ({
   onView,
   mobileOpen,
   onCloseMobile,
+  operatorName,
+  onOpenProfile,
 }) => {
   const activeSection = sectionMap[view];
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => ({
@@ -134,15 +138,22 @@ const LayoutSideMenu: React.FC<LayoutSideMenuProps> = ({
             );
           })}
         </nav>
-        <div className="sidebar-foot">
+        <button
+          type="button"
+          className="sidebar-foot w-full border-0 bg-transparent text-left hover:bg-[#f8fafc] transition-colors"
+          onClick={() => {
+            onOpenProfile();
+            onCloseMobile();
+          }}
+        >
           <span className="avatar" aria-hidden="true">
-            A
+            {(operatorName || 'A').slice(0, 1).toUpperCase()}
           </span>
           <div>
-            <strong>Administrator</strong>
-            <small>平台管理员</small>
+            <strong>{operatorName || 'Administrator'}</strong>
+            <small>平台管理员 · 个人中心</small>
           </div>
-        </div>
+        </button>
       </aside>
     </>
   );

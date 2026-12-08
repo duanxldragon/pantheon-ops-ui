@@ -32,7 +32,8 @@ export type View =
   | 'metrics'
   | 'logs'
   | 'traces'
-  | 'alerts';
+  | 'alerts'
+  | 'profile';
 
 export type Overlay = null | 'search' | 'notifications' | 'quick' | 'deployConfirm';
 

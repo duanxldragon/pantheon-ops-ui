@@ -1,7 +1,16 @@
 import React, { useState } from 'react';
-import { PageContainer } from '../../../components';
+import { AppDrawer, PageContainer } from '../../../components';
 import type { View } from '../../../core/router/types';
-import { BusinessPageHeader } from '../shared';
+import { BusinessPageHeader, ResourceFormModal, StatusBadge } from '../shared';
+
+interface LogLine {
+  time: string;
+  level: string;
+  pod: string;
+  msg: string;
+  traceId: string;
+  logger: string;
+}
 
 const LogExplorer: React.FC<{
   onView: (v: View) => void;
@@ -9,12 +18,14 @@ const LogExplorer: React.FC<{
 }> = ({ onView, onToast }) => {
   const [logQuery, setLogQuery] = useState('{service="payment-service", env="prod"} |= "error"');
   const [logLevelFilter, setLogLevelFilter] = useState<'ALL' | 'ERROR' | 'WARN'>('ALL');
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [activeLog, setActiveLog] = useState<LogLine | null>(null);
 
-  const logLines = [
-    { time: '14:32:19.102', level: 'ERROR', pod: 'payment-7d9f', msg: 'failed to acquire db connection after 2400ms' },
-    { time: '14:32:18.731', level: 'WARN', pod: 'payment-7d9f', msg: 'connection pool usage reached 100%' },
-    { time: '14:32:17.408', level: 'ERROR', pod: 'payment-a81c', msg: 'payment transaction timeout order=92841' },
-    { time: '14:32:14.206', level: 'INFO', pod: 'payment-a81c', msg: 'retrying database operation attempt=2' },
+  const logLines: LogLine[] = [
+    { time: '14:32:19.102', level: 'ERROR', pod: 'payment-7d9f', msg: 'failed to acquire db connection after 2400ms', traceId: 'a84f…291c', logger: 'com.pantheon.pay.PoolManager' },
+    { time: '14:32:18.731', level: 'WARN', pod: 'payment-7d9f', msg: 'connection pool usage reached 100%', traceId: 'a84f…291c', logger: 'com.zaxxer.hikari.HikariPool' },
+    { time: '14:32:17.408', level: 'ERROR', pod: 'payment-a81c', msg: 'payment transaction timeout order=92841', traceId: 'b19e…8a72', logger: 'com.pantheon.pay.PayService' },
+    { time: '14:32:14.206', level: 'INFO', pod: 'payment-a81c', msg: 'retrying database operation attempt=2', traceId: 'b19e…8a72', logger: 'com.pantheon.pay.RetryAspect' },
   ].filter((l) => (logLevelFilter === 'ALL' ? true : l.level === logLevelFilter));
 
   return (
@@ -24,7 +35,7 @@ const LogExplorer: React.FC<{
         title="日志检索与模式分析"
         description="从海量日志中聚合异常模式，并与服务、主机和 Trace 建立上下文"
         action="保存查询"
-        onAction={() => onToast('LogQL 查询已保存', logQuery)}
+        onAction={() => setSaveModalOpen(true)}
         onSecondaryAction={(msg) => onToast(msg, '日志检索')}
       />
 
@@ -85,7 +96,11 @@ const LogExplorer: React.FC<{
             ))}
           </div>
           {logLines.map((l) => (
-            <div key={l.time} className={`log-line ${l.level === 'ERROR' ? 'error' : ''}`}>
+            <div
+              key={l.time}
+              className={`log-line cursor-pointer ${l.level === 'ERROR' ? 'error' : ''}`}
+              onClick={() => setActiveLog(l)}
+            >
               <time>{l.time}</time>
               <b>{l.level}</b>
               <span className="text-[#94a3b8]">{l.pod}</span>
@@ -93,7 +108,10 @@ const LogExplorer: React.FC<{
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={() => onView('traces')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveLog(l);
+                }}
               >
                 上下文
               </button>
@@ -117,6 +135,92 @@ const LogExplorer: React.FC<{
           </button>
         </aside>
       </div>
+
+      <ResourceFormModal
+        visible={saveModalOpen}
+        title="保存 LogQL 检索视图"
+        subtitle="将常用错误关键字过滤与正则提取保存为快捷视图"
+        submitLabel="保存日志视图"
+        fields={[
+          { name: 'name', label: '视图名称', required: true, placeholder: '例如：支付连接池超时专项排查' },
+          { name: 'query', label: 'LogQL 查询表达式', type: 'code', defaultValue: logQuery, required: true },
+          { name: 'retention', label: '检索归档标签', type: 'select', options: ['生产故障排查', '安全审计追踪', '常规性能分析'], required: true },
+        ]}
+        onCancel={() => setSaveModalOpen(false)}
+        onSubmit={(vals) => {
+          setLogQuery(vals.query);
+          setSaveModalOpen(false);
+          onToast(`已保存日志视图「${vals.name}」`, `分类：${vals.retention}`);
+        }}
+      />
+
+      <AppDrawer
+        visible={!!activeLog}
+        title="结构化日志上下文"
+        subtitle={activeLog ? `${activeLog.time} · ${activeLog.pod}` : ''}
+        onClose={() => setActiveLog(null)}
+        footer={
+          <>
+            <button type="button" className="btn btn-sm" onClick={() => setActiveLog(null)}>
+              关闭
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setActiveLog(null);
+                onView('traces');
+              }}
+            >
+              跳转 Trace 瀑布图
+            </button>
+          </>
+        }
+      >
+        {activeLog && (
+          <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <StatusBadge tone={activeLog.level === 'ERROR' ? 'danger' : 'warn'}>
+                {activeLog.level}
+              </StatusBadge>
+              <span className="mono text-[12px] text-[#667085]">trace_id: {activeLog.traceId}</span>
+            </div>
+            <div className="panel p-3.5">
+              <strong className="block text-[13px] mb-2">结构化标签字段</strong>
+              <dl className="kv-dl m-0">
+                <dt>service</dt>
+                <dd>payment-service</dd>
+                <dt>env</dt>
+                <dd>prod</dd>
+                <dt>pod</dt>
+                <dd className="mono">{activeLog.pod}</dd>
+                <dt>logger</dt>
+                <dd className="mono text-[12px]">{activeLog.logger}</dd>
+                <dt>trace_id</dt>
+                <dd className="mono">{activeLog.traceId}</dd>
+              </dl>
+            </div>
+            <div className="panel p-3.5">
+              <strong className="block text-[13px] mb-2">完整原始日志载荷</strong>
+              <pre className="p-3 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] whitespace-pre-wrap m-0">
+{JSON.stringify(
+  {
+    ts: activeLog.time,
+    level: activeLog.level,
+    service: 'payment-service',
+    pod: activeLog.pod,
+    trace_id: activeLog.traceId,
+    logger: activeLog.logger,
+    message: activeLog.msg,
+  },
+  null,
+  2,
+)}
+              </pre>
+            </div>
+          </div>
+        )}
+      </AppDrawer>
     </PageContainer>
   );
 };

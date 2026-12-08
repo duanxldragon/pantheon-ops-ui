@@ -1,27 +1,73 @@
 import React, { useState } from 'react';
-import { Search } from 'lucide-react';
-import { AppTable, PageContainer } from '../../../components';
+import { Download, Search, Upload } from 'lucide-react';
+import { AppModal, AppTable, PageContainer } from '../../../components';
 import type { View } from '../../../core/router/types';
-import { BusinessPageHeader, StatusBadge } from '../shared';
+import {
+  BusinessPageHeader,
+  DataExportModal,
+  DataImportModal,
+  ResourceFormModal,
+  StatusBadge,
+} from '../shared';
+
+const domainCols = ['业务域', '职责', '负责人', '资源数', '服务数', '健康度'];
 
 const BizScopeList: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
-  const [query, setQuery] = useState('');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [ownerFilter, setOwnerFilter] = useState('全部');
-
-  const domains = [
+  const [domainList, setDomainList] = useState([
     { name: '订单中心', desc: '核心交易域', owner: '王晨', res: 28, svc: 6, risk: 1, health: '95%', note: '生产版本落后预发 1 个版本' },
     { name: '会员中心', desc: '用户与权益', owner: '李明', res: 16, svc: 4, risk: 0, health: '100%', note: '环境版本一致' },
     { name: '商品中心', desc: '商品与库存', owner: '王晨', res: 21, svc: 5, risk: 2, health: '97%', note: '环境版本一致' },
     { name: '履约中心', desc: '物流与履约', owner: '李明', res: 19, svc: 4, risk: 2, health: '91%', note: '生产副本容量低于测试环境' },
-  ].filter((d) => {
+  ]);
+
+  const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [ownerFilter, setOwnerFilter] = useState('全部');
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [diffModalOpen, setDiffModalOpen] = useState(false);
+  const [capacityModalOpen, setCapacityModalOpen] = useState(false);
+
+  const domains = domainList.filter((d) => {
     const matchQ = !query.trim() || d.name.includes(query.trim()) || d.desc.includes(query.trim());
     const matchO = ownerFilter === '全部' || d.owner === ownerFilter;
     return matchQ && matchO;
   });
+
+  const toExportRows = (list: typeof domainList) =>
+    list.map((d) => [d.name, d.desc, d.owner, String(d.res), String(d.svc), d.health]);
+
+  const handleImport = (rows: string[][], mode: 'append' | 'upsert') => {
+    const imported = rows.map((r) => ({
+      name: r[0],
+      desc: r[1] || '业务子域',
+      owner: r[2] || '王晨',
+      res: Number(r[3]) || 8,
+      svc: Number(r[4]) || 2,
+      risk: 0,
+      health: r[5] || '100%',
+      note: '批量导入业务域，环境基线已就绪',
+    }));
+    setDomainList((prev) => {
+      if (mode === 'upsert') {
+        const next = [...prev];
+        imported.forEach((d) => {
+          const idx = next.findIndex((x) => x.name === d.name);
+          if (idx >= 0) next[idx] = d;
+          else next.push(d);
+        });
+        return next;
+      }
+      return [...prev, ...imported];
+    });
+    setImportOpen(false);
+    onToast(`已导入 ${imported.length} 个业务域`, '业务域全景已更新');
+  };
 
   return (
     <PageContainer>
@@ -30,7 +76,7 @@ const BizScopeList: React.FC<{
         title="业务域与环境全景"
         description="从业务边界查看服务、资源、环境差异和交付状态"
         action="创建业务域"
-        onAction={() => onToast('已打开业务域创建向导', '可定义环境链、负责人与资源配额')}
+        onAction={() => setCreateOpen(true)}
         onSecondaryAction={(msg) => onToast(msg, '业务域')}
       />
 
@@ -61,7 +107,7 @@ const BizScopeList: React.FC<{
             </button>
           </div>
           <select
-            className="filter-select ml-auto"
+            className="filter-select"
             value={ownerFilter}
             onChange={(e) => setOwnerFilter(e.target.value)}
             aria-label="筛选负责人"
@@ -70,6 +116,16 @@ const BizScopeList: React.FC<{
             <option value="王晨">负责人：王晨</option>
             <option value="李明">负责人：李明</option>
           </select>
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
+              <Upload size={13} />
+              <span>导入</span>
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
+              <Download size={13} />
+              <span>导出</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -129,17 +185,20 @@ const BizScopeList: React.FC<{
             <thead>
               <tr>
                 <th>业务域</th>
+                <th>职责</th>
                 <th>负责人</th>
                 <th>资源数</th>
                 <th>服务数</th>
                 <th>健康度</th>
                 <th>状态</th>
+                <th className="text-right">操作</th>
               </tr>
             </thead>
             <tbody>
               {domains.map((d) => (
                 <tr key={d.name} onClick={() => onView('environments')}>
                   <td className="font-semibold text-[#151e2e]">{d.name}</td>
+                  <td>{d.desc}</td>
                   <td>{d.owner}</td>
                   <td className="tabular">{d.res}</td>
                   <td className="tabular">{d.svc}</td>
@@ -148,6 +207,30 @@ const BizScopeList: React.FC<{
                     <StatusBadge tone={d.risk > 0 ? 'warn' : 'ok'}>
                       {d.risk > 0 ? `${d.risk} 风险` : '健康'}
                     </StatusBadge>
+                  </td>
+                  <td className="text-right">
+                    <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onView('environments');
+                        }}
+                      >
+                        环境管理
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDiffModalOpen(true);
+                        }}
+                      >
+                        差异
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -162,8 +245,8 @@ const BizScopeList: React.FC<{
             <strong>环境漂移检测</strong>
             <small>发现环境之间的版本、配置和资源差异</small>
           </div>
-          <button type="button" className="btn btn-sm" onClick={() => onView('environments')}>
-            进入环境管理
+          <button type="button" className="btn btn-sm" onClick={() => setDiffModalOpen(true)}>
+            查看全量差异
           </button>
         </div>
         <div className="divide-y divide-[#edf1f6]">
@@ -176,7 +259,7 @@ const BizScopeList: React.FC<{
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => onToast('已对比 staging 与 prod 差异', '主要差异：连接池 maxPoolSize 50 → 80')}
+              onClick={() => setDiffModalOpen(true)}
             >
               对比差异
             </button>
@@ -190,13 +273,164 @@ const BizScopeList: React.FC<{
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => onToast('容量比对完成', '建议将 prod 最小副本数由 3 调整为 4')}
+              onClick={() => setCapacityModalOpen(true)}
             >
               查看容量
             </button>
           </div>
         </div>
       </section>
+
+      <DataImportModal
+        visible={importOpen}
+        title="业务域清单"
+        columns={domainCols}
+        sampleRows={[
+          ['风控中心', '反欺诈与风控决策', '王晨', '14', '3', '100%'],
+          ['营销中心', '优惠券与活动域', '李明', '18', '5', '98%'],
+        ]}
+        onCancel={() => setImportOpen(false)}
+        onImport={handleImport}
+      />
+
+      <DataExportModal
+        visible={exportOpen}
+        title="业务域清单"
+        columns={domainCols}
+        filteredRows={toExportRows(domains)}
+        allRows={toExportRows(domainList)}
+        onCancel={() => setExportOpen(false)}
+        onExportDone={(msg) => onToast(msg, '业务域全景')}
+      />
+
+      <ResourceFormModal
+        visible={createOpen}
+        title="创建业务域"
+        subtitle="定义新的业务边界、责任人与初始环境链路"
+        submitLabel="创建业务域"
+        fields={[
+          { name: 'name', label: '业务域名称', required: true, placeholder: '例如：结算中心' },
+          { name: 'desc', label: '职责定位', required: true, placeholder: '例如：清结算与对账平台' },
+          { name: 'owner', label: '负责人', type: 'select', options: ['王晨', '李明', 'Administrator'], required: true },
+        ]}
+        onCancel={() => setCreateOpen(false)}
+        onSubmit={(vals) => {
+          setDomainList((prev) => [
+            ...prev,
+            {
+              name: vals.name.trim(),
+              desc: vals.desc.trim(),
+              owner: vals.owner,
+              res: 4,
+              svc: 1,
+              risk: 0,
+              health: '100%',
+              note: '新建业务域，环境链路已初始化',
+            },
+          ]);
+          setCreateOpen(false);
+          onToast(`已创建业务域「${vals.name}」`, `负责人：${vals.owner}`);
+        }}
+      />
+
+      <AppModal
+        visible={diffModalOpen}
+        size="lg"
+        title="环境漂移对比 · 订单中心"
+        subtitle="staging (v2.8.0) vs prod (v2.7.1) 配置与镜像差异"
+        onCancel={() => setDiffModalOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDiffModalOpen(false)}>
+              关闭
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setDiffModalOpen(false);
+                onView('execution');
+              }}
+            >
+              前往部署中心晋级
+            </button>
+          </>
+        }
+      >
+        <div className="diff-viewer">
+          <div className="diff-line ctx"><span></span><span># 订单中心 order-api 环境配置基线比对</span></div>
+          <div className="diff-line del"><span>-</span><span>image: registry.pantheon.io/order/order-api:v2.7.1 (prod)</span></div>
+          <div className="diff-line add"><span>+</span><span>image: registry.pantheon.io/order/order-api:v2.8.0 (staging)</span></div>
+          <div className="diff-line del"><span>-</span><span>DATASOURCE_MAX_POOL_SIZE: "50"</span></div>
+          <div className="diff-line add"><span>+</span><span>DATASOURCE_MAX_POOL_SIZE: "80"</span></div>
+          <div className="diff-line del"><span>-</span><span>PAYMENT_TIMEOUT_MS: "3000"</span></div>
+          <div className="diff-line add"><span>+</span><span>PAYMENT_TIMEOUT_MS: "5000"</span></div>
+          <div className="diff-line ctx"><span></span><span>TRACE_SAMPLING_RATE: "0.25"</span></div>
+        </div>
+      </AppModal>
+
+      <AppModal
+        visible={capacityModalOpen}
+        size="md"
+        title="容量比对 · 履约中心"
+        subtitle="对比 test 与 prod 副本容量与资源水位"
+        onCancel={() => setCapacityModalOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setCapacityModalOpen(false)}>
+              关闭
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setDomainList((prev) =>
+                  prev.map((d) =>
+                    d.name === '履约中心'
+                      ? { ...d, risk: 0, health: '99%', note: '生产最小副本已校准至 4 实例' }
+                      : d,
+                  ),
+                );
+                setCapacityModalOpen(false);
+                onToast('已生成履约中心扩容基线', 'prod 最小副本数已调整为 4');
+              }}
+            >
+              将 prod 最小副本校准至 4
+            </button>
+          </>
+        }
+      >
+        <AppTable>
+          <thead>
+            <tr>
+              <th>指标</th>
+              <th>test 环境</th>
+              <th>prod 环境</th>
+              <th>评估结论</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>运行实例数</td>
+              <td className="tabular">5 实例</td>
+              <td className="tabular font-semibold text-[#b54708]">3 实例</td>
+              <td><StatusBadge tone="warn">建议 ≥ 4</StatusBadge></td>
+            </tr>
+            <tr>
+              <td>单实例 CPU 配额</td>
+              <td className="tabular">2000m</td>
+              <td className="tabular">2000m</td>
+              <td><StatusBadge tone="ok">一致</StatusBadge></td>
+            </tr>
+            <tr>
+              <td>峰值内存利用率</td>
+              <td className="tabular">54%</td>
+              <td className="tabular">79%</td>
+              <td><StatusBadge tone="warn">余量偏紧</StatusBadge></td>
+            </tr>
+          </tbody>
+        </AppTable>
+      </AppModal>
     </PageContainer>
   );
 };

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { PageContainer } from '../../../components';
-import type { View } from '../../../core/router/types';
+import React, { useMemo, useState } from 'react';
+import { AppModal, PageContainer } from '../../../components';
+import type { Tone, View } from '../../../core/router/types';
 import { BusinessPageHeader, StatusBadge } from '../shared';
 
 const TraceExplorer: React.FC<{
@@ -8,15 +8,21 @@ const TraceExplorer: React.FC<{
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
   const [selectedTrace, setSelectedTrace] = useState('a84f…291c');
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [serviceFilter, setServiceFilter] = useState('全部');
+  const [statusFilter, setStatusFilter] = useState<'全部' | '错误' | '成功'>('全部');
+  const [minMs, setMinMs] = useState(0);
 
   const traces = [
     {
       id: 'a84f…291c',
+      service: 'payment-api',
       op: 'POST /api/pay',
       dur: '3.42s',
+      durMs: 3420,
       spansCount: '5 spans',
       state: '错误',
-      tone: 'danger',
+      tone: 'danger' as Tone,
       spans: [
         ['gateway', 'POST /pay', 0, 100, '3.42s', false],
         ['payment-api', 'validate', 3, 22, '740ms', false],
@@ -27,11 +33,13 @@ const TraceExplorer: React.FC<{
     },
     {
       id: 'b19e…8a72',
+      service: 'order-api',
       op: 'POST /api/order',
       dur: '2.86s',
+      durMs: 2860,
       spansCount: '8 spans',
       state: '错误',
-      tone: 'danger',
+      tone: 'danger' as Tone,
       spans: [
         ['gateway', 'POST /order', 0, 100, '2.86s', false],
         ['order-api', 'create_order', 5, 30, '850ms', false],
@@ -40,18 +48,32 @@ const TraceExplorer: React.FC<{
     },
     {
       id: 'c74a…62f1',
+      service: 'inventory',
       op: 'GET /api/inventory',
       dur: '840ms',
+      durMs: 840,
       spansCount: '4 spans',
       state: '成功',
-      tone: 'ok',
+      tone: 'ok' as Tone,
       spans: [
         ['gateway', 'GET /inventory', 0, 100, '840ms', false],
         ['inventory', 'query_stock', 12, 74, '620ms', false],
       ] as Array<[string, string, number, number, string, boolean]>,
     },
   ];
-  const activeT = traces.find((t) => t.id === selectedTrace) ?? traces[0];
+
+  const filteredTraces = useMemo(
+    () =>
+      traces.filter((t) => {
+        const matchS = serviceFilter === '全部' || t.service === serviceFilter;
+        const matchSt = statusFilter === '全部' || t.state === statusFilter;
+        const matchD = t.durMs >= minMs;
+        return matchS && matchSt && matchD;
+      }),
+    [serviceFilter, statusFilter, minMs],
+  );
+
+  const activeT = filteredTraces.find((t) => t.id === selectedTrace) ?? filteredTraces[0] ?? traces[0];
 
   return (
     <PageContainer>
@@ -60,7 +82,7 @@ const TraceExplorer: React.FC<{
         title="分布式链路追踪"
         description="从请求瀑布图定位慢服务、错误 Span 和跨服务依赖"
         action="新建检索"
-        onAction={() => onToast('已重置 Trace 检索条件', '可按服务名、耗时或错误标签过滤')}
+        onAction={() => setSearchModalOpen(true)}
         onSecondaryAction={(msg) => onToast(msg, '分布式链路追踪')}
       />
 
@@ -68,10 +90,12 @@ const TraceExplorer: React.FC<{
         <aside className="col-left">
           <div className="card-head">
             <strong className="text-[14px]">Trace 结果</strong>
-            <span className="text-[12px] text-[#667085] tabular">246 条</span>
+            <span className="text-[12px] text-[#667085] tabular">
+              命中 {filteredTraces.length} 条
+            </span>
           </div>
           <div className="divide-y divide-[#edf1f6]">
-            {traces.map((t) => (
+            {filteredTraces.map((t) => (
               <div
                 key={t.id}
                 onClick={() => setSelectedTrace(t.id)}
@@ -126,6 +150,74 @@ const TraceExplorer: React.FC<{
           </div>
         </section>
       </div>
+
+      <AppModal
+        visible={searchModalOpen}
+        size="md"
+        title="新建 Trace 链路检索"
+        subtitle="按入口服务、调用状态和最小耗时过滤分布式调用链"
+        onCancel={() => setSearchModalOpen(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setServiceFilter('全部');
+                setStatusFilter('全部');
+                setMinMs(0);
+                setSearchModalOpen(false);
+                onToast('已重置 Trace 检索条件', '显示全部调用链结果');
+              }}
+            >
+              重置条件
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setSearchModalOpen(false);
+                onToast('Trace 检索已更新', `服务=${serviceFilter} · 状态=${statusFilter} · 耗时≥${minMs}ms`);
+              }}
+            >
+              应用检索
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <label className="form-field m-0">
+            <span>入口或下游服务</span>
+            <select value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)}>
+              <option value="全部">全部服务</option>
+              <option value="payment-api">payment-api</option>
+              <option value="order-api">order-api</option>
+              <option value="inventory">inventory</option>
+            </select>
+          </label>
+          <label className="form-field m-0">
+            <span>调用状态筛选</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as '全部' | '错误' | '成功')}
+            >
+              <option value="全部">全部状态</option>
+              <option value="错误">仅看错误链路 (Error)</option>
+              <option value="成功">仅看成功链路 (OK)</option>
+            </select>
+          </label>
+          <label className="form-field m-0">
+            <span>最小总耗时阈值 (ms)</span>
+            <input
+              type="number"
+              min={0}
+              step={100}
+              value={minMs}
+              onChange={(e) => setMinMs(Math.max(0, Number(e.target.value) || 0))}
+            />
+          </label>
+        </div>
+      </AppModal>
     </PageContainer>
   );
 };

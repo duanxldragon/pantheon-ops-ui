@@ -131,6 +131,7 @@ export const sectionMap: Record<View, string> = {
   logs: 'observability',
   traces: 'observability',
   alerts: 'observability',
+  profile: 'system',
 };
 
 export const viewTitles: Record<View, string> = {
@@ -168,6 +169,7 @@ export const viewTitles: Record<View, string> = {
   logs: '日志查询',
   traces: '链路追踪',
   alerts: '告警中心',
+  profile: '个人中心',
 };
 
 export const sectionTitles: Record<string, string> = {
@@ -180,6 +182,7 @@ export const sectionTitles: Record<string, string> = {
   k8s: 'Kubernetes',
   argocd: 'ArgoCD',
   observability: '可观测中心',
+  system: '系统与个人',
 };
 
 export const initialNotifications: NotificationItem[] = [

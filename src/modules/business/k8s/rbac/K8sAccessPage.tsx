@@ -1,32 +1,71 @@
 import React, { useState } from 'react';
 import { Search, Shield } from 'lucide-react';
-import { AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
-import { BusinessPageHeader, StatusBadge } from '../../shared';
+import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
+import type { View } from '../../../../core/router/types';
+import { BusinessPageHeader, ResourceFormModal, StatusBadge } from '../../shared';
+import { ClusterContextBar } from '../shared/ClusterContextBar';
+import { useK8sClusters } from '../shared/K8sClusterContext';
+
+interface RoleDef {
+  name: string;
+  users: number;
+  desc: string;
+  perms: string[][];
+}
 
 const K8sAccessPage: React.FC<{
+  onView?: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onToast }) => {
-  const roles = [
+}> = ({ onView, onToast }) => {
+  const { activeCluster } = useK8sClusters();
+
+  const [roles, setRoles] = useState<RoleDef[]>([
     { name: '集群只读', users: 18, desc: '仅允许查看命名空间与工作负载状态', perms: [['Deployment', '✓', '—', '—', '—', '查看 YAML'], ['Pod', '✓', '—', '—', '—', '查看日志'], ['Secret', '—', '—', '—', '—', '禁止访问']] },
     { name: '命名空间运维', users: 12, desc: '可管理指定命名空间内的全量资源', perms: [['Deployment', '✓', '✓', '✓', '✓', '扩缩容、回滚'], ['Pod', '✓', '—', '—', '✓', '日志、Exec'], ['Secret', '✓', '✓', '✓', '—', '仅元数据']] },
     { name: '发布操作员', users: 8, desc: '可在授权命名空间管理工作负载，不可修改集群级资源', perms: [['Deployment', '✓', '✓', '✓', '—', '扩缩容、重启'], ['Pod', '✓', '—', '—', '✓', '日志、Exec'], ['Service', '✓', '✓', '✓', '—', '—'], ['Secret', '仅元数据', '—', '—', '—', '—'], ['ClusterRole', '—', '—', '—', '—', '—']] },
     { name: '安全审计员', users: 4, desc: '只读审计集群 RBAC 变更与事件流', perms: [['ClusterRole', '✓', '—', '—', '—', '审计导出'], ['AuditEvent', '✓', '—', '—', '—', '全量检索']] },
-  ];
+  ]);
 
   const [query, setQuery] = useState('');
   const [selectedRole, setSelectedRole] = useState('发布操作员');
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [editPermsOpen, setEditPermsOpen] = useState(false);
+  const [draftPerms, setDraftPerms] = useState<string[][]>([]);
+
   const active = roles.find((r) => r.name === selectedRole) ?? roles[2];
+  const primaryNs = activeCluster.namespaces[0]?.name ?? 'default';
+  const scopeOptions =
+    activeCluster.namespaces.length > 0
+      ? activeCluster.namespaces.map((ns) => `${activeCluster.name} / ${ns.name}`)
+      : [`${activeCluster.name} / default`];
+
+  const openPermEditor = () => {
+    setDraftPerms(active.perms.map((row) => [...row]));
+    setEditPermsOpen(true);
+  };
+
+  const toggleDraftCell = (rowIdx: number, colIdx: number) => {
+    setDraftPerms((prev) =>
+      prev.map((row, r) =>
+        r === rowIdx
+          ? row.map((cell, c) => (c === colIdx ? (cell === '✓' ? '—' : '✓') : cell))
+          : row,
+      ),
+    );
+  };
 
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="Kubernetes / 访问控制"
+        eyebrow={`Kubernetes / ${activeCluster.name} / 访问控制`}
         title="集群访问与权限范围"
         description="以主体、角色和资源范围解释谁能对哪个集群执行什么操作"
         action="授予访问"
-        onAction={() => onToast('已打开权限授予流程', '可选择成员、角色模板与有效期')}
-        onSecondaryAction={(msg) => onToast(msg, '访问控制')}
+        onAction={() => setGrantOpen(true)}
+        onSecondaryAction={(msg) => onToast(msg, `访问控制 (${activeCluster.name})`)}
       />
+
+      <ClusterContextBar onView={onView} onToast={onToast} />
 
       <PageSplitLayout
         variant="3-wide"
@@ -74,7 +113,7 @@ const K8sAccessPage: React.FC<{
               <div className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e2e7ef]">角色：{active.name}</div>
               <div className="text-center text-[#98a2b3]">↓</div>
               <div className="p-2.5 rounded-lg bg-[#eef4ff] border border-[#c7d9ff] text-[#155eef] font-medium">
-                范围：order-prod
+                范围：{activeCluster.name} / {primaryNs}
               </div>
             </div>
           </SideRailPanel>
@@ -84,21 +123,24 @@ const K8sAccessPage: React.FC<{
           <div className="card-head">
             <div className="card-head-title">
               <strong>{active.name}</strong>
-              <small>{active.desc}</small>
+              <small>{activeCluster.name} · {active.desc}</small>
             </div>
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => onToast(`正在编辑角色「${active.name}」`, '权限变更将进入双人复核')}
+              onClick={openPermEditor}
             >
               编辑权限
             </button>
           </div>
 
           <div className="p-3 border-b border-[#edf1f6] flex items-center gap-2 flex-wrap text-[12.5px]">
-            <span className="text-[#667085]">授权范围：</span>
-            <StatusBadge tone="run">prod-k3s / order-prod</StatusBadge>
-            <StatusBadge tone="run">staging-k8s / order-staging</StatusBadge>
+            <span className="text-[#667085]">当前集群授权范围：</span>
+            {activeCluster.namespaces.map((ns) => (
+              <StatusBadge key={ns.name} tone="run">
+                {activeCluster.name} / {ns.name}
+              </StatusBadge>
+            ))}
           </div>
 
           <AppTable>
@@ -136,6 +178,88 @@ const K8sAccessPage: React.FC<{
           </AppTable>
         </section>
       </PageSplitLayout>
+
+      <ResourceFormModal
+        visible={grantOpen}
+        title={`授予集群访问权限 · ${activeCluster.name}`}
+        subtitle="基于最小权限原则绑定主体、角色与命名空间边界"
+        submitLabel="授予权限"
+        fields={[
+          { name: 'subject', label: '授权主体（用户 / 用户组）', required: true, placeholder: '例如：李明 / 支付平台组' },
+          { name: 'role', label: '绑定角色模板', type: 'select', options: roles.map((r) => r.name), required: true },
+          { name: 'scope', label: '目标集群与命名空间', type: 'select', options: scopeOptions, required: true },
+          { name: 'ttl', label: '授权有效期', type: 'select', options: ['永久有效（常规成员）', '30 天（项目协作者）', '24 小时（紧急值班）'], required: true },
+        ]}
+        onCancel={() => setGrantOpen(false)}
+        onSubmit={(vals) => {
+          setRoles((prev) =>
+            prev.map((r) => (r.name === vals.role ? { ...r, users: r.users + 1 } : r)),
+          );
+          setSelectedRole(vals.role);
+          setGrantOpen(false);
+          onToast(`已授予 ${vals.subject}「${vals.role}」权限`, `${vals.scope} · ${vals.ttl}`);
+        }}
+      />
+
+      <AppModal
+        visible={editPermsOpen}
+        size="lg"
+        title={`编辑角色权限矩阵 · ${active.name}`}
+        subtitle="点击单元格切换对应操作权限，保存后将进入 RBAC 审计轨迹"
+        onCancel={() => setEditPermsOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditPermsOpen(false)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setRoles((prev) =>
+                  prev.map((r) => (r.name === active.name ? { ...r, perms: draftPerms } : r)),
+                );
+                setEditPermsOpen(false);
+                onToast(`已更新角色「${active.name}」权限矩阵`, '权限策略已同步下发至集群 RoleBinding');
+              }}
+            >
+              保存权限矩阵
+            </button>
+          </>
+        }
+      >
+        <AppTable>
+          <thead>
+            <tr>
+              <th>资源类型</th>
+              <th>查看</th>
+              <th>创建</th>
+              <th>更新</th>
+              <th>删除</th>
+              <th>备注</th>
+            </tr>
+          </thead>
+          <tbody>
+            {draftPerms.map((row, rowIdx) => (
+              <tr key={row[0]}>
+                <td className="font-semibold">{row[0]}</td>
+                {[1, 2, 3, 4].map((colIdx) => (
+                  <td key={colIdx}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${row[colIdx] === '✓' ? 'btn-primary' : ''}`}
+                      onClick={() => toggleDraftCell(rowIdx, colIdx)}
+                    >
+                      {row[colIdx]}
+                    </button>
+                  </td>
+                ))}
+                <td className="text-[12px] text-[#667085]">{row[5]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </AppTable>
+      </AppModal>
     </PageContainer>
   );
 };

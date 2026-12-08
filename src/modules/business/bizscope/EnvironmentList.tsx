@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { PageContainer } from '../../../components';
-import { BusinessPageHeader, StatusBadge } from '../shared';
+import { AppModal, PageContainer } from '../../../components';
+import { BusinessPageHeader, ResourceFormModal, StatusBadge } from '../shared';
 
 const EnvironmentList: React.FC<{
   onToast: (title: string, desc: string) => void;
@@ -8,12 +8,35 @@ const EnvironmentList: React.FC<{
   const [domain, setDomain] = useState('订单中心');
   const [selectedEnv, setSelectedEnv] = useState('prod');
 
-  const stages = [
+  const [stages, setStages] = useState([
     { id: 'dev', label: '开发环境', ver: 'v2.9.0-dev', note: '自动部署', tone: 'ok' as const, state: '健康', svc: 6, inst: 18, res: 28 },
     { id: 'test', label: '测试环境', ver: 'v2.8.3', note: '质量门禁 8/8', tone: 'ok' as const, state: '健康', svc: 5, inst: 16, res: 25 },
     { id: 'staging', label: '预发环境', ver: 'v2.8.0', note: '等待审批', tone: 'run' as const, state: '待晋级', svc: 4, inst: 14, res: 22 },
     { id: 'prod', label: '生产环境', ver: 'v2.7.1', note: '1 个严重告警', tone: 'danger' as const, state: '异常', svc: 3, inst: 12, res: 19 },
-  ];
+  ]);
+
+  const [gates, setGates] = useState([
+    { path: '测试 → 预发', rule: '单元测试通过、无高危漏洞、变更已评审', state: '已满足', tone: 'ok' as const },
+    { path: '预发 → 生产', rule: '预发健康 30 分钟、负责人审批、回滚计划', state: '待审批', tone: 'warn' as const },
+    { path: '生产变更窗口', rule: '工作日 10:00–18:00，紧急变更除外', state: '当前开放', tone: 'ok' as const },
+  ]);
+
+  const [createEnvOpen, setCreateEnvOpen] = useState(false);
+  const [ruleModalOpen, setRuleModalOpen] = useState(false);
+  const [diffModalOpen, setDiffModalOpen] = useState(false);
+
+  const [checkedRules, setCheckedRules] = useState<string[]>([
+    '预发健康浸泡 30 分钟',
+    '负责人审批确认',
+    '绑定自动回滚版本快照',
+  ]);
+  const [changeWindow, setChangeWindow] = useState('工作日 10:00–18:00，紧急变更除外');
+
+  const toggleRule = (item: string) => {
+    setCheckedRules((prev) =>
+      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item],
+    );
+  };
 
   return (
     <PageContainer>
@@ -22,7 +45,7 @@ const EnvironmentList: React.FC<{
         title="环境与发布阶段"
         description="定义环境顺序、准入规则、资源边界和版本晋级状态"
         action="创建环境"
-        onAction={() => onToast('已打开环境创建表单', `目标业务域：${domain}`)}
+        onAction={() => setCreateEnvOpen(true)}
         onSecondaryAction={(msg) => onToast(msg, '环境管理')}
       />
 
@@ -98,17 +121,13 @@ const EnvironmentList: React.FC<{
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => onToast('准入规则已锁定预览', '可在审批流程中调整质量门禁阈值')}
+              onClick={() => setRuleModalOpen(true)}
             >
               编辑规则
             </button>
           </div>
           <div className="divide-y divide-[#edf1f6]">
-            {[
-              { path: '测试 → 预发', rule: '单元测试通过、无高危漏洞、变更已评审', state: '已满足', tone: 'ok' },
-              { path: '预发 → 生产', rule: '预发健康 30 分钟、负责人审批、回滚计划', state: '待审批', tone: 'warn' },
-              { path: '生产变更窗口', rule: '工作日 10:00–18:00，紧急变更除外', state: '当前开放', tone: 'ok' },
-            ].map((g) => (
+            {gates.map((g) => (
               <div key={g.path} className="p-4 flex items-center justify-between gap-4 text-[13px]">
                 <div>
                   <strong className="block">{g.path}</strong>
@@ -130,12 +149,138 @@ const EnvironmentList: React.FC<{
           <button
             type="button"
             className="btn btn-primary btn-wide"
-            onClick={() => onToast('已生成环境差异报告', '包含 2 个环境变量与 1 项副本数配置差异')}
+            onClick={() => setDiffModalOpen(true)}
           >
             对比环境差异
           </button>
         </aside>
       </div>
+
+      <ResourceFormModal
+        visible={createEnvOpen}
+        title="创建发布环境阶段"
+        subtitle={`目标业务域：${domain}`}
+        submitLabel="创建环境"
+        fields={[
+          { name: 'id', label: '环境标识 (ID)', required: true, placeholder: '例如：canary' },
+          { name: 'label', label: '显示名称', required: true, placeholder: '例如：灰度验证环境' },
+          { name: 'ver', label: '基线版本', defaultValue: 'v2.8.0', required: true },
+          { name: 'note', label: '准入说明', defaultValue: '按 10% 流量灰度切流' },
+        ]}
+        onCancel={() => setCreateEnvOpen(false)}
+        onSubmit={(vals) => {
+          setStages((prev) => [
+            ...prev,
+            {
+              id: vals.id.trim(),
+              label: vals.label.trim(),
+              ver: vals.ver.trim(),
+              note: vals.note.trim() || '自定义阶段',
+              tone: 'ok',
+              state: '健康',
+              svc: 2,
+              inst: 4,
+              res: 6,
+            },
+          ]);
+          setSelectedEnv(vals.id.trim());
+          setCreateEnvOpen(false);
+          onToast(`已创建环境阶段「${vals.label}」`, `已接入 ${domain} 晋级链路`);
+        }}
+      />
+
+      <AppModal
+        visible={ruleModalOpen}
+        size="md"
+        title={`编辑环境准入规则 · ${domain}`}
+        subtitle={`当前编辑对象：${selectedEnv} 质量门禁与变更窗口`}
+        onCancel={() => setRuleModalOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setRuleModalOpen(false)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setGates((prev) =>
+                  prev.map((g, idx) => {
+                    if (idx === 1) {
+                      return { ...g, rule: checkedRules.join('、') || '无额外门禁要求' };
+                    }
+                    if (idx === 2) {
+                      return { ...g, rule: changeWindow };
+                    }
+                    return g;
+                  }),
+                );
+                setRuleModalOpen(false);
+                onToast('已更新环境准入规则', `预发 → 生产门禁共生效 ${checkedRules.length} 项校验`);
+              }}
+            >
+              保存准入规则
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <div>
+            <strong className="block text-[13px] mb-2">预发 → 生产 质量门禁检查项</strong>
+            <div className="flex flex-col gap-2">
+              {[
+                '预发健康浸泡 30 分钟',
+                '负责人审批确认',
+                '绑定自动回滚版本快照',
+                '零严重未解决告警',
+                '核心链路压测 P99 ≤ 120ms',
+              ].map((item) => (
+                <label key={item} className="flex items-center gap-2.5 text-[13px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 accent-[var(--primary)]"
+                    checked={checkedRules.includes(item)}
+                    onChange={() => toggleRule(item)}
+                  />
+                  <span>{item}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <label className="form-field m-0">
+            <span>生产变更时间窗策略</span>
+            <select value={changeWindow} onChange={(e) => setChangeWindow(e.target.value)}>
+              <option value="工作日 10:00–18:00，紧急变更除外">工作日 10:00–18:00，紧急变更除外</option>
+              <option value="周二 / 周四 14:00–17:00 受控变更窗">周二 / 周四 14:00–17:00 受控变更窗</option>
+              <option value="全天候自动发布（仅限测试/预发）">全天候自动发布（仅限测试/预发）</option>
+            </select>
+          </label>
+        </div>
+      </AppModal>
+
+      <AppModal
+        visible={diffModalOpen}
+        size="lg"
+        title={`环境差异对比报告 · ${domain}`}
+        subtitle="staging (v2.8.0) 与 prod (v2.7.1) 差异明细"
+        onCancel={() => setDiffModalOpen(false)}
+        footer={
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setDiffModalOpen(false)}>
+            确认已知悉
+          </button>
+        }
+      >
+        <div className="diff-viewer">
+          <div className="diff-line ctx"><span></span><span># {domain} ConfigMap & Deployment Spec Diff</span></div>
+          <div className="diff-line del"><span>-</span><span>replicas: 4 (prod)</span></div>
+          <div className="diff-line add"><span>+</span><span>replicas: 2 (staging)</span></div>
+          <div className="diff-line del"><span>-</span><span>DB_POOL_MAX: "50"</span></div>
+          <div className="diff-line add"><span>+</span><span>DB_POOL_MAX: "80"</span></div>
+          <div className="diff-line del"><span>-</span><span>RETRY_BACKOFF_MS: "200"</span></div>
+          <div className="diff-line add"><span>+</span><span>RETRY_BACKOFF_MS: "350"</span></div>
+        </div>
+      </AppModal>
     </PageContainer>
   );
 };

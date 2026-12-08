@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
 import type { View } from '../../../core/router/types';
-import { BusinessPageHeader, MetricCardGrid, StatusBadge } from '../shared';
+import { BusinessPageHeader, MetricCardGrid, ResourceFormModal, StatusBadge } from '../shared';
 
 export const MonitoringOverview: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
   const [windowLabel, setWindowLabel] = useState('最近 30 分钟');
+  const [pinModalOpen, setPinModalOpen] = useState(false);
 
   return (
     <PageContainer>
@@ -76,7 +77,7 @@ export const MonitoringOverview: React.FC<{
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => onToast('已固定至团队仪表盘', 'payment-service 黄金指标面板')}
+              onClick={() => setPinModalOpen(true)}
             >
               添加到仪表盘
             </button>
@@ -142,11 +143,11 @@ export const MonitoringOverview: React.FC<{
           </div>
           <div className="divide-y divide-[#edf1f6]">
             {[
-              { tag: '告警', title: '支付成功率低于 95%', meta: '14:26', tone: 'danger', view: 'alerts' as View },
-              { tag: '日志', title: 'connection timeout', meta: '284 条', tone: 'warn', view: 'logs' as View },
-              { tag: '链路', title: 'DB acquire > 2s', meta: '42 条', tone: 'warn', view: 'traces' as View },
-              { tag: 'K8s', title: 'Pod 重启 4 次', meta: '14:23', tone: 'danger', view: 'k8s' as View },
-              { tag: '变更', title: '发布 payment v2.7.1', meta: '14:20', tone: 'run', view: 'execution' as View },
+              { tag: '告警', title: '支付成功率低于 95%', meta: '14:26', tone: 'danger' as const, view: 'alerts' as View },
+              { tag: '日志', title: 'connection timeout', meta: '284 条', tone: 'warn' as const, view: 'logs' as View },
+              { tag: '链路', title: 'DB acquire > 2s', meta: '42 条', tone: 'warn' as const, view: 'traces' as View },
+              { tag: 'K8s', title: 'Pod 重启 4 次', meta: '14:23', tone: 'danger' as const, view: 'k8s' as View },
+              { tag: '变更', title: '发布 payment v2.7.1', meta: '14:20', tone: 'run' as const, view: 'execution' as View },
             ].map((row) => (
               <button
                 type="button"
@@ -174,9 +175,9 @@ export const MonitoringOverview: React.FC<{
           </div>
           <div className="divide-y divide-[#edf1f6]">
             {[
-              { op: 'POST /api/pay', path: 'payment-api → mysql', dur: '3.42s', tone: 'danger', state: '错误' },
-              { op: 'POST /api/order', path: 'order-api → payment-api', dur: '2.86s', tone: 'danger', state: '错误' },
-              { op: 'GET /api/inventory', path: 'order-api → inventory', dur: '840ms', tone: 'ok', state: '正常' },
+              { op: 'POST /api/pay', path: 'payment-api → mysql', dur: '3.42s', tone: 'danger' as const, state: '错误' },
+              { op: 'POST /api/order', path: 'order-api → payment-api', dur: '2.86s', tone: 'danger' as const, state: '错误' },
+              { op: 'GET /api/inventory', path: 'order-api → inventory', dur: '840ms', tone: 'ok' as const, state: '正常' },
             ].map((t) => (
               <div
                 key={t.op}
@@ -226,6 +227,23 @@ export const MonitoringOverview: React.FC<{
           </div>
         </section>
       </div>
+
+      <ResourceFormModal
+        visible={pinModalOpen}
+        title="添加图表到团队仪表盘"
+        subtitle="将当前「请求与错误率趋势」卡片固定至运维值班视图"
+        submitLabel="固定到仪表盘"
+        fields={[
+          { name: 'panelTitle', label: '卡片标题', required: true, defaultValue: 'payment-service 黄金指标趋势' },
+          { name: 'dashboard', label: '目标仪表盘', type: 'select', options: ['订单中心生产大盘', '支付平台值班面板', '我的个人视图'], required: true },
+          { name: 'refresh', label: '默认刷新频率', type: 'select', options: ['每 15 秒', '每 30 秒', '每 1 分钟'], required: true },
+        ]}
+        onCancel={() => setPinModalOpen(false)}
+        onSubmit={(vals) => {
+          setPinModalOpen(false);
+          onToast(`已固定至「${vals.dashboard}」`, `${vals.panelTitle} · 刷新周期 ${vals.refresh}`);
+        }}
+      />
     </PageContainer>
   );
 };
@@ -241,6 +259,7 @@ export const MonitoringCenter: React.FC<{
     '4xx': true,
     '5xx': true,
   });
+  const [saveQueryOpen, setSaveQueryOpen] = useState(false);
 
   return (
     <PageContainer>
@@ -249,7 +268,7 @@ export const MonitoringCenter: React.FC<{
         title="指标查询与对比"
         description="用 PromQL 查询、服务模板和变更标记分析运行趋势"
         action="保存查询"
-        onAction={() => onToast('PromQL 查询已保存', promql)}
+        onAction={() => setSaveQueryOpen(true)}
         onSecondaryAction={(msg) => onToast(msg, '指标查询')}
       />
 
@@ -368,6 +387,24 @@ export const MonitoringCenter: React.FC<{
           </svg>
         </section>
       </PageSplitLayout>
+
+      <ResourceFormModal
+        visible={saveQueryOpen}
+        title="保存 PromQL 指标查询"
+        subtitle="保存为团队共享模板或直接关联到监控告警规则"
+        submitLabel="保存查询模板"
+        fields={[
+          { name: 'name', label: '查询模板名称', required: true, placeholder: '例如：支付网关 5xx 状态分布' },
+          { name: 'expr', label: 'PromQL 表达式', type: 'code', defaultValue: promql, required: true },
+          { name: 'group', label: '归属团队面板', type: 'select', options: ['订单中心 SLO 看板', '支付网关日常巡检', '个人收藏查询'], required: true },
+        ]}
+        onCancel={() => setSaveQueryOpen(false)}
+        onSubmit={(vals) => {
+          setPromql(vals.expr);
+          setSaveQueryOpen(false);
+          onToast(`已保存 PromQL 查询「${vals.name}」`, `归属：${vals.group}`);
+        }}
+      />
     </PageContainer>
   );
 };
