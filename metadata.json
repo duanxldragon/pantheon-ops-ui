@@ -1,0 +1,6 @@
+{
+  "name": "Pantheon Ops",
+  "description": "Pantheon Ops 一体化运维控制平台，覆盖 CMDB、业务域、服务拓扑、部署编排、Kubernetes、ArgoCD 与可观测中心。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
