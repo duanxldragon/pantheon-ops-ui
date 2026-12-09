@@ -125,9 +125,9 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
     <PageContainer>
       <BusinessPageHeader
         eyebrow="文件分发 / 分发任务详情"
-        title={`分发任务详情 · #${job.id} ${job.name} (/business/filedist/task/${job.id})`}
+        title={`分发任务详情 · #${job.id} ${job.name}`}
         badge={<StatusBadge tone={job.tone}>{job.status}</StatusBadge>}
-        description="对齐 pantheon-ops FiledistDetail 二级路由页：核验源文件 SHA-256 指纹契约、逐主机传输校验明细与分发事件时间线。"
+        description="核验受控文件 SHA-256 落盘权限契约、逐主机传输校验明细与分发事件时间线。"
         extra={
           <div className="head-buttons">
             <button

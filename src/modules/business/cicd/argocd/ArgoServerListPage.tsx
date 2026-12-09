@@ -221,9 +221,9 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
 
   return (
     <PageContainer
-      eyebrow="ArgoCD / 服务端控制面 (/business/cicd/argocd/servers)"
-      title="ArgoCD 服务端与私有 CA 信任治理"
-      description="对齐真实 pantheon-ops ArgoCDServerRow 契约：纳管多套 ArgoCD 控制面、Write-Only AuthToken 与三态私有 CA PEM 证书束。"
+      eyebrow="ArgoCD / 服务端控制面"
+      title="ArgoCD 服务端与 CA 证书信任"
+      description="纳管多套 ArgoCD 控制面连接端点、只写访问令牌与私有 CA 证书束。"
       actions={
         <>
           <button
@@ -432,7 +432,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
       <AppModal
         visible={modalOpen}
         title={editing ? `编辑 ArgoCD 服务端 · ${editing.name}` : '登记 ArgoCD 服务端控制面'}
-        subtitle="对齐 pantheon-ops /api/v1/business/cicd/argocd/servers 请求 DTO"
+        subtitle="访问令牌与私有 CA 证书均加密保存，不回显明文"
         onCancel={() => setModalOpen(false)}
         footer={
           <>

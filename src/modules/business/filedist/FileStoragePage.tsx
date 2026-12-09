@@ -87,6 +87,7 @@ const FileStoragePage: React.FC<{
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           { label: '存储端点', value: `${storages.length} 个`, note: '全部读写探测正常', tone: 'ok' },
           { label: '总可用容量', value: '2.6 TB', note: '当前综合使用率 26.4%' },

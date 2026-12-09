@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Shield, Terminal, X } from 'lucide-react';
 import {
   AppLayout,
   applyPantheonColorMode,
@@ -24,8 +25,11 @@ import {
   viewPermissions,
 } from './core/router/modules';
 import {
+  adminWorkspaceRouterContract,
+  isSystemAdminView,
   opsBusinessStaticModules,
   opsShellRouterContract,
+  opsWorkspaceRouterContract,
 } from './core/router/opsShellContract';
 import type {
   NotificationItem,
@@ -84,19 +88,25 @@ import { Dashboard } from './modules/platform';
 
 configureDefaultSiteBrand({
   siteName: 'Pantheon Ops',
-  footerText: 'Pantheon Ops · Cloud-Native Operations Platform (Inherits Pantheon Base)',
+  footerText: 'Pantheon Ops · Cloud-Native Operations & Governance Platform',
 });
+
+export type OpsWorkspaceMode = 'ops' | 'admin';
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState(true);
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [operatorName, setOperatorName] = useState('Administrator');
-  const [tenantViewpoint, setTenantViewpoint] = useState('platform-all');
+  const [tenantViewpoint, setTenantViewpoint] = useState('platform');
   const [locked, setLocked] = useState(false);
-  const [dashboardMode, setDashboardMode] = useState<'ops' | 'base'>('ops');
 
-  const [view, setView] = useState<View>('dashboard');
+  const [workspaceMode, setWorkspaceMode] = useState<OpsWorkspaceMode>('ops');
+  const [lastOpsView, setLastOpsView] = useState<View>('dashboard');
+  const [lastAdminView, setLastAdminView] = useState<View>('dashboard');
+
+  const [view, setRawView] = useState<View>('dashboard');
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const [deployAck, setDeployAck] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(initialNotifications);
@@ -120,9 +130,33 @@ export default function App() {
     }, 3600);
   }, []);
 
+  const setView = useCallback((nextView: View) => {
+    setRawView(nextView);
+    if (nextView === 'dashboard') {
+      return;
+    }
+    if (isSystemAdminView(nextView)) {
+      setWorkspaceMode('admin');
+      setLastAdminView(nextView);
+    } else {
+      setWorkspaceMode('ops');
+      setLastOpsView(nextView);
+    }
+  }, []);
+
+  const handleSwitchWorkspace = (targetMode: OpsWorkspaceMode) => {
+    if (targetMode === workspaceMode) return;
+    setWorkspaceMode(targetMode);
+    if (targetMode === 'admin') {
+      setRawView(isSystemAdminView(lastAdminView) ? lastAdminView : 'dashboard');
+    } else {
+      setRawView(!isSystemAdminView(lastOpsView) ? lastOpsView : 'dashboard');
+    }
+  };
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, [view, authenticated]);
+  }, [view, workspaceMode, authenticated]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -143,9 +177,10 @@ export default function App() {
   }, [authenticated, locked]);
 
   const handleConfirmDeploy = () => {
+    setDeployAck(false);
     setOverlay(null);
     setView('deployTaskDetail');
-    showToast('部署任务草稿已创建', '正在进入任务执行详情台，尚未开始自动变更');
+    showToast('部署任务草稿已创建', '已切入实时 DAG 与主机执行详情台');
   };
 
   const handleLogout = (notice?: string) => {
@@ -168,33 +203,44 @@ export default function App() {
     setLoginNotice(null);
     setLocked(false);
     setAuthenticated(true);
-    setView('dashboard');
+    setWorkspaceMode('ops');
+    setRawView('dashboard');
     showToast(`欢迎回来，${displayName}`, '已进入 Pantheon Ops 统一运维控制台');
   };
 
-  const dashboardModeToggle = (
-    <div className="inline-flex items-center rounded-[2px] border border-[var(--line)] bg-[var(--bg-subtle)] p-0.5 text-[12px]">
+  const workspaceSwitcher = (
+    <div
+      className="inline-flex items-center rounded-[4px] border border-[var(--border)] bg-[#f1f4f9] p-0.5 mr-2 shrink-0"
+      role="tablist"
+      aria-label="切换业务工作区与后台管理"
+    >
       <button
         type="button"
-        onClick={() => setDashboardMode('ops')}
-        className={`rounded-[2px] px-2.5 py-1 transition-colors ${
-          dashboardMode === 'ops'
-            ? 'bg-[var(--primary)] font-medium text-white'
-            : 'text-[var(--muted)] hover:text-[var(--ink)]'
+        role="tab"
+        aria-selected={workspaceMode === 'ops'}
+        onClick={() => handleSwitchWorkspace('ops')}
+        className={`inline-flex items-center gap-1.5 rounded-[3px] border-0 px-2.5 py-1 text-[12px] transition-colors ${
+          workspaceMode === 'ops'
+            ? 'bg-[var(--primary)] font-semibold text-white shadow-xs'
+            : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
-        运维总览 (Ops)
+        <Terminal size={12} />
+        <span>运维控制台</span>
       </button>
       <button
         type="button"
-        onClick={() => setDashboardMode('base')}
-        className={`rounded-[2px] px-2.5 py-1 transition-colors ${
-          dashboardMode === 'base'
-            ? 'bg-[var(--primary)] font-medium text-white'
-            : 'text-[var(--muted)] hover:text-[var(--ink)]'
+        role="tab"
+        aria-selected={workspaceMode === 'admin'}
+        onClick={() => handleSwitchWorkspace('admin')}
+        className={`inline-flex items-center gap-1.5 rounded-[3px] border-0 px-2.5 py-1 text-[12px] transition-colors ${
+          workspaceMode === 'admin'
+            ? 'bg-[var(--primary)] font-semibold text-white shadow-xs'
+            : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
-        底座治理 (Base)
+        <Shield size={12} />
+        <span>系统管理</span>
       </button>
     </div>
   );
@@ -215,7 +261,6 @@ export default function App() {
       showToast('租户视角已切换', `当前租户上下文: ${nextViewpoint}`);
     },
     onLockScreen: () => setLocked(true),
-    dashboardHeaderExtra: dashboardModeToggle,
     menuContractOverrides: {
       navItems,
       viewPaths,
@@ -233,9 +278,9 @@ export default function App() {
         onLoginSuccess={handleLoginSuccess}
         brandOverride={{
           subtitle: 'Cloud-Native Operations & Delivery Console',
-          tag: 'PANTHEON OPS · INHERITS PANTHEON BASE',
+          tag: 'PANTHEON OPS',
           headline: '统一云原生运维与交付控制面',
-          desc: '继承 Pantheon Base 标准权限治理底座，贯通 CMDB 资产纳管、业务域分批、DAG 部署与全栈可观测闭环。',
+          desc: '贯通 CMDB 资产纳管、业务域分批、DAG 部署与多集群可观测闭环，并与企业后台权限治理清晰隔离。',
         }}
       />
     );
@@ -306,23 +351,86 @@ export default function App() {
 
   const pages: Record<View, React.ReactNode> = {
     dashboard:
-      dashboardMode === 'base' ? (
+      workspaceMode === 'admin' ? (
         baseDashboard
       ) : (
-        <div className="space-y-2">
-          <div className="flex items-center justify-end px-1">
-            {dashboardModeToggle}
-          </div>
-          <Dashboard
-            onView={setView}
-            onOverlay={setOverlay}
-            onToast={showToast}
-          />
-        </div>
+        <Dashboard
+          onView={setView}
+          onOverlay={setOverlay}
+          onToast={showToast}
+        />
       ),
     ...basePages,
     ...businessPages,
   };
+
+  const opsDeployConfirmModal =
+    overlay === 'deployConfirm' ? (
+      <div className="overlay-scrim" onMouseDown={() => setOverlay(null)}>
+        <section
+          className="confirm-dialog"
+          role="alertdialog"
+          aria-label="确认创建生产部署任务"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <header className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-full bg-[#fffaeb] border border-[#fedf89] text-[#b54708] grid place-items-center shrink-0">
+              <AlertTriangle size={18} />
+            </div>
+            <div className="flex-1">
+              <h2>确认发起生产环境变更预检</h2>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setOverlay(null)}
+              aria-label="关闭"
+            >
+              <X size={15} />
+            </button>
+          </header>
+
+          <div className="confirm-summary">
+            <div className="confirm-summary-row">
+              <span>变更制品</span>
+              <strong>payment-service v2.7.1</strong>
+            </div>
+            <div className="confirm-summary-row">
+              <span>目标环境与范围</span>
+              <strong>订单中心 · PROD 生产环境 · 3 台主机</strong>
+            </div>
+          </div>
+
+          <label className="flex items-start gap-2 text-[12.5px] text-[var(--text-secondary)] my-3 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={deployAck}
+              onChange={(e) => setDeployAck(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-[var(--primary)]"
+            />
+            <span>我已核对目标生产批次范围与当前活跃告警影响</span>
+          </label>
+
+          <footer className="flex justify-end gap-2">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setOverlay(null)}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!deployAck}
+              onClick={handleConfirmDeploy}
+            >
+              确认进入执行台
+            </button>
+          </footer>
+        </section>
+      </div>
+    ) : null;
 
   return (
     <OpsWorkflowProvider>
@@ -330,7 +438,14 @@ export default function App() {
         <AppLayout<View>
           view={view}
           onView={setView}
-          routerContract={opsShellRouterContract}
+          routerContract={
+            workspaceMode === 'admin'
+              ? adminWorkspaceRouterContract
+              : opsWorkspaceRouterContract
+          }
+          searchContract={opsShellRouterContract}
+          headerWorkspaceSwitcher={workspaceSwitcher}
+          customOverlayNode={opsDeployConfirmModal}
           overlay={overlay}
           onOverlay={setOverlay}
           mobileOpen={mobileOpen}
@@ -347,7 +462,6 @@ export default function App() {
               prev.map((n) => (n.id === id ? { ...n, unread: false } : n)),
             )
           }
-          onConfirmDeploy={handleConfirmDeploy}
           toast={toast}
           onDismissToast={() => setToast(null)}
           onNotifyToast={showToast}

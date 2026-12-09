@@ -168,8 +168,8 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
     <PageContainer>
       <BusinessPageHeader
         eyebrow="CMDB / 主机资产详情"
-        title={`主机详情 · ${host.name} (/business/cmdb/host/${host.id})`}
-        description="对齐 pantheon-ops CmdbHostDetail 二级路由页：聚合主机 SSH 可靠性、硬件规格、承载服务实例、关联部署记录与监控采集目标。"
+        title={`主机详情 · ${host.name}`}
+        description="聚合受管主机 SSH 连接状态、硬件规格、承载服务实例、关联部署记录与监控采集目标。"
         extra={
           <div className="head-buttons">
             <button type="button" className="btn" onClick={() => onView('cmdb')}>
@@ -568,7 +568,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
             columns={[
               {
                 key: 'exporter',
-                title: '采集组件 (MonitoringTarget)',
+                title: '采集组件',
                 render: (r) => (
                   <span className="font-medium text-[12.5px]">{r.exporter}</span>
                 ),

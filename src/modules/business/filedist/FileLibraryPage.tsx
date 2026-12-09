@@ -118,6 +118,7 @@ const FileLibraryPage: React.FC<{
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           { label: '受控文件总数', value: `${files.length} 个`, note: '全部生成 SHA-256 指纹', tone: 'ok' },
           { label: '可观测采集配置', value: '2 项', note: 'OTel Collector + Node Exporter' },

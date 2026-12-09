@@ -168,8 +168,8 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
     <PageContainer>
       <BusinessPageHeader
         eyebrow="业务域 / 业务域详情"
-        title={`业务域详情 · ${domainName} (/business/bizscope/${profile.code})`}
-        description="对齐 pantheon-ops BizScopeDetail 二级路由页：集中管理业务域环境矩阵、服务目录摘要与受管主机分批绑定/解绑。"
+        title={`业务域详情 · ${domainName}`}
+        description="集中管理业务域环境矩阵、服务目录摘要与受管主机分批绑定或解绑。"
         extra={
           <div className="head-buttons">
             <button type="button" className="btn" onClick={() => onView('bizscope')}>
@@ -267,7 +267,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
               <div className="flex items-center gap-2">
                 <Network size={14} className="text-[var(--primary)]" />
                 <span className="text-[13px] font-semibold">
-                  服务目录与观测摘要 (CatalogScopeSummary)
+                  服务目录与运行摘要
                 </span>
               </div>
             </div>

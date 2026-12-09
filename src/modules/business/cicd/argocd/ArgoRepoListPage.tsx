@@ -153,9 +153,9 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
 
   return (
     <PageContainer
-      eyebrow="ArgoCD / 配置与制品仓库 (/business/cicd/argocd/repositories)"
-      title="GitOps 配置仓库与 Helm Chart 源管理"
-      description="对齐真实 pantheon-ops ArgoCDRepositoryRow 契约：按所属 ArgoCD 服务端管理 Git/Helm 仓库绑定、Write-Only 凭据轮换与应用引用关系。"
+      eyebrow="ArgoCD / 配置与制品仓库"
+      title="GitOps 配置仓库与 Helm 源"
+      description="按所属 ArgoCD 控制面管理 Git 与 Helm 仓库连接、只写凭据轮换及关联应用引用。"
       actions={
         <>
           <button
@@ -350,7 +350,7 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
       <AppModal
         visible={createOpen}
         title="连接 GitOps 配置或 Helm 仓库"
-        subtitle="对齐 pantheon-ops POST /api/v1/business/cicd/argocd/repositories"
+        subtitle="凭据采用单向只写加密保存，连通性校验通过后生效"
         onCancel={() => setCreateOpen(false)}
         footer={
           <>

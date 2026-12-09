@@ -154,6 +154,7 @@ const CmdbGroupListPage: React.FC<{
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
             label: '资产分组总数',

@@ -163,6 +163,7 @@ const CredentialListPage: React.FC<{
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
             label: '托管凭据总数',

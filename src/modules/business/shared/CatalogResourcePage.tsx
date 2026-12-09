@@ -181,7 +181,7 @@ export const CatalogResourcePage: React.FC<{
         onSecondaryAction={(msg) => onToast(msg, c.title)}
       />
 
-      <MetricCardGrid items={c.stats} />
+      <MetricCardGrid variant="strip" items={c.stats} />
 
       <PageSplitLayout
         rightRail={
@@ -225,13 +225,6 @@ export const CatalogResourcePage: React.FC<{
               >
                 打开审计记录
               </button>
-            </div>
-
-            <div className="mt-4 p-3 rounded-lg bg-[#f8fafc] border border-[#e6ebf2]">
-              <strong className="block text-[12.5px] mb-1">治理建议</strong>
-              <p className="text-[12px] text-[#667085] m-0 leading-relaxed">
-                所有修改均提供变更预览，并在保存后记录操作人与影响对象。
-              </p>
             </div>
           </SideRailPanel>
         }

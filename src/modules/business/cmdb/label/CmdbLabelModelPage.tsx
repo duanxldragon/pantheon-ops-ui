@@ -141,6 +141,7 @@ const CmdbLabelModelPage: React.FC<{
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
             label: '标准标签字段',

@@ -533,8 +533,8 @@ const DeployExecutionWorkbench: React.FC<{
         eyebrow="安装部署 / 部署任务"
         title={
           fixedMode === 'detail'
-            ? `部署任务详情 · #${activeTask?.id ?? selectedTaskId} ${activeTask?.name ?? ''} (/business/deploy/task/${activeTask?.id ?? selectedTaskId})`
-            : '部署任务列表 (/business/deploy/task)'
+            ? `部署任务详情 · #${activeTask?.id ?? selectedTaskId} ${activeTask?.name ?? ''}`
+            : '部署任务'
         }
         badge={
           activeTask && fixedMode === 'detail' ? (
@@ -543,7 +543,7 @@ const DeployExecutionWorkbench: React.FC<{
             </StatusBadge>
           ) : undefined
         }
-        description="对齐 pantheon-ops DeployTaskList / DeployTaskDetail：管理分批部署单据、导入导出，并下钻追踪实时 DAG 与单机节点日志。"
+        description="管理分批滚动部署任务、导入导出变更单据，并追踪实时 DAG 执行进度与单机节点日志。"
         extra={
           <div className="head-buttons">
             {fixedMode === 'detail' ? (

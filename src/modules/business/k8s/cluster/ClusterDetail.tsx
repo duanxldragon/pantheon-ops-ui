@@ -104,9 +104,9 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
     <PageContainer>
       <BusinessPageHeader
         eyebrow="Kubernetes / 集群详情"
-        title={`集群详情 · ${activeCluster.name} (/business/k8s/cluster/${activeCluster.id})`}
+        title={`集群详情 · ${activeCluster.name}`}
         badge={<StatusBadge tone={activeCluster.tone}>{activeCluster.status}</StatusBadge>}
-        description="对齐 pantheon-ops ClusterDetail 二级路由页：查看控制面连接与证书健康、节点池调度状态、受管命名空间与 RBAC 动作白名单。"
+        description="检视控制面连接与证书健康、节点池调度状态、受管命名空间及写操作授权范围。"
         extra={
           <div className="head-buttons">
             <button
@@ -134,7 +134,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
               className="btn"
               onClick={() =>
                 onToast(
-                  '集群元数据同步完成 (syncK8sCluster)',
+                  '集群元数据同步完成',
                   `${activeCluster.name} 节点、Namespace 与工作负载快照已刷新`,
                 )
               }
@@ -380,7 +380,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
               },
               {
                 key: 'allowList',
-                title: '受控写操作白名单 (NAMESPACE_ACTION_GROUPS)',
+                title: '受控写操作白名单',
                 render: () => (
                   <div className="flex flex-wrap gap-1">
                     <span className="badge badge-info mono">workload:*</span>
