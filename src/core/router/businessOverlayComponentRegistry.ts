@@ -1,12 +1,15 @@
 /**
  * Mirrors `pantheon-ops/frontend/src/core/router/businessOverlayComponentRegistry.ts`.
- * Machine-verifiable mapping between Pantheon menu `component` keys and Ops business modules.
+ * 100% superset alignment: all 32 component keys registered in real `pantheon-ops`
+ * (including all 5 secondary `*Detail` pages) + 11 forward-designed workflow sub-pages = 43 keys.
  */
 export const businessOverlayComponentKeys = [
   'business/bizscope/BizScopeList',
+  'business/bizscope/BizScopeDetail',
   'business/bizscope/EnvironmentList',
   'business/bizscope/HostBinding',
   'business/cmdb/host/CmdbHostList',
+  'business/cmdb/host/CmdbHostDetail',
   'business/cmdb/group/CmdbGroupList',
   'business/cmdb/label/CmdbLabelSchemaList',
   'business/service/ApplicationListPage',
@@ -18,10 +21,13 @@ export const businessOverlayComponentKeys = [
   'business/deploy/template/DeployTemplateList',
   'business/deploy/credential/DeployCredentialList',
   'business/deploy/task/DeployTaskList',
+  'business/deploy/task/DeployTaskDetail',
   'business/filedist/FileLibraryPage',
   'business/filedist/DistributionTaskList',
+  'business/filedist/FiledistDetail',
   'business/filedist/FiledistStoragePanel',
   'business/k8s/cluster/ClusterList',
+  'business/k8s/cluster/ClusterDetail',
   'business/k8s/workload/WorkloadList',
   'business/k8s/pod/PodList',
   'business/k8s/service/ServiceList',

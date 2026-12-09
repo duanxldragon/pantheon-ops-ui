@@ -17,8 +17,13 @@ const BizScopeList: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
-  const { hosts, serviceInstances, setWorkflowTargetIps, setObservabilityFocus } =
-    useOpsWorkflow();
+  const {
+    hosts,
+    serviceInstances,
+    setActiveBizDomain,
+    setWorkflowTargetIps,
+    setObservabilityFocus,
+  } = useOpsWorkflow();
 
   const [domainList, setDomainList] = useState([
     { name: '订单中心', desc: '核心交易域', owner: '王晨', res: 28, svc: 6, risk: 1, health: '95%', note: '生产分 2 批滚动 · 支持按批次部署组件' },
@@ -163,7 +168,16 @@ const BizScopeList: React.FC<{
               <div className="flex items-center gap-3 mb-4">
                 <span className="record-badge-icon font-bold">{d.name[0]}</span>
                 <div className="flex-1">
-                  <h3 className="text-[15px] font-bold m-0">{d.name}</h3>
+                  <button
+                    type="button"
+                    className="text-[15px] font-bold m-0 text-left text-[var(--text-primary)] hover:text-[var(--primary)] hover:underline"
+                    onClick={() => {
+                      setActiveBizDomain(d.name);
+                      onView('bizscopeDetail');
+                    }}
+                  >
+                    {d.name}
+                  </button>
                   <p className="text-[12px] text-[#667085] m-0">
                     {d.desc} · 负责人 {d.owner}
                   </p>
@@ -201,6 +215,16 @@ const BizScopeList: React.FC<{
               <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[#edf1f6]">
                 <span className="text-[12px] text-[#475467]">{d.note}</span>
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setActiveBizDomain(d.name);
+                      onView('bizscopeDetail');
+                    }}
+                  >
+                    <span>域详情</span>
+                  </button>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
@@ -259,7 +283,13 @@ const BizScopeList: React.FC<{
             </thead>
             <tbody>
               {domains.map((d) => (
-                <tr key={d.name} onClick={() => onView('environments')}>
+                <tr
+                  key={d.name}
+                  onClick={() => {
+                    setActiveBizDomain(d.name);
+                    onView('bizscopeDetail');
+                  }}
+                >
                   <td className="font-semibold text-[#151e2e]">{d.name}</td>
                   <td>{d.desc}</td>
                   <td>{d.owner}</td>

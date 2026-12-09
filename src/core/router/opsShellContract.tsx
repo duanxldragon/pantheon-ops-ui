@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { DynamicModuleRecord } from '@pantheon/base-ui';
 import {
+  activeMenuMap,
   navItems,
   sectionMap,
   sectionTitles,
@@ -42,6 +43,7 @@ export const opsShellRouterContract: ShellRouterContract = {
   viewTitles,
   viewPaths,
   viewPermissions,
+  activeMenuMap,
   topViewSwitches: [
     {
       views: ['services', 'topology'],

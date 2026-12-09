@@ -14,13 +14,16 @@ import type {
 export type { BaseView, Overlay, Tone, PantheonLayer, KpiItem };
 
 /**
- * 38 dedicated `business/*` views owned exclusively by `pantheon-ops-ui`.
+ * 43 dedicated `business/*` views owned exclusively by `pantheon-ops-ui`
+ * (38 primary/submenu views + 5 secondary detail route views, 100% aligned with real `pantheon-ops`).
  */
 export type OpsBusinessView =
   | 'cmdb'
+  | 'cmdbHostDetail'
   | 'cmdbGroups'
   | 'cmdbLabels'
   | 'bizscope'
+  | 'bizscopeDetail'
   | 'environments'
   | 'ownership'
   | 'applications'
@@ -32,10 +35,13 @@ export type OpsBusinessView =
   | 'template'
   | 'credentials'
   | 'execution'
+  | 'deployTaskDetail'
   | 'fileLibrary'
   | 'filedist'
+  | 'filedistDetail'
   | 'fileStorage'
   | 'clusters'
+  | 'clusterDetail'
   | 'k8s'
   | 'k8sPods'
   | 'k8sService'

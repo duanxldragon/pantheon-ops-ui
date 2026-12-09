@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
@@ -30,6 +31,7 @@ import {
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
+  BusinessPageHeader,
   ConfirmActionModal,
   DataExportModal,
   DataImportModal,
@@ -176,21 +178,26 @@ const emptyFormState = (): TaskFormState => ({
 });
 
 const DeployExecutionWorkbench: React.FC<{
+  fixedMode?: 'list' | 'detail';
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onView, onToast }) => {
+}> = ({ fixedMode, onView, onToast }) => {
   const {
     deployJobs,
+    addDeployJob,
     activeDeployJobId,
+    setActiveDeployJobId,
     hosts: cmdbHosts,
     setObservabilityFocus,
   } = useOpsWorkflow();
 
   const [localTasks, setTasks] = useState<DeployTaskRecord[]>(initialTasks);
   const [selectedTaskId, setSelectedTaskId] = useState<string>(activeDeployJobId || '1842');
-  const [viewMode, setViewMode] = useState<'list' | 'canvas'>(() =>
+  const [internalMode, setViewMode] = useState<'list' | 'canvas'>(() =>
     activeDeployJobId && activeDeployJobId !== '1842' ? 'canvas' : 'list',
   );
+  const viewMode: 'list' | 'canvas' =
+    fixedMode === 'list' ? 'list' : fixedMode === 'detail' ? 'canvas' : internalMode;
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('全部');
 
@@ -224,9 +231,8 @@ const DeployExecutionWorkbench: React.FC<{
   }, [deployJobs, localTasks, cmdbHosts]);
 
   useEffect(() => {
-    if (activeDeployJobId && activeDeployJobId !== '1842') {
+    if (activeDeployJobId) {
       setSelectedTaskId(activeDeployJobId);
-      setViewMode('canvas');
       const matched = tasks.find((t) => t.id === activeDeployJobId);
       if (matched?.hosts[0]) {
         setSelectedNode(matched.hosts[0]);
@@ -415,14 +421,37 @@ const DeployExecutionWorkbench: React.FC<{
         duration: launchImmediately ? '00:08' : '未开始',
         note: formState.note.trim() || '常规服务版本发布任务。',
       };
-      setTasks((prev) => [created, ...prev]);
-      setSelectedTaskId(created.id);
-      if (launchImmediately) {
-        setViewMode('canvas');
-      }
+      const persisted = addDeployJob({
+        name: created.name,
+        kind: '服务发布',
+        service: created.service,
+        fromVer: created.fromVer,
+        targetVer: created.targetVer,
+        domain: '订单中心',
+        env: created.env,
+        template: created.template,
+        strategy: created.strategy,
+        credentialName: 'prod-deploy-key',
+        targetIps: formState.hosts.map(
+          (hid) => HOST_CATALOG.find((c) => c.id === hid)?.ip ?? '10.24.6.21',
+        ),
+        status: created.status,
+        createdAt: created.createdAt,
+        duration: created.duration,
+        note: created.note,
+      });
+      setSelectedTaskId(persisted.id);
+      setActiveDeployJobId(persisted.id);
       setTaskModalMode(null);
+      if (launchImmediately) {
+        if (fixedMode === 'list') {
+          onView('deployTaskDetail');
+        } else {
+          setViewMode('canvas');
+        }
+      }
       onToast(
-        launchImmediately ? `已创建并启动部署任务 #${created.id}` : `已新建部署任务草稿 #${created.id}`,
+        launchImmediately ? `已创建并启动部署任务 #${persisted.id}` : `已新建部署任务草稿 #${persisted.id}`,
         `${created.name} · ${created.fromVer} → ${created.targetVer} (${created.hosts.length} 台主机)`,
       );
       return;
@@ -500,55 +529,90 @@ const DeployExecutionWorkbench: React.FC<{
 
   return (
     <PageContainer>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">安装部署 / 部署任务</div>
-          <h1>
-            <span>部署任务</span>
-            {activeTask && (
-              <StatusBadge tone={getStatusTone(activeStatus)}>
-                当前追踪 #{activeTask.id} · {activeStatus}
-              </StatusBadge>
-            )}
-          </h1>
-          <p>支持新增、编辑、复制、批量导入导出部署任务，并追踪实时发布 DAG 与主机节点日志</p>
-        </div>
-
-        <div className="head-buttons">
-          <div className="segmented">
-            <button
-              type="button"
-              className={`whitespace-nowrap px-3 ${viewMode === 'list' ? 'on-blue' : ''}`}
-              onClick={() => setViewMode('list')}
-            >
-              任务历史列表 ({tasks.length})
+      <BusinessPageHeader
+        eyebrow="安装部署 / 部署任务"
+        title={
+          fixedMode === 'detail'
+            ? `部署任务详情 · #${activeTask?.id ?? selectedTaskId} ${activeTask?.name ?? ''} (/business/deploy/task/${activeTask?.id ?? selectedTaskId})`
+            : '部署任务列表 (/business/deploy/task)'
+        }
+        badge={
+          activeTask && fixedMode === 'detail' ? (
+            <StatusBadge tone={getStatusTone(activeStatus)}>
+              {activeStatus}
+            </StatusBadge>
+          ) : undefined
+        }
+        description="对齐 pantheon-ops DeployTaskList / DeployTaskDetail：管理分批部署单据、导入导出，并下钻追踪实时 DAG 与单机节点日志。"
+        extra={
+          <div className="head-buttons">
+            {fixedMode === 'detail' ? (
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onView('execution')}
+                >
+                  <ArrowLeft size={13} />
+                  <span>返回任务列表</span>
+                </button>
+                <select
+                  className="select"
+                  aria-label="切换部署任务"
+                  value={selectedTaskId}
+                  onChange={(e) => {
+                    setSelectedTaskId(e.target.value);
+                    setActiveDeployJobId(e.target.value);
+                  }}
+                >
+                  {tasks.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      #{t.id} · {t.name} ({getEffectiveStatus(t)})
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : !fixedMode ? (
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`whitespace-nowrap px-3 ${viewMode === 'list' ? 'on-blue' : ''}`}
+                  onClick={() => setViewMode('list')}
+                >
+                  任务历史列表 ({tasks.length})
+                </button>
+                <button
+                  type="button"
+                  className={`whitespace-nowrap px-3 ${viewMode === 'canvas' ? 'on-blue' : ''}`}
+                  onClick={() => setViewMode('canvas')}
+                >
+                  实时执行画布 {activeTask ? `#${activeTask.id}` : ''}
+                </button>
+              </div>
+            ) : null}
+            <button type="button" className="btn" onClick={() => onView('adhoc')}>
+              <Terminal size={14} />
+              <span>快速命令</span>
             </button>
-            <button
-              type="button"
-              className={`whitespace-nowrap px-3 ${viewMode === 'canvas' ? 'on-blue' : ''}`}
-              onClick={() => setViewMode('canvas')}
-            >
-              实时执行画布 {activeTask ? `#${activeTask.id}` : ''}
+            {viewMode === 'list' && (
+              <>
+                <button type="button" className="btn" onClick={() => setImportOpen(true)}>
+                  <Upload size={14} />
+                  <span>导入</span>
+                </button>
+                <button type="button" className="btn" onClick={() => setExportOpen(true)}>
+                  <Download size={14} />
+                  <span>导出</span>
+                </button>
+              </>
+            )}
+            <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+              <Plus size={15} />
+              <span>新增部署任务</span>
             </button>
           </div>
-          <button type="button" className="btn" onClick={() => onView('adhoc')}>
-            <Terminal size={14} />
-            <span>快速命令</span>
-          </button>
-          <button type="button" className="btn" onClick={() => setImportOpen(true)}>
-            <Upload size={14} />
-            <span>导入</span>
-          </button>
-          <button type="button" className="btn" onClick={() => setExportOpen(true)}>
-            <Download size={14} />
-            <span>导出</span>
-          </button>
-          <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-            <Plus size={15} />
-            <span>新增部署任务</span>
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {activeTask && activeStatus === '全部成功' && Number(activeTask.id) > 1842 && (
         <div className="panel p-3.5 mb-4 border-[#abefc6] bg-[#ecfdf3] flex items-center justify-between gap-3 flex-wrap">
@@ -688,7 +752,12 @@ const DeployExecutionWorkbench: React.FC<{
                       key={task.id}
                       onClick={() => {
                         setSelectedTaskId(task.id);
-                        setViewMode('canvas');
+                        setActiveDeployJobId(task.id);
+                        if (fixedMode === 'list') {
+                          onView('deployTaskDetail');
+                        } else {
+                          setViewMode('canvas');
+                        }
                       }}
                       className={`cursor-pointer ${isSelected ? 'bg-[#eef4ff]' : ''}`}
                     >
@@ -727,10 +796,15 @@ const DeployExecutionWorkbench: React.FC<{
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedTaskId(task.id);
-                              setViewMode('canvas');
+                              setActiveDeployJobId(task.id);
+                              if (fixedMode === 'list') {
+                                onView('deployTaskDetail');
+                              } else {
+                                setViewMode('canvas');
+                              }
                             }}
                           >
-                            进入执行画布 ›
+                            任务详情 ›
                           </button>
                           <button
                             type="button"
@@ -782,33 +856,40 @@ const DeployExecutionWorkbench: React.FC<{
 
       {viewMode === 'canvas' && activeTask && (
         <div id="exec-workbench-anchor">
-          <div className="panel p-4 mb-4 flex items-center justify-between gap-4 flex-wrap">
+          <div className="panel p-3.5 mb-3 flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setViewMode('list')}
-                >
-                  ← 返回任务列表
-                </button>
-                <select
-                  className="filter-select font-semibold mono text-[#155eef]"
-                  value={activeTask.id}
-                  onChange={(e) => setSelectedTaskId(e.target.value)}
-                  aria-label="快速切换部署任务"
-                >
-                  {tasks.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      #{t.id} · {t.name}
-                    </option>
-                  ))}
-                </select>
-                <StatusBadge tone={getStatusTone(activeStatus)}>{activeStatus}</StatusBadge>
+              {!fixedMode && (
+                <div className="flex items-center gap-2.5 flex-wrap mb-1.5">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setViewMode('list')}
+                  >
+                    ← 返回任务列表
+                  </button>
+                  <select
+                    className="filter-select font-semibold mono text-[#155eef]"
+                    value={activeTask.id}
+                    onChange={(e) => setSelectedTaskId(e.target.value)}
+                    aria-label="快速切换部署任务"
+                  >
+                    {tasks.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        #{t.id} · {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  <StatusBadge tone={getStatusTone(activeStatus)}>{activeStatus}</StatusBadge>
+                </div>
+              )}
+              <div className="text-[12.5px] text-[var(--text-secondary)] tabular">
+                <strong className="text-[var(--text-primary)]">{activeTask.env}</strong> ·{' '}
+                <span className="mono">
+                  {activeTask.service} ({activeTask.fromVer} → {activeTask.targetVer})
+                </span>{' '}
+                · 模板：{activeTask.template} · 策略：{activeTask.strategy} · 耗时{' '}
+                <span className="mono">{activeTask.duration}</span>
               </div>
-              <p className="text-[12.5px] text-[#667085] m-0 mt-1.5 tabular">
-                {activeTask.env} · {activeTask.service} ({activeTask.fromVer} → {activeTask.targetVer}) · 模板：{activeTask.template} · 耗时 {activeTask.duration}
-              </p>
             </div>
 
             <div className="exec-progress">

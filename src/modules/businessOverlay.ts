@@ -11,6 +11,7 @@ export const overlayBusinessModules: ModuleConfig[] = [
     ownerRepo: 'pantheon-ops',
     routes: [
       { view: 'cmdb', path: '/business/cmdb/host', title: '主机资产', titleKey: 'business.cmdb.host', componentKey: 'business/cmdb/host/CmdbHostList', layer: 'business', pagePermission: 'business:cmdb:host:view' },
+      { view: 'cmdbHostDetail', path: '/business/cmdb/host/:id', title: '主机资产详情', titleKey: 'business.cmdb.hostDetail', componentKey: 'business/cmdb/host/CmdbHostDetail', layer: 'business', pagePermission: 'business:cmdb:host:view', isSecondaryRoute: true, activeMenuView: 'cmdb' },
       { view: 'cmdbGroups', path: '/business/cmdb/group', title: '资产分组', titleKey: 'business.cmdb.group', componentKey: 'business/cmdb/group/CmdbGroupList', layer: 'business', pagePermission: 'business:cmdb:host:view' },
       { view: 'cmdbLabels', path: '/business/cmdb/label', title: '标签模型', titleKey: 'business.cmdb.label', componentKey: 'business/cmdb/label/CmdbLabelSchemaList', layer: 'business', pagePermission: 'business:cmdb:host:view' },
     ],
@@ -21,6 +22,7 @@ export const overlayBusinessModules: ModuleConfig[] = [
     ownerRepo: 'pantheon-ops',
     routes: [
       { view: 'bizscope', path: '/business/bizscope/list', title: '业务域总览', titleKey: 'business.bizscope.list', componentKey: 'business/bizscope/BizScopeList', layer: 'business', pagePermission: 'business:bizscope:view' },
+      { view: 'bizscopeDetail', path: '/business/bizscope/:id', title: '业务域详情', titleKey: 'business.bizscope.detail', componentKey: 'business/bizscope/BizScopeDetail', layer: 'business', pagePermission: 'business:bizscope:view', isSecondaryRoute: true, activeMenuView: 'bizscope' },
       { view: 'environments', path: '/business/bizscope/environment', title: '环境管理', titleKey: 'business.bizscope.environment', componentKey: 'business/bizscope/EnvironmentList', layer: 'business', pagePermission: 'business:bizscope:view' },
       { view: 'ownership', path: '/business/bizscope/binding', title: '资源归属', titleKey: 'business.bizscope.binding', componentKey: 'business/bizscope/HostBinding', layer: 'business', pagePermission: 'business:bizscope:view' },
     ],
@@ -46,6 +48,7 @@ export const overlayBusinessModules: ModuleConfig[] = [
       { view: 'template', path: '/business/deploy/template', title: '任务模板', titleKey: 'business.deploy.template', componentKey: 'business/deploy/template/DeployTemplateList', layer: 'business', pagePermission: 'business:deploy:view' },
       { view: 'credentials', path: '/business/deploy/credential', title: '部署凭据', titleKey: 'business.deploy.credential', componentKey: 'business/deploy/credential/DeployCredentialList', layer: 'business', pagePermission: 'business:deploy:view' },
       { view: 'execution', path: '/business/deploy/task', title: '部署任务', titleKey: 'business.deploy.task', componentKey: 'business/deploy/task/DeployTaskList', layer: 'business', pagePermission: 'business:deploy:view' },
+      { view: 'deployTaskDetail', path: '/business/deploy/task/:id', title: '部署任务详情', titleKey: 'business.deploy.taskDetail', componentKey: 'business/deploy/task/DeployTaskDetail', layer: 'business', pagePermission: 'business:deploy:view', isSecondaryRoute: true, activeMenuView: 'execution' },
     ],
   },
   {
@@ -55,6 +58,7 @@ export const overlayBusinessModules: ModuleConfig[] = [
     routes: [
       { view: 'fileLibrary', path: '/business/filedist/library', title: '文件库', titleKey: 'business.filedist.library', componentKey: 'business/filedist/FileLibraryPage', layer: 'business', pagePermission: 'business:filedist:view' },
       { view: 'filedist', path: '/business/filedist/task', title: '分发任务', titleKey: 'business.filedist.task', componentKey: 'business/filedist/DistributionTaskList', layer: 'business', pagePermission: 'business:filedist:view' },
+      { view: 'filedistDetail', path: '/business/filedist/task/:id', title: '分发任务详情', titleKey: 'business.filedist.taskDetail', componentKey: 'business/filedist/FiledistDetail', layer: 'business', pagePermission: 'business:filedist:view', isSecondaryRoute: true, activeMenuView: 'filedist' },
       { view: 'fileStorage', path: '/business/filedist/storage', title: '存储配置', titleKey: 'business.filedist.storage', componentKey: 'business/filedist/FiledistStoragePanel', layer: 'business', pagePermission: 'business:filedist:view' },
     ],
   },
@@ -64,6 +68,7 @@ export const overlayBusinessModules: ModuleConfig[] = [
     ownerRepo: 'pantheon-ops',
     routes: [
       { view: 'clusters', path: '/business/k8s/cluster', title: '集群与节点', titleKey: 'business.k8s.cluster', componentKey: 'business/k8s/cluster/ClusterList', layer: 'business', pagePermission: 'business:k8s:view' },
+      { view: 'clusterDetail', path: '/business/k8s/cluster/:id', title: '集群详情', titleKey: 'business.k8s.clusterDetail', componentKey: 'business/k8s/cluster/ClusterDetail', layer: 'business', pagePermission: 'business:k8s:view', isSecondaryRoute: true, activeMenuView: 'clusters' },
       { view: 'k8s', path: '/business/k8s/workload', title: '工作负载', titleKey: 'business.k8s.workload', componentKey: 'business/k8s/workload/WorkloadList', layer: 'business', pagePermission: 'business:k8s:view' },
       { view: 'k8sPods', path: '/business/k8s/pod', title: '容器组 (Pods)', titleKey: 'business.k8s.pod', componentKey: 'business/k8s/pod/PodList', layer: 'business', pagePermission: 'business:k8s:view' },
       { view: 'k8sService', path: '/business/k8s/service', title: '服务', titleKey: 'business.k8s.service', componentKey: 'business/k8s/service/ServiceList', layer: 'business', pagePermission: 'business:k8s:view' },

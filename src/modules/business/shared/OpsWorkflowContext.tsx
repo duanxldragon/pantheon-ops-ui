@@ -145,6 +145,113 @@ export interface OpsObservabilityDataSource {
   tone: Tone;
 }
 
+export interface OpsFiledistTargetItem {
+  host: string;
+  ip: string;
+  conn: string;
+  pct: number;
+  hash: string;
+  result: string;
+  tone: 'ok' | 'run' | 'danger';
+  errorDiagnostic?: string;
+}
+
+export interface OpsFiledistJobRecord {
+  id: string;
+  name: string;
+  fileName: string;
+  fileVersion: string;
+  fileSize: string;
+  sha256: string;
+  remotePath: string;
+  fileMode: string;
+  ownerGroup: string;
+  batchPolicy: string;
+  rateLimit: string;
+  status: '分发中' | '部分阻塞' | '已完成' | '已取消';
+  tone: Tone;
+  createdAt: string;
+  operator: string;
+  targets: OpsFiledistTargetItem[];
+}
+
+const INITIAL_FILEDIST_JOBS: OpsFiledistJobRecord[] = [
+  {
+    id: 'FD-2841',
+    name: 'nginx-prod-config',
+    fileName: 'nginx.conf',
+    fileVersion: 'v18',
+    fileSize: '12.8 KB',
+    sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    remotePath: '/etc/nginx/nginx.conf',
+    fileMode: '0644',
+    ownerGroup: 'root:root',
+    batchPolicy: '每批 8 台 · 间隔 10s',
+    rateLimit: '20 MB/s',
+    status: '部分阻塞',
+    tone: 'danger',
+    createdAt: '2026-12-09 14:18:06',
+    operator: 'order_ops',
+    targets: [
+      { host: 'ops-prod-01', ip: '10.24.6.21', conn: '已连接 (prod-deploy-key)', pct: 100, hash: 'SHA-256 一致', result: '落盘成功', tone: 'ok' },
+      { host: 'ops-prod-02', ip: '10.24.6.22', conn: '已连接 (prod-deploy-key)', pct: 72, hash: '分片传输中', result: '传输中', tone: 'run' },
+      {
+        host: 'ops-prod-03',
+        ip: '10.24.6.23',
+        conn: 'HostKey 指纹变化',
+        pct: 0,
+        hash: '待核验指纹',
+        result: '已阻塞',
+        tone: 'danger',
+        errorDiagnostic: 'SSH_HOSTKEY_CHANGED: 远端 ED25519 公钥指纹与基线不一致，需人工复核后放行',
+      },
+    ],
+  },
+  {
+    id: 'FD-2840',
+    name: 'otel-collector-binary-sync',
+    fileName: 'node_exporter',
+    fileVersion: '1.8.2',
+    fileSize: '11.2 MB',
+    sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+    remotePath: '/usr/local/bin/node_exporter',
+    fileMode: '0755',
+    ownerGroup: 'root:root',
+    batchPolicy: '每批 10 台 · 间隔 5s',
+    rateLimit: '50 MB/s',
+    status: '已完成',
+    tone: 'ok',
+    createdAt: '2026-12-09 11:05:22',
+    operator: 'admin',
+    targets: [
+      { host: 'ops-prod-01', ip: '10.24.6.21', conn: '已连接', pct: 100, hash: 'SHA-256 一致', result: '落盘成功', tone: 'ok' },
+      { host: 'mysql-order-01', ip: '10.24.8.10', conn: '已连接', pct: 100, hash: 'SHA-256 一致', result: '落盘成功', tone: 'ok' },
+    ],
+  },
+  {
+    id: 'FD-2838',
+    name: 'systemd-logrotate-policy',
+    fileName: 'logrotate.sh',
+    fileVersion: 'v4',
+    fileSize: '3.2 KB',
+    sha256: '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a',
+    remotePath: '/etc/cron.daily/pantheon-logrotate.sh',
+    fileMode: '0750',
+    ownerGroup: 'root:root',
+    batchPolicy: '全量并发',
+    rateLimit: '不限速',
+    status: '已完成',
+    tone: 'ok',
+    createdAt: '2026-12-08 16:40:10',
+    operator: 'admin',
+    targets: [
+      { host: 'ops-prod-01', ip: '10.24.6.21', conn: '已连接', pct: 100, hash: 'SHA-256 一致', result: '落盘成功', tone: 'ok' },
+      { host: 'ops-prod-02', ip: '10.24.6.22', conn: '已连接', pct: 100, hash: 'SHA-256 一致', result: '落盘成功', tone: 'ok' },
+      { host: 'ops-prod-03', ip: '10.24.6.23', conn: '已连接', pct: 100, hash: 'SHA-256 一致', result: '落盘成功', tone: 'ok' },
+    ],
+  },
+];
+
 export interface ObservabilityFocusState {
   mode: 'host' | 'service';
   domain: string;
@@ -800,6 +907,15 @@ interface OpsWorkflowContextValue {
   deployJobs: OpsDeployJobRecord[];
   activeDeployJobId: string;
   setActiveDeployJobId: (id: string) => void;
+  activeHostId: string;
+  setActiveHostId: (id: string) => void;
+  activeBizDomain: string;
+  setActiveBizDomain: (domain: string) => void;
+  filedistJobs: OpsFiledistJobRecord[];
+  activeFiledistId: string;
+  setActiveFiledistId: (id: string) => void;
+  addFiledistJob: (job: Omit<OpsFiledistJobRecord, 'id'>) => OpsFiledistJobRecord;
+  updateFiledistJob: (id: string, patch: Partial<OpsFiledistJobRecord>) => void;
   hostGroups: OpsHostGroupRecord[];
   dataSources: OpsObservabilityDataSource[];
   observabilityFocus: ObservabilityFocusState;
@@ -866,6 +982,11 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
   const [deployJobs, setDeployJobs] =
     useState<OpsDeployJobRecord[]>(INITIAL_DEPLOY_JOBS);
   const [activeDeployJobId, setActiveDeployJobId] = useState<string>('1842');
+  const [activeHostId, setActiveHostId] = useState<string>('host-ops-prod-01');
+  const [activeBizDomain, setActiveBizDomain] = useState<string>('订单中心');
+  const [filedistJobs, setFiledistJobs] =
+    useState<OpsFiledistJobRecord[]>(INITIAL_FILEDIST_JOBS);
+  const [activeFiledistId, setActiveFiledistId] = useState<string>('FD-2841');
   const [hostGroups, setHostGroups] =
     useState<OpsHostGroupRecord[]>(INITIAL_HOST_GROUPS);
   const [dataSources, setDataSources] = useState<OpsObservabilityDataSource[]>(
@@ -1254,6 +1375,27 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
     return fixedCount;
   };
 
+  const addFiledistJob = (
+    job: Omit<OpsFiledistJobRecord, 'id'>,
+  ): OpsFiledistJobRecord => {
+    const created: OpsFiledistJobRecord = {
+      ...job,
+      id: `FD-${2842 + filedistJobs.length}`,
+    };
+    setFiledistJobs((prev) => [created, ...prev]);
+    setActiveFiledistId(created.id);
+    return created;
+  };
+
+  const updateFiledistJob = (
+    id: string,
+    patch: Partial<OpsFiledistJobRecord>,
+  ) => {
+    setFiledistJobs((prev) =>
+      prev.map((j) => (j.id === id ? { ...j, ...patch } : j)),
+    );
+  };
+
   const value = useMemo<OpsWorkflowContextValue>(
     () => ({
       hosts,
@@ -1263,6 +1405,15 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
       deployJobs,
       activeDeployJobId,
       setActiveDeployJobId,
+      activeHostId,
+      setActiveHostId,
+      activeBizDomain,
+      setActiveBizDomain,
+      filedistJobs,
+      activeFiledistId,
+      setActiveFiledistId,
+      addFiledistJob,
+      updateFiledistJob,
       hostGroups,
       dataSources,
       observabilityFocus,
@@ -1294,6 +1445,10 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
       softwareComponents,
       deployJobs,
       activeDeployJobId,
+      activeHostId,
+      activeBizDomain,
+      filedistJobs,
+      activeFiledistId,
       hostGroups,
       dataSources,
       observabilityFocus,

@@ -1,4 +1,5 @@
 export { default as ClusterList } from './cluster/ClusterList';
+export { default as ClusterDetail } from './cluster/ClusterDetail';
 export { default as WorkloadList } from './workload/WorkloadList';
 export { default as PodList } from './pod/PodList';
 export { default as ServiceList } from './service/ServiceList';

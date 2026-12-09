@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, Download, FolderUp, Server, ShieldAlert, Upload } from 'lucide-react';
 import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
+import type { View } from '../../../core/router/types';
 import {
   BusinessPageHeader,
   ConfirmActionModal,
@@ -25,9 +26,16 @@ interface TargetRow {
 const targetCols = ['目标主机', 'IP 地址', '连接状态', '上传进度', '完整性校验', '结果'];
 
 const FiledistList: React.FC<{
+  onView?: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onToast }) => {
-  const { hosts, workflowTargetIps, setWorkflowTargetIps } = useOpsWorkflow();
+}> = ({ onView, onToast }) => {
+  const {
+    hosts,
+    filedistJobs,
+    setActiveFiledistId,
+    workflowTargetIps,
+    setWorkflowTargetIps,
+  } = useOpsWorkflow();
   const [targets, setTargets] = useState<TargetRow[]>([
     { host: 'ops-prod-01', ip: '10.24.6.21', conn: '已连接', pct: 100, hash: '已校验', result: '成功', tone: 'ok' },
     { host: 'ops-prod-02', ip: '10.24.6.22', conn: '已连接', pct: 72, hash: '传输中', result: '分发中', tone: 'run' },
@@ -166,6 +174,76 @@ const FiledistList: React.FC<{
           </button>
         </div>
       )}
+
+      <div className="panel mb-4">
+        <div className="flex items-center justify-between border-b border-[#edf1f6] px-4 py-2.5">
+          <strong className="text-[13px]">分发任务历史单据 ({filedistJobs.length})</strong>
+          <span className="text-[11.5px] text-[var(--text-muted)]">
+            点击任意分发单号进入独立二级详情页核验逐机 SHA-256 与审计时间线
+          </span>
+        </div>
+        <AppTable
+          data={filedistJobs}
+          rowKey={(r) => r.id}
+          columns={[
+            {
+              key: 'id',
+              title: '单号 / 任务名称',
+              render: (r) => (
+                <button
+                  type="button"
+                  className="mono font-semibold text-[var(--primary)] hover:underline"
+                  onClick={() => {
+                    setActiveFiledistId(r.id);
+                    onView?.('filedistDetail');
+                  }}
+                >
+                  #{r.id} · {r.name}
+                </button>
+              ),
+            },
+            {
+              key: 'file',
+              title: '受控文件 / 目标路径',
+              render: (r) => (
+                <span className="mono text-[12px]">
+                  {r.fileName} ({r.fileVersion}) → {r.remotePath}
+                </span>
+              ),
+            },
+            {
+              key: 'targets',
+              title: '目标主机',
+              width: '100px',
+              render: (r) => <span className="mono">{r.targets.length} 台</span>,
+            },
+            {
+              key: 'status',
+              title: '状态',
+              width: '120px',
+              render: (r) => <StatusBadge tone={r.tone}>{r.status}</StatusBadge>,
+            },
+            {
+              key: 'action',
+              title: '操作',
+              width: '120px',
+              align: 'right',
+              render: (r) => (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setActiveFiledistId(r.id);
+                    onView?.('filedistDetail');
+                  }}
+                >
+                  分发详情 ›
+                </button>
+              ),
+            },
+          ]}
+        />
+      </div>
 
       <div className="panel p-4 mb-4">
         <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-[#edf1f6]">

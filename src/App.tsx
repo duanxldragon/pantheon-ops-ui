@@ -41,17 +41,22 @@ import {
   ArgoRepoListPage,
   ArgoServerListPage,
   BackupList,
+  BizScopeDetail,
   BizScopeList,
+  ClusterDetail,
   ClusterList,
   CmdbGroupListPage,
+  CmdbHostDetail,
   CmdbHostList,
   CmdbLabelModelPage,
   ComponentCatalogPage,
   ConfigSecretList,
   CredentialListPage,
   DataSourceListPage,
-  DeployExecutionWorkbench,
+  DeployTaskDetail,
+  DeployTaskList,
   EnvironmentList,
+  FiledistDetail,
   FiledistList,
   FileLibraryPage,
   FileStoragePage,
@@ -139,8 +144,8 @@ export default function App() {
 
   const handleConfirmDeploy = () => {
     setOverlay(null);
-    setView('execution');
-    showToast('部署任务草稿已创建', '正在进入执行预览，尚未开始自动变更');
+    setView('deployTaskDetail');
+    showToast('部署任务草稿已创建', '正在进入任务执行详情台，尚未开始自动变更');
   };
 
   const handleLogout = (notice?: string) => {
@@ -239,9 +244,11 @@ export default function App() {
   const businessPages: Record<OpsBusinessView, React.ReactNode> = {
     // Ops Business Overlay: CMDB / BizScope / Service
     cmdb: <CmdbHostList onView={setView} onToast={showToast} />,
+    cmdbHostDetail: <CmdbHostDetail onView={setView} onToast={showToast} />,
     cmdbGroups: <CmdbGroupListPage onView={setView} onToast={showToast} />,
     cmdbLabels: <CmdbLabelModelPage onView={setView} onToast={showToast} />,
     bizscope: <BizScopeList onView={setView} onToast={showToast} />,
+    bizscopeDetail: <BizScopeDetail onView={setView} onToast={showToast} />,
     environments: <EnvironmentList onView={setView} onToast={showToast} />,
     ownership: <HostBinding onView={setView} onToast={showToast} />,
     applications: <ApplicationListPage onView={setView} onToast={showToast} />,
@@ -262,13 +269,16 @@ export default function App() {
     components: <ComponentCatalogPage onView={setView} onToast={showToast} />,
     template: <TemplateDagCanvas onView={setView} onToast={showToast} />,
     credentials: <CredentialListPage onView={setView} onToast={showToast} />,
-    execution: <DeployExecutionWorkbench onView={setView} onToast={showToast} />,
+    execution: <DeployTaskList onView={setView} onToast={showToast} />,
+    deployTaskDetail: <DeployTaskDetail onView={setView} onToast={showToast} />,
     fileLibrary: <FileLibraryPage onView={setView} onToast={showToast} />,
-    filedist: <FiledistList onToast={showToast} />,
+    filedist: <FiledistList onView={setView} onToast={showToast} />,
+    filedistDetail: <FiledistDetail onView={setView} onToast={showToast} />,
     fileStorage: <FileStoragePage onToast={showToast} />,
 
-    // Ops Business Overlay: Kubernetes (11 dedicated sub-pages)
+    // Ops Business Overlay: Kubernetes (11 dedicated sub-pages + ClusterDetail)
     clusters: <ClusterList onView={setView} onToast={showToast} />,
+    clusterDetail: <ClusterDetail onView={setView} onToast={showToast} />,
     k8s: <WorkloadList onView={setView} onToast={showToast} />,
     k8sPods: <PodList onView={setView} onToast={showToast} />,
     k8sService: <ServiceList onView={setView} onToast={showToast} />,

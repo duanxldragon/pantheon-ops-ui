@@ -1,4 +1,5 @@
 import {
+  baseActiveMenuMap,
   baseNavItems,
   baseSectionMap,
   baseSectionTitles,
@@ -134,9 +135,11 @@ export const navItems: NavItem[] = [
 
 const opsBusinessSectionMap: Record<OpsBusinessView, string> = {
   cmdb: 'cmdb',
+  cmdbHostDetail: 'cmdb',
   cmdbGroups: 'cmdb',
   cmdbLabels: 'cmdb',
   bizscope: 'bizscope',
+  bizscopeDetail: 'bizscope',
   environments: 'bizscope',
   ownership: 'bizscope',
   applications: 'services',
@@ -148,10 +151,13 @@ const opsBusinessSectionMap: Record<OpsBusinessView, string> = {
   template: 'deploy',
   credentials: 'deploy',
   execution: 'deploy',
+  deployTaskDetail: 'deploy',
   fileLibrary: 'filedist',
   filedist: 'filedist',
+  filedistDetail: 'filedist',
   fileStorage: 'filedist',
   clusters: 'k8s',
+  clusterDetail: 'k8s',
   k8s: 'k8s',
   k8sPods: 'k8s',
   k8sService: 'k8s',
@@ -180,9 +186,11 @@ export const sectionMap: Record<View, string> = {
 
 const opsBusinessViewTitles: Record<OpsBusinessView, string> = {
   cmdb: '主机资产',
+  cmdbHostDetail: '主机资产详情',
   cmdbGroups: '资产分组',
   cmdbLabels: '标签模型',
   bizscope: '业务域',
+  bizscopeDetail: '业务域详情',
   environments: '环境管理',
   ownership: '资源归属',
   applications: '应用管理',
@@ -194,10 +202,13 @@ const opsBusinessViewTitles: Record<OpsBusinessView, string> = {
   template: '任务模板',
   credentials: '部署凭据',
   execution: '部署任务',
+  deployTaskDetail: '部署任务详情',
   fileLibrary: '文件库',
   filedist: '分发任务',
+  filedistDetail: '分发任务详情',
   fileStorage: '存储配置',
   clusters: '集群与节点',
+  clusterDetail: '集群详情',
   k8s: '工作负载',
   k8sPods: '容器组 (Pods)',
   k8sService: '服务',
@@ -226,9 +237,11 @@ export const viewTitles: Record<View, string> = {
 
 const opsBusinessViewPaths: Record<OpsBusinessView, string> = {
   cmdb: '/business/cmdb/host',
+  cmdbHostDetail: '/business/cmdb/host/:id',
   cmdbGroups: '/business/cmdb/group',
   cmdbLabels: '/business/cmdb/label',
   bizscope: '/business/bizscope/list',
+  bizscopeDetail: '/business/bizscope/:id',
   environments: '/business/bizscope/environment',
   ownership: '/business/bizscope/binding',
   applications: '/business/service/application',
@@ -240,10 +253,13 @@ const opsBusinessViewPaths: Record<OpsBusinessView, string> = {
   template: '/business/deploy/template',
   credentials: '/business/deploy/credential',
   execution: '/business/deploy/task',
+  deployTaskDetail: '/business/deploy/task/:id',
   fileLibrary: '/business/filedist/library',
   filedist: '/business/filedist/task',
+  filedistDetail: '/business/filedist/task/:id',
   fileStorage: '/business/filedist/storage',
   clusters: '/business/k8s/cluster',
+  clusterDetail: '/business/k8s/cluster/:id',
   k8s: '/business/k8s/workload',
   k8sPods: '/business/k8s/pod',
   k8sService: '/business/k8s/service',
@@ -272,9 +288,11 @@ export const viewPaths: Record<View, string> = {
 
 const opsBusinessComponentMap: Record<OpsBusinessView, string> = {
   cmdb: 'business/cmdb/host/CmdbHostList',
+  cmdbHostDetail: 'business/cmdb/host/CmdbHostDetail',
   cmdbGroups: 'business/cmdb/group/CmdbGroupList',
   cmdbLabels: 'business/cmdb/label/CmdbLabelSchemaList',
   bizscope: 'business/bizscope/BizScopeList',
+  bizscopeDetail: 'business/bizscope/BizScopeDetail',
   environments: 'business/bizscope/EnvironmentList',
   ownership: 'business/bizscope/HostBinding',
   applications: 'business/service/ApplicationListPage',
@@ -286,10 +304,13 @@ const opsBusinessComponentMap: Record<OpsBusinessView, string> = {
   template: 'business/deploy/template/DeployTemplateList',
   credentials: 'business/deploy/credential/DeployCredentialList',
   execution: 'business/deploy/task/DeployTaskList',
+  deployTaskDetail: 'business/deploy/task/DeployTaskDetail',
   fileLibrary: 'business/filedist/FileLibraryPage',
   filedist: 'business/filedist/DistributionTaskList',
+  filedistDetail: 'business/filedist/FiledistDetail',
   fileStorage: 'business/filedist/FiledistStoragePanel',
   clusters: 'business/k8s/cluster/ClusterList',
+  clusterDetail: 'business/k8s/cluster/ClusterDetail',
   k8s: 'business/k8s/workload/WorkloadList',
   k8sPods: 'business/k8s/pod/PodList',
   k8sService: 'business/k8s/service/ServiceList',
@@ -311,6 +332,19 @@ const opsBusinessComponentMap: Record<OpsBusinessView, string> = {
   alerts: 'business/observability/AlertCenter',
 };
 
+export const opsSecondaryActiveMenuMap: Partial<Record<OpsBusinessView, OpsBusinessView>> = {
+  cmdbHostDetail: 'cmdb',
+  bizscopeDetail: 'bizscope',
+  deployTaskDetail: 'execution',
+  filedistDetail: 'filedist',
+  clusterDetail: 'clusters',
+};
+
+export const activeMenuMap: Partial<Record<View, View>> = {
+  ...baseActiveMenuMap,
+  ...opsSecondaryActiveMenuMap,
+};
+
 export const viewPermissions: Partial<Record<View, string>> = {
   ...baseViewPermissions,
   adhoc: 'business:deploy:execute',
@@ -326,6 +360,8 @@ export const opsOverlayRoutes: RouteContractMeta[] = (
   componentKey: opsBusinessComponentMap[v],
   layer: 'business',
   pagePermission: viewPermissions[v],
+  isSecondaryRoute: Boolean(opsSecondaryActiveMenuMap[v]),
+  activeMenuView: opsSecondaryActiveMenuMap[v],
 }));
 
 export const sectionTitles: Record<string, string> = {

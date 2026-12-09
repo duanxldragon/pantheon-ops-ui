@@ -461,7 +461,17 @@ const ClusterList: React.FC<{
                   >
                     <td>
                       <div className="flex items-center gap-2">
-                        <strong className="text-[#151e2e]">{c.name}</strong>
+                        <button
+                          type="button"
+                          className="font-semibold text-[#151e2e] hover:text-[var(--primary)] hover:underline"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveClusterId(c.id);
+                            onView('clusterDetail');
+                          }}
+                        >
+                          {c.name}
+                        </button>
                         <StatusBadge tone="idle">{c.envTag}</StatusBadge>
                         {isActive && <StatusBadge tone="run">当前上下文</StatusBadge>}
                       </div>
@@ -483,6 +493,17 @@ const ClusterList: React.FC<{
                     </td>
                     <td className="text-right">
                       <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm font-semibold text-[#155eef]"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveClusterId(c.id);
+                            onView('clusterDetail');
+                          }}
+                        >
+                          详情
+                        </button>
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm text-[#155eef]"

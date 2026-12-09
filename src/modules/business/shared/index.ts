@@ -27,6 +27,8 @@ export {
   type OpsHostGroupRecord,
   type OpsObservabilityDataSource,
   type ObservabilityFocusState,
+  type OpsFiledistJobRecord,
+  type OpsFiledistTargetItem,
 } from './OpsWorkflowContext';
 
 

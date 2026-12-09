@@ -135,6 +135,7 @@ const CmdbHostList: React.FC<{
     updateHost,
     allocateHostsToDomain,
     addCredential,
+    setActiveHostId,
     setWorkflowTargetIps,
     setObservabilityFocus,
   } = useOpsWorkflow();
@@ -752,14 +753,27 @@ const CmdbHostList: React.FC<{
               )}
 
               <div className="flex flex-col gap-2 mt-2">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
-                  onClick={() => openWebTerminal(active)}
-                >
-                  <Terminal size={14} />
-                  <span>打开免密 Web SSH 终端</span>
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => openWebTerminal(active)}
+                  >
+                    <Terminal size={14} />
+                    <span>Web SSH 终端</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setActiveHostId(active.id);
+                      onView('cmdbHostDetail');
+                    }}
+                  >
+                    <ArrowRight size={14} />
+                    <span>主机详情页</span>
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -996,7 +1010,17 @@ const CmdbHostList: React.FC<{
                             <Server size={14} />
                           </span>
                           <div>
-                            <strong className="block text-[13px]">{r.name}</strong>
+                            <button
+                              type="button"
+                              className="block text-left text-[13px] font-semibold text-[var(--text-primary)] hover:text-[var(--primary)] hover:underline"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveHostId(r.id);
+                                onView('cmdbHostDetail');
+                              }}
+                            >
+                              {r.name}
+                            </button>
                             <small className="text-[11.5px] text-[var(--text-muted)]">
                               {r.os}
                             </small>
@@ -1046,6 +1070,17 @@ const CmdbHostList: React.FC<{
                       </td>
                       <td className="text-right">
                         <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveHostId(r.id);
+                              onView('cmdbHostDetail');
+                            }}
+                          >
+                            详情
+                          </button>
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
