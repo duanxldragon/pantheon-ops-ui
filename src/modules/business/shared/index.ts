@@ -11,4 +11,22 @@ export {
   type FormFieldDef,
   type AuditRecord,
 } from './OperationDialogs';
+export {
+  OpsWorkflowProvider,
+  useOpsWorkflow,
+  type OpsHostAsset,
+  type HostLifecycleStatus,
+  type HostMonitoringStatus,
+  type OpsCredentialRecord,
+  type CredentialKind,
+  type OpsServiceInstanceRecord,
+  type OpsSoftwareComponent,
+  type SoftwareComponentCategory,
+  type OpsDeployJobRecord,
+  type DeployJobStatus,
+  type OpsHostGroupRecord,
+  type OpsObservabilityDataSource,
+  type ObservabilityFocusState,
+} from './OpsWorkflowContext';
+
 

@@ -1,12 +1,27 @@
-import type { CatalogConfig, NotificationItem, NavItem, View } from './types';
+import {
+  baseNavItems,
+  baseSectionMap,
+  baseSectionTitles,
+  baseViewPaths,
+  baseViewPermissions,
+  baseViewTitles,
+} from '@pantheon/base-ui';
+import type {
+  CatalogConfig,
+  NavItem,
+  NotificationItem,
+  OpsBusinessView,
+  RouteContractMeta,
+  View,
+} from './types';
 
-export const navItems: NavItem[] = [
-  { label: '工作台', view: 'dashboard', section: 'dashboard', sectionHeader: '总览' },
+export const opsBusinessNavItems: NavItem[] = [
   {
     label: 'CMDB',
     view: 'cmdb',
     section: 'cmdb',
     sectionHeader: '资源与服务',
+    layer: 'business',
     children: [
       { label: '主机资产', view: 'cmdb' },
       { label: '资产分组', view: 'cmdbGroups' },
@@ -17,6 +32,7 @@ export const navItems: NavItem[] = [
     label: '业务域',
     view: 'bizscope',
     section: 'bizscope',
+    layer: 'business',
     children: [
       { label: '业务域总览', view: 'bizscope' },
       { label: '环境管理', view: 'environments' },
@@ -27,6 +43,7 @@ export const navItems: NavItem[] = [
     label: '服务管理',
     view: 'services',
     section: 'services',
+    layer: 'business',
     children: [
       { label: '应用管理', view: 'applications' },
       { label: '服务管理', view: 'services' },
@@ -36,10 +53,12 @@ export const navItems: NavItem[] = [
   },
   {
     label: '安装部署',
-    view: 'template',
+    view: 'execution',
     section: 'deploy',
     sectionHeader: '交付与执行',
+    layer: 'business',
     children: [
+      { label: '快速命令执行', view: 'adhoc', pagePermission: 'business:deploy:execute' },
       { label: '软件组件', view: 'components' },
       { label: '任务模板', view: 'template' },
       { label: '部署凭据', view: 'credentials' },
@@ -50,6 +69,7 @@ export const navItems: NavItem[] = [
     label: '文件分发',
     view: 'filedist',
     section: 'filedist',
+    layer: 'business',
     children: [
       { label: '文件库', view: 'fileLibrary' },
       { label: '分发任务', view: 'filedist' },
@@ -61,10 +81,15 @@ export const navItems: NavItem[] = [
     view: 'k8s',
     section: 'k8s',
     sectionHeader: '平台与观测',
+    layer: 'business',
     children: [
-      { label: '集群', view: 'clusters' },
+      { label: '集群与节点', view: 'clusters' },
       { label: '工作负载', view: 'k8s' },
-      { label: '网络与存储', view: 'k8sNetwork' },
+      { label: '容器组 (Pods)', view: 'k8sPods' },
+      { label: '服务', view: 'k8sService' },
+      { label: '应用路由', view: 'k8sIngress' },
+      { label: '配置与密文', view: 'k8sConfig' },
+      { label: '存储管理', view: 'k8sStorage' },
       { label: 'Helm 发布', view: 'k8sHelm' },
       { label: '备份与恢复', view: 'k8sBackup' },
       { label: '资源同步', view: 'k8sSync' },
@@ -75,6 +100,7 @@ export const navItems: NavItem[] = [
     label: 'ArgoCD',
     view: 'argocd',
     section: 'argocd',
+    layer: 'business',
     children: [
       { label: '应用交付', view: 'argocd' },
       { label: '仓库', view: 'argoRepos' },
@@ -85,6 +111,7 @@ export const navItems: NavItem[] = [
     label: '可观测中心',
     view: 'observability',
     section: 'observability',
+    layer: 'business',
     children: [
       { label: '统一概览', view: 'observability' },
       { label: '数据源', view: 'dataSources' },
@@ -96,8 +123,16 @@ export const navItems: NavItem[] = [
   },
 ];
 
-export const sectionMap: Record<View, string> = {
-  dashboard: 'dashboard',
+/**
+ * Unified menu tree: Dashboard + 8 Ops `business/*` domains + all inherited `pantheon-base-ui` system domains.
+ */
+export const navItems: NavItem[] = [
+  { label: '工作台', view: 'dashboard', section: 'dashboard', sectionHeader: '总览', layer: 'platform' },
+  ...opsBusinessNavItems,
+  ...(baseNavItems.slice(1) as NavItem[]),
+];
+
+const opsBusinessSectionMap: Record<OpsBusinessView, string> = {
   cmdb: 'cmdb',
   cmdbGroups: 'cmdb',
   cmdbLabels: 'cmdb',
@@ -108,6 +143,7 @@ export const sectionMap: Record<View, string> = {
   services: 'services',
   instances: 'services',
   topology: 'services',
+  adhoc: 'deploy',
   components: 'deploy',
   template: 'deploy',
   credentials: 'deploy',
@@ -117,7 +153,11 @@ export const sectionMap: Record<View, string> = {
   fileStorage: 'filedist',
   clusters: 'k8s',
   k8s: 'k8s',
-  k8sNetwork: 'k8s',
+  k8sPods: 'k8s',
+  k8sService: 'k8s',
+  k8sIngress: 'k8s',
+  k8sConfig: 'k8s',
+  k8sStorage: 'k8s',
   k8sHelm: 'k8s',
   k8sAccess: 'k8s',
   k8sBackup: 'k8s',
@@ -131,11 +171,14 @@ export const sectionMap: Record<View, string> = {
   logs: 'observability',
   traces: 'observability',
   alerts: 'observability',
-  profile: 'system',
 };
 
-export const viewTitles: Record<View, string> = {
-  dashboard: '工作台',
+export const sectionMap: Record<View, string> = {
+  ...baseSectionMap,
+  ...opsBusinessSectionMap,
+};
+
+const opsBusinessViewTitles: Record<OpsBusinessView, string> = {
   cmdb: '主机资产',
   cmdbGroups: '资产分组',
   cmdbLabels: '标签模型',
@@ -146,6 +189,7 @@ export const viewTitles: Record<View, string> = {
   services: '服务管理',
   instances: '服务实例',
   topology: '运行拓扑',
+  adhoc: '快速命令执行',
   components: '软件组件',
   template: '任务模板',
   credentials: '部署凭据',
@@ -153,9 +197,13 @@ export const viewTitles: Record<View, string> = {
   fileLibrary: '文件库',
   filedist: '分发任务',
   fileStorage: '存储配置',
-  clusters: '集群',
+  clusters: '集群与节点',
   k8s: '工作负载',
-  k8sNetwork: '网络与存储',
+  k8sPods: '容器组 (Pods)',
+  k8sService: '服务',
+  k8sIngress: '应用路由',
+  k8sConfig: '配置与密文',
+  k8sStorage: '存储管理',
   k8sHelm: 'Helm 发布',
   k8sBackup: '备份与恢复',
   k8sSync: '资源同步',
@@ -169,11 +217,119 @@ export const viewTitles: Record<View, string> = {
   logs: '日志查询',
   traces: '链路追踪',
   alerts: '告警中心',
-  profile: '个人中心',
 };
 
+export const viewTitles: Record<View, string> = {
+  ...baseViewTitles,
+  ...opsBusinessViewTitles,
+};
+
+const opsBusinessViewPaths: Record<OpsBusinessView, string> = {
+  cmdb: '/business/cmdb/host',
+  cmdbGroups: '/business/cmdb/group',
+  cmdbLabels: '/business/cmdb/label',
+  bizscope: '/business/bizscope/list',
+  environments: '/business/bizscope/environment',
+  ownership: '/business/bizscope/binding',
+  applications: '/business/service/application',
+  services: '/business/service/catalog',
+  instances: '/business/service/instance',
+  topology: '/business/service/topology',
+  adhoc: '/business/deploy/adhoc',
+  components: '/business/deploy/package',
+  template: '/business/deploy/template',
+  credentials: '/business/deploy/credential',
+  execution: '/business/deploy/task',
+  fileLibrary: '/business/filedist/library',
+  filedist: '/business/filedist/task',
+  fileStorage: '/business/filedist/storage',
+  clusters: '/business/k8s/cluster',
+  k8s: '/business/k8s/workload',
+  k8sPods: '/business/k8s/pod',
+  k8sService: '/business/k8s/service',
+  k8sIngress: '/business/k8s/ingress',
+  k8sConfig: '/business/k8s/config',
+  k8sStorage: '/business/k8s/storage',
+  k8sHelm: '/business/k8s/release',
+  k8sBackup: '/business/k8s/backup',
+  k8sSync: '/business/k8s/sync',
+  k8sAccess: '/business/k8s/rbac',
+  argocd: '/business/cicd/argocd/applications',
+  argoRepos: '/business/cicd/argocd/repositories',
+  argoServers: '/business/cicd/argocd/servers',
+  observability: '/business/observability/overview',
+  dataSources: '/business/observability/datasources',
+  metrics: '/business/observability/metrics',
+  logs: '/business/observability/logs',
+  traces: '/business/observability/traces',
+  alerts: '/business/observability/alerts',
+};
+
+export const viewPaths: Record<View, string> = {
+  ...baseViewPaths,
+  ...opsBusinessViewPaths,
+};
+
+const opsBusinessComponentMap: Record<OpsBusinessView, string> = {
+  cmdb: 'business/cmdb/host/CmdbHostList',
+  cmdbGroups: 'business/cmdb/group/CmdbGroupList',
+  cmdbLabels: 'business/cmdb/label/CmdbLabelSchemaList',
+  bizscope: 'business/bizscope/BizScopeList',
+  environments: 'business/bizscope/EnvironmentList',
+  ownership: 'business/bizscope/HostBinding',
+  applications: 'business/service/ApplicationListPage',
+  services: 'business/service/ServiceCatalog',
+  instances: 'business/service/InstanceListPage',
+  topology: 'business/service/ServiceTopologyCanvas',
+  adhoc: 'business/deploy/adhoc/AdhocExecutionPage',
+  components: 'business/deploy/package/DeployPackageList',
+  template: 'business/deploy/template/DeployTemplateList',
+  credentials: 'business/deploy/credential/DeployCredentialList',
+  execution: 'business/deploy/task/DeployTaskList',
+  fileLibrary: 'business/filedist/FileLibraryPage',
+  filedist: 'business/filedist/DistributionTaskList',
+  fileStorage: 'business/filedist/FiledistStoragePanel',
+  clusters: 'business/k8s/cluster/ClusterList',
+  k8s: 'business/k8s/workload/WorkloadList',
+  k8sPods: 'business/k8s/pod/PodList',
+  k8sService: 'business/k8s/service/ServiceList',
+  k8sIngress: 'business/k8s/ingress/IngressList',
+  k8sConfig: 'business/k8s/config/ConfigSecretList',
+  k8sStorage: 'business/k8s/storage/StorageList',
+  k8sHelm: 'business/k8s/release/ReleaseList',
+  k8sBackup: 'business/k8s/backup/BackupList',
+  k8sSync: 'business/k8s/sync/K8sSyncPage',
+  k8sAccess: 'business/k8s/rbac/K8sAccessPage',
+  argocd: 'business/cicd/argocd/ArgoCDList',
+  argoRepos: 'business/cicd/argocd/ArgoRepoListPage',
+  argoServers: 'business/cicd/argocd/ArgoServerListPage',
+  observability: 'business/observability/MonitoringOverview',
+  dataSources: 'business/observability/DataSourceListPage',
+  metrics: 'business/observability/MonitoringCenter',
+  logs: 'business/observability/LogExplorer',
+  traces: 'business/observability/TraceExplorer',
+  alerts: 'business/observability/AlertCenter',
+};
+
+export const viewPermissions: Partial<Record<View, string>> = {
+  ...baseViewPermissions,
+  adhoc: 'business:deploy:execute',
+};
+
+export const opsOverlayRoutes: RouteContractMeta[] = (
+  Object.keys(opsBusinessViewPaths) as OpsBusinessView[]
+).map((v) => ({
+  view: v,
+  path: opsBusinessViewPaths[v],
+  title: opsBusinessViewTitles[v],
+  titleKey: `business.ops.${v}`,
+  componentKey: opsBusinessComponentMap[v],
+  layer: 'business',
+  pagePermission: viewPermissions[v],
+}));
+
 export const sectionTitles: Record<string, string> = {
-  dashboard: '工作台',
+  ...baseSectionTitles,
   cmdb: 'CMDB',
   bizscope: '业务域',
   services: '服务管理',
@@ -182,7 +338,6 @@ export const sectionTitles: Record<string, string> = {
   k8s: 'Kubernetes',
   argocd: 'ArgoCD',
   observability: '可观测中心',
-  system: '系统与个人',
 };
 
 export const initialNotifications: NotificationItem[] = [

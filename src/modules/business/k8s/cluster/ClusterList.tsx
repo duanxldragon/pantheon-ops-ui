@@ -66,6 +66,9 @@ const ClusterList: React.FC<{
 
   const [query, setQuery] = useState('');
   const [envFilter, setEnvFilter] = useState('全部');
+  const [clusterTab, setClusterTab] = useState<'clusters' | 'nodes' | 'namespaces'>('clusters');
+  const [cordonedNodes, setCordonedNodes] = useState<Record<string, boolean>>({});
+  const [newNsName, setNewNsName] = useState('');
 
   const [onboardOpen, setOnboardOpen] = useState(false);
   const [authMode, setAuthMode] = useState<ClusterAuthMode>('kubeconfig');
@@ -250,9 +253,9 @@ const ClusterList: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="Kubernetes / 多集群管理"
-        title="集群接入与多集群管理"
-        description="统一纳管 Kubeconfig、APIServer Token 与边缘 Agent 集群，选中集群后工作负载、网络、Helm 与备份页面将自动带入该集群上下文"
+        eyebrow="Kubernetes / 集群与节点"
+        title="集群接入、节点池与命名空间"
+        description="统一纳管多集群连接、宿主机节点调度状态 (Cordon / Drain) 与命名空间配额；切换集群后各子页面自动带入当前上下文"
         action="接入集群"
         onAction={() => {
           resetOnboardForm();
@@ -324,16 +327,37 @@ const ClusterList: React.FC<{
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => jumpWithCluster(activeCluster, 'k8sNetwork')}
+                  onClick={() => jumpWithCluster(activeCluster, 'k8sPods')}
                 >
-                  网络与存储
+                  容器组 (Pods)
                 </button>
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => jumpWithCluster(activeCluster, 'k8sHelm')}
+                  onClick={() => jumpWithCluster(activeCluster, 'k8sService')}
                 >
-                  Helm 发布
+                  服务 (Service)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => jumpWithCluster(activeCluster, 'k8sIngress')}
+                >
+                  应用路由 (Ingress)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => jumpWithCluster(activeCluster, 'k8sConfig')}
+                >
+                  配置与密文
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => jumpWithCluster(activeCluster, 'k8sStorage')}
+                >
+                  存储管理 (Storage)
                 </button>
                 <button
                   type="button"
@@ -341,13 +365,6 @@ const ClusterList: React.FC<{
                   onClick={() => jumpWithCluster(activeCluster, 'k8sBackup')}
                 >
                   备份与恢复
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => jumpWithCluster(activeCluster, 'k8sSync')}
-                >
-                  资源同步
                 </button>
               </div>
               <button
@@ -363,6 +380,32 @@ const ClusterList: React.FC<{
         }
       >
         <section className="col-main">
+          <div className="tab-bar px-4 mb-0 mt-0">
+            <button
+              type="button"
+              className={clusterTab === 'clusters' ? 'active' : ''}
+              onClick={() => setClusterTab('clusters')}
+            >
+              纳管集群 ({clusters.length})
+            </button>
+            <button
+              type="button"
+              className={clusterTab === 'nodes' ? 'active' : ''}
+              onClick={() => setClusterTab('nodes')}
+            >
+              {activeCluster.name} 节点池 Nodes ({activeCluster.nodesTotal})
+            </button>
+            <button
+              type="button"
+              className={clusterTab === 'namespaces' ? 'active' : ''}
+              onClick={() => setClusterTab('namespaces')}
+            >
+              {activeCluster.name} 命名空间 ({activeCluster.namespaces.length + 1})
+            </button>
+          </div>
+
+          {clusterTab === 'clusters' && (
+            <>
           <SearchToolbar
             query={query}
             onQueryChange={setQuery}
@@ -411,7 +454,7 @@ const ClusterList: React.FC<{
                       setActiveClusterId(c.id);
                       onToast(
                         `已选中集群：${c.name}`,
-                        `后续进入工作负载、网络存储等页面将自动带入 ${c.name} 上下文`,
+                        `后续进入工作负载、服务、应用路由与存储管理页面将自动带入 ${c.name} 上下文`,
                       );
                     }}
                     className={`cursor-pointer ${isActive ? 'bg-[#eef4ff]' : ''}`}
@@ -455,10 +498,30 @@ const ClusterList: React.FC<{
                           className="btn btn-ghost btn-sm"
                           onClick={(e) => {
                             e.stopPropagation();
-                            jumpWithCluster(c, 'k8sNetwork');
+                            jumpWithCluster(c, 'k8sService');
                           }}
                         >
-                          网络存储
+                          服务
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            jumpWithCluster(c, 'k8sIngress');
+                          }}
+                        >
+                          路由
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            jumpWithCluster(c, 'k8sStorage');
+                          }}
+                        >
+                          存储
                         </button>
                         <button
                           type="button"
@@ -507,6 +570,186 @@ const ClusterList: React.FC<{
               })}
             </tbody>
           </AppTable>
+            </>
+          )}
+
+          {clusterTab === 'nodes' && (
+            <AppTable>
+              <thead>
+                <tr>
+                  <th>节点名称 / 内网 IP</th>
+                  <th>角色 (Roles)</th>
+                  <th>Kubelet / 运行时</th>
+                  <th>Pod 密度</th>
+                  <th>CPU / 内存水位</th>
+                  <th>调度状态</th>
+                  <th className="text-right">节点运维</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { name: `${activeCluster.name}-cp-01`, ip: '10.24.0.10', role: 'control-plane,etcd', pods: '18 / 110', cpu: 34, mem: 48, ready: true },
+                  { name: 'worker-01', ip: '10.24.0.11', role: 'worker', pods: '46 / 110', cpu: activeCluster.cpuUtil, mem: activeCluster.memUtil, ready: true },
+                  { name: 'worker-02', ip: '10.24.0.12', role: 'worker', pods: '39 / 110', cpu: Math.max(25, activeCluster.cpuUtil - 9), mem: Math.max(30, activeCluster.memUtil - 6), ready: true },
+                  { name: 'worker-03', ip: '10.24.0.13', role: 'worker,storage', pods: '52 / 110', cpu: Math.min(94, activeCluster.cpuUtil + 8), mem: Math.min(92, activeCluster.memUtil + 7), ready: true },
+                  { name: 'worker-12', ip: '10.24.0.22', role: 'worker', pods: '24 / 110', cpu: 62, mem: 79, ready: activeCluster.nodesReady === activeCluster.nodesTotal },
+                ].map((node) => {
+                  const key = `${activeCluster.id}:${node.name}`;
+                  const isCordoned = Boolean(cordonedNodes[key]);
+                  return (
+                    <tr key={node.name}>
+                      <td>
+                        <strong className="block mono">{node.name}</strong>
+                        <small className="block mono text-[11.5px] text-[var(--text-muted)]">
+                          {node.ip}
+                        </small>
+                      </td>
+                      <td className="mono text-[12px]">{node.role}</td>
+                      <td className="mono text-[12px]">{activeCluster.version} · containerd</td>
+                      <td className="tabular font-medium">{node.pods}</td>
+                      <td className="tabular text-[12.5px]">
+                        {node.cpu}% / {node.mem}%
+                      </td>
+                      <td>
+                        <StatusBadge
+                          tone={!node.ready ? 'danger' : isCordoned ? 'warn' : 'ok'}
+                        >
+                          {!node.ready
+                            ? 'NotReady'
+                            : isCordoned
+                              ? 'SchedulingDisabled'
+                              : 'Ready'}
+                        </StatusBadge>
+                      </td>
+                      <td className="text-right whitespace-nowrap">
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => {
+                              const next = !isCordoned;
+                              setCordonedNodes((prev) => ({ ...prev, [key]: next }));
+                              onToast(
+                                next ? `已禁止节点 ${node.name} 新调度 (Cordon)` : `已恢复节点 ${node.name} 调度 (Uncordon)`,
+                                `${activeCluster.name} · 存量运行 Pod 不受影响`,
+                              );
+                            }}
+                          >
+                            {isCordoned ? '恢复调度' : '禁止调度 (Cordon)'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => {
+                              setCordonedNodes((prev) => ({ ...prev, [key]: true }));
+                              onToast(
+                                `已发起节点 ${node.name} 安全排空 (Drain)`,
+                                '已忽略 DaemonSet 并按 PodDisruptionBudget 优雅驱逐业务副本',
+                              );
+                            }}
+                          >
+                            排空 (Drain)
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => jumpWithCluster(activeCluster, 'k8sPods')}
+                          >
+                            查看 Pods
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </AppTable>
+          )}
+
+          {clusterTab === 'namespaces' && (
+            <>
+              <div className="search-toolbar">
+                <input
+                  className="mono text-[13px] px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] min-w-[240px]"
+                  value={newNsName}
+                  onChange={(e) => setNewNsName(e.target.value)}
+                  placeholder="输入新命名空间名称，例如 marketing-prod"
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    const clean = newNsName.trim();
+                    if (!clean) return;
+                    updateCluster(activeCluster.id, {
+                      namespaces: [
+                        ...activeCluster.namespaces,
+                        { name: clean, status: '健康', count: '0 workloads', tone: 'ok' },
+                      ],
+                    });
+                    setNewNsName('');
+                    onToast(`已在 ${activeCluster.name} 创建命名空间 ${clean}`, '默认 ResourceQuota 与 LimitRange 已注入');
+                  }}
+                >
+                  <Plus size={13} />
+                  <span>创建命名空间</span>
+                </button>
+              </div>
+              <AppTable>
+                <thead>
+                  <tr>
+                    <th>命名空间 (Namespace)</th>
+                    <th>工作负载规模</th>
+                    <th>CPU 配额水位 (Quota)</th>
+                    <th>内存配额水位 (Quota)</th>
+                    <th>健康态势</th>
+                    <th className="text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ...activeCluster.namespaces,
+                    { name: 'kube-system', status: '系统核心', count: '14 workloads', tone: 'ok' as const },
+                  ].map((ns, idx) => (
+                    <tr key={ns.name}>
+                      <td className="mono font-semibold">{ns.name}</td>
+                      <td className="mono text-[12.5px]">{ns.count}</td>
+                      <td className="tabular text-[12.5px]">{12 + idx * 4} / 32 Cores</td>
+                      <td className="tabular text-[12.5px]">{24 + idx * 8} / 64 GiB</td>
+                      <td>
+                        <StatusBadge tone={ns.tone}>{ns.status}</StatusBadge>
+                      </td>
+                      <td className="text-right whitespace-nowrap">
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => jumpWithCluster(activeCluster, 'k8s')}
+                          >
+                            工作负载
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => jumpWithCluster(activeCluster, 'k8sPods')}
+                          >
+                            容器组
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => jumpWithCluster(activeCluster, 'k8sConfig')}
+                          >
+                            配置密文
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </AppTable>
+            </>
+          )}
         </section>
       </PageSplitLayout>
 

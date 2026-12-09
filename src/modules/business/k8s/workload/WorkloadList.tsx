@@ -33,6 +33,9 @@ const WorkloadList: React.FC<{
 
   const [workloads, setWorkloads] = useState<WorkloadItem[]>([
     { cluster: 'prod-k3s', ns: 'order-prod', name: 'payment-service', kind: 'Deployment', ver: 'v2.7.1', pods: '2 / 3', status: 'CrashLoopBackOff', tone: 'danger', podName: 'payment-7d9f-x8p2', msg: 'Readiness probe 返回 503，容器日志显示数据库连接超时。' },
+    { cluster: 'prod-k3s', ns: 'order-prod', name: 'redis-cluster-v1', kind: 'StatefulSet', ver: 'v7.4.1', pods: '3 / 3', status: 'Running', tone: 'ok', podName: 'redis-cluster-v1-0', msg: '有状态主从分片与 PVC 持久卷挂载稳定，16384 槽位正常。' },
+    { cluster: 'prod-k3s', ns: 'order-prod', name: 'mysql-order', kind: 'StatefulSet', ver: 'v8.4.3', pods: '2 / 2', status: 'Running', tone: 'ok', podName: 'mysql-order-0', msg: 'Headless 服务直连正常，主从 GTID 复制延迟 0ms。' },
+    { cluster: 'prod-k3s', ns: 'observability', name: 'node-exporter-agent', kind: 'DaemonSet', ver: 'v1.8.2', pods: '12 / 12', status: 'Running', tone: 'ok', podName: 'node-exporter-w01', msg: '已覆盖集群全部 12 个宿主机节点指标采集。' },
     { cluster: 'prod-k3s', ns: 'order-prod', name: 'order-worker', kind: 'Deployment', ver: 'v4.12.0', pods: '0 / 2', status: '副本不足', tone: 'danger', podName: 'order-worker-5c1a', msg: '节点资源调度不足，Pending 持续 11 分钟。' },
     { cluster: 'prod-k3s', ns: 'payment-prod', name: 'settlement-job', kind: 'CronJob', ver: 'v1.9.2', pods: '0 / 1', status: '最近执行失败', tone: 'warn', podName: 'settlement-28841', msg: '上游对账接口返回 504，退出码 1。' },
     { cluster: 'prod-k3s', ns: 'inventory-prod', name: 'inventory-sync', kind: 'Deployment', ver: 'v3.2.5', pods: '3 / 3', status: '更新中', tone: 'run', podName: 'inventory-sync-9a2e', msg: '滚动发布正常推进中。' },
@@ -243,23 +246,44 @@ const WorkloadList: React.FC<{
             </div>
 
             <div className="flex flex-col gap-2 mt-2">
-              <button type="button" className="btn btn-primary btn-wide" onClick={() => onView('topology')}>
-                打开资源拓扑
+              <button type="button" className="btn btn-primary btn-wide" onClick={() => onView('k8sPods')}>
+                下钻查看容器组 (Pods)
               </button>
-              <button type="button" className="btn btn-wide" onClick={() => onView('logs')}>
-                查看实时日志
+              <button type="button" className="btn btn-wide" onClick={() => onView('topology')}>
+                打开资源拓扑
               </button>
             </div>
           </SideRailPanel>
         }
       >
         <section className="col-main">
+          <div className="tab-bar px-4 mb-0 mt-0">
+            {[
+              { key: '全部', label: `全部控制器 (${clusterWorkloads.length})` },
+              { key: 'Deployment', label: `Deployments (${clusterWorkloads.filter((w) => w.kind === 'Deployment').length})` },
+              { key: 'StatefulSet', label: `StatefulSets (${clusterWorkloads.filter((w) => w.kind === 'StatefulSet').length})` },
+              { key: 'DaemonSet', label: `DaemonSets (${clusterWorkloads.filter((w) => w.kind === 'DaemonSet').length})` },
+              { key: 'CronJob', label: `Jobs & CronJobs (${clusterWorkloads.filter((w) => w.kind === 'CronJob' || w.kind === 'Job').length})` },
+            ].map((t) => (
+              <button
+                type="button"
+                key={t.key}
+                className={kindFilter === t.key ? 'active' : ''}
+                onClick={() => setKindFilter(t.key)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           <div className="card-head">
             <div className="card-head-title">
-              <strong>工作负载</strong>
-              <small>{activeCluster.name} / {selectedNs} · 点击行查看 Pod 链路诊断</small>
+              <strong>工作负载控制器</strong>
+              <small>{activeCluster.name} / {selectedNs} · 点击行查看关联 Pod 或下钻容器组排障台</small>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              <button type="button" className="btn btn-sm" onClick={() => onView('k8sPods')}>
+                <span>查看全量 Pods</span>
+              </button>
               <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
                 <Upload size={13} />
                 <span>导入</span>
@@ -268,16 +292,6 @@ const WorkloadList: React.FC<{
                 <Download size={13} />
                 <span>导出</span>
               </button>
-              <select
-                className="filter-select"
-                value={kindFilter}
-                onChange={(e) => setKindFilter(e.target.value)}
-                aria-label="筛选工作负载类型"
-              >
-                <option value="全部">类型：全部</option>
-                <option value="Deployment">Deployment</option>
-                <option value="CronJob">CronJob</option>
-              </select>
             </div>
           </div>
           <AppTable>
@@ -411,8 +425,10 @@ const WorkloadList: React.FC<{
                 <label className="form-field m-0">
                   <span>资源类型</span>
                   <select value={formKind} onChange={(e) => setFormKind(e.target.value)}>
-                    <option value="Deployment">Deployment</option>
-                    <option value="CronJob">CronJob</option>
+                    <option value="Deployment">Deployment（无状态服务）</option>
+                    <option value="StatefulSet">StatefulSet（有状态副本集）</option>
+                    <option value="DaemonSet">DaemonSet（节点守护进程）</option>
+                    <option value="CronJob">CronJob（定时任务）</option>
                   </select>
                 </label>
               </div>

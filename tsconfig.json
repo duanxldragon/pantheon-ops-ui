@@ -19,6 +19,16 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@pantheon/base-ui": [
+        "../pantheon-base-ui/src/index.ts"
+      ],
+      "@pantheon/base-ui/*": [
+        "../pantheon-base-ui/src/*"
+      ],
+      "*": [
+        "./node_modules/@types/*",
+        "./node_modules/*"
       ]
     },
     "allowImportingTsExtensions": true,

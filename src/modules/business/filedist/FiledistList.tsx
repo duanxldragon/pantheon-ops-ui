@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, Download, FolderUp, ShieldAlert, Upload } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, CheckCircle2, Download, FolderUp, Server, ShieldAlert, Upload } from 'lucide-react';
 import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
 import {
   BusinessPageHeader,
@@ -9,6 +9,7 @@ import {
   MetricCardGrid,
   ResourceFormModal,
   StatusBadge,
+  useOpsWorkflow,
 } from '../shared';
 
 interface TargetRow {
@@ -26,12 +27,37 @@ const targetCols = ['目标主机', 'IP 地址', '连接状态', '上传进度',
 const FiledistList: React.FC<{
   onToast: (title: string, desc: string) => void;
 }> = ({ onToast }) => {
+  const { hosts, workflowTargetIps, setWorkflowTargetIps } = useOpsWorkflow();
   const [targets, setTargets] = useState<TargetRow[]>([
-    { host: 'web-prod-01', ip: '10.24.6.21', conn: '已连接', pct: 100, hash: '已校验', result: '成功', tone: 'ok' },
-    { host: 'web-prod-02', ip: '10.24.6.22', conn: '已连接', pct: 72, hash: '传输中', result: '分发中', tone: 'run' },
-    { host: 'web-prod-03', ip: '10.24.6.23', conn: '指纹变化', pct: 0, hash: '待确认', result: '已阻塞', tone: 'danger' },
-    { host: 'web-prod-04', ip: '10.24.6.24', conn: '已连接', pct: 100, hash: '已校验', result: '成功', tone: 'ok' },
+    { host: 'ops-prod-01', ip: '10.24.6.21', conn: '已连接', pct: 100, hash: '已校验', result: '成功', tone: 'ok' },
+    { host: 'ops-prod-02', ip: '10.24.6.22', conn: '已连接', pct: 72, hash: '传输中', result: '分发中', tone: 'run' },
+    { host: 'ops-prod-03', ip: '10.24.6.23', conn: '指纹变化', pct: 0, hash: '待确认', result: '已阻塞', tone: 'danger' },
   ]);
+  const [cmdbPickOpen, setCmdbPickOpen] = useState(false);
+  const [pickedCmdbIps, setPickedCmdbIps] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (workflowTargetIps.length > 0) {
+      const matched = hosts.filter((h) => workflowTargetIps.includes(h.ip));
+      if (matched.length > 0) {
+        setTargets((prev) => {
+          const existingIps = new Set(prev.map((p) => p.ip));
+          const injected: TargetRow[] = matched
+            .filter((h) => !existingIps.has(h.ip))
+            .map((h) => ({
+              host: h.name,
+              ip: h.ip,
+              conn: `已连接 (${h.credentialName})`,
+              pct: 100,
+              hash: 'SHA-256 已校验',
+              result: '新带入下发成功',
+              tone: 'ok',
+            }));
+          return [...injected, ...prev];
+        });
+      }
+    }
+  }, [workflowTargetIps, hosts]);
   const [taskMeta, setTaskMeta] = useState({
     name: 'nginx-prod-config #FD-2841',
     file: 'nginx.conf',
@@ -52,17 +78,17 @@ const FiledistList: React.FC<{
   const visibleTargets = targets.filter((t) => (onlyAbnormal ? t.tone !== 'ok' : true));
   const hasBlocked = targets.some((t) => t.tone === 'danger');
 
-  const approveFingerprintAndRetry = () => {
+      const approveFingerprintAndRetry = () => {
     setTargets((prev) =>
       prev.map((t) =>
-        t.host === 'web-prod-03'
+        t.tone === 'danger'
           ? { ...t, conn: '已连接', pct: 100, hash: '已校验', result: '重试成功', tone: 'ok' }
           : t,
       ),
     );
     setFingerprintOpen(false);
     setFingerprintAck(false);
-    onToast('已完成指纹复核并重试', 'web-prod-03 校验通过并完成文件分发');
+    onToast('已完成指纹复核并重试', '目标节点校验通过并完成文件分发');
   };
 
   const retransferTarget = (host: string) => {
@@ -124,6 +150,22 @@ const FiledistList: React.FC<{
           { label: '已管理文件', value: '126', note: '占用 18.4 GB' },
         ]}
       />
+
+      {workflowTargetIps.length > 0 && (
+        <div className="panel p-3 mb-4 border-[var(--primary)] bg-[var(--primary-soft)] flex items-center justify-between gap-3 flex-wrap">
+          <div className="text-[13px]">
+            <strong>已从 CMDB 带入 {workflowTargetIps.length} 台分发目标主机并注入执行矩阵：</strong>
+            <span className="mono ml-2 text-[12px]">{workflowTargetIps.join(', ')}</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setWorkflowTargetIps([])}
+          >
+            清除上游标记
+          </button>
+        </div>
+      )}
 
       <div className="panel p-4 mb-4">
         <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-[#edf1f6]">
@@ -221,6 +263,17 @@ const FiledistList: React.FC<{
               <small>失败目标可独立重试，不影响已成功主机</small>
             </div>
             <div className="card-head-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setPickedCmdbIps([]);
+                  setCmdbPickOpen(true);
+                }}
+              >
+                <Server size={13} />
+                <span>从 CMDB 选择主机 ({hosts.length})</span>
+              </button>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -448,6 +501,86 @@ const FiledistList: React.FC<{
           />
           <span>我已向系统团队核实 web-prod-03 重建工单，确认信任新公钥并重新分发配置</span>
         </label>
+      </AppModal>
+
+      <AppModal
+        visible={cmdbPickOpen}
+        size="md"
+        title="从 CMDB 主机台账选取分发目标"
+        subtitle="自动复用主机绑定的托管 SSH 凭据建立 SFTP 传输，无需重复录入 IP 或密码"
+        onCancel={() => setCmdbPickOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setCmdbPickOpen(false)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={pickedCmdbIps.length === 0}
+              onClick={() => {
+                const chosen = hosts.filter((h) => pickedCmdbIps.includes(h.ip));
+                setTargets((prev) => {
+                  const existing = new Set(prev.map((p) => p.ip));
+                  const nextRows: TargetRow[] = chosen
+                    .filter((h) => !existing.has(h.ip))
+                    .map((h) => ({
+                      host: h.name,
+                      ip: h.ip,
+                      conn: `已连接 (${h.credentialName})`,
+                      pct: 100,
+                      hash: 'SHA-256 已校验',
+                      result: '分发成功',
+                      tone: 'ok',
+                    }));
+                  return [...nextRows, ...prev];
+                });
+                setCmdbPickOpen(false);
+                onToast(
+                  `已向 ${chosen.length} 台 CMDB 主机下发文件`,
+                  `${taskMeta.file} → ${taskMeta.remotePath}`,
+                );
+              }}
+            >
+              加入矩阵并下发 ({pickedCmdbIps.length} 台)
+            </button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[320px] overflow-y-auto">
+          {hosts.map((h) => {
+            const checked = pickedCmdbIps.includes(h.ip);
+            return (
+              <label
+                key={h.ip}
+                className={`p-2.5 rounded-lg border flex items-center gap-2.5 cursor-pointer select-none ${
+                  checked
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                    : 'border-[var(--border)] bg-[var(--surface)]'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    setPickedCmdbIps((prev) =>
+                      prev.includes(h.ip)
+                        ? prev.filter((x) => x !== h.ip)
+                        : [...prev, h.ip],
+                    )
+                  }
+                  className="w-4 h-4 accent-[var(--primary)]"
+                />
+                <div className="min-w-0 flex-1">
+                  <strong className="block text-[12.5px] mono truncate">{h.name}</strong>
+                  <small className="block text-[11.5px] mono text-[var(--text-muted)] truncate">
+                    {h.ip} · {h.domain} · {h.credentialName}
+                  </small>
+                </div>
+              </label>
+            );
+          })}
+        </div>
       </AppModal>
 
       <AppModal

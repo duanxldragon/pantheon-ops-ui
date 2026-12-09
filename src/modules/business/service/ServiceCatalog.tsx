@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Download, Plus, Search, Upload } from 'lucide-react';
 import { AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
 import type { Overlay, Tone, View } from '../../../core/router/types';
@@ -10,6 +10,7 @@ import {
   MetricCardGrid,
   ResourceFormModal,
   StatusBadge,
+  useOpsWorkflow,
 } from '../shared';
 
 interface ServiceItem {
@@ -38,6 +39,7 @@ const ServiceCatalog: React.FC<{
   onOverlay: (v: Overlay) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onOverlay, onToast }) => {
+  const { serviceInstances } = useOpsWorkflow();
   const [services, setServices] = useState<ServiceItem[]>([
     { name: 'order-api', domain: '订单中心', owner: '订单研发组', tone: 'ok', state: '健康', ver: 'v4.12.0', inst: '4 / 4', avail: '99.96%', p95: '42ms' },
     { name: 'payment-service', domain: '订单中心', owner: '支付平台组', tone: 'danger', state: '严重', ver: 'v2.7.1', inst: '2 / 3', avail: '98.24%', p95: '2.8s' },
@@ -46,14 +48,24 @@ const ServiceCatalog: React.FC<{
   ]);
 
   const [query, setQuery] = useState('');
-  const [selectedSvc, setSelectedSvc] = useState('payment-service');
+  const [selectedSvc, setSelectedSvc] = useState('order-api');
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
 
-  const [allInstances, setAllInstances] = useState<InstanceItem[]>([
-    { id: 'payment-7d9f', kind: 'Kubernetes', loc: 'pod/payment-7d9f', ver: 'v2.7.1', state: '异常', tone: 'danger' },
-    { id: 'payment-a81c', kind: 'Kubernetes', loc: 'pod/payment-a81c', ver: 'v2.7.1', state: '健康', tone: 'ok' },
-    { id: 'payment-vm-01', kind: '虚拟机', loc: '10.24.6.21:8080', ver: 'v2.7.0', state: '健康', tone: 'ok' },
-  ]);
+  const [localImportedInstances, setLocalImportedInstances] = useState<InstanceItem[]>([]);
+
+  const allInstances = useMemo<InstanceItem[]>(() => {
+    const liveForSvc = serviceInstances
+      .filter((inst) => inst.serviceName === selectedSvc)
+      .map((inst) => ({
+        id: inst.id,
+        kind: inst.carrier,
+        loc: `${inst.hostOrPod} (${inst.endpoint})`,
+        ver: inst.version,
+        state: inst.status,
+        tone: inst.tone,
+      }));
+    return [...localImportedInstances, ...liveForSvc];
+  }, [serviceInstances, selectedSvc, localImportedInstances]);
 
   const [registerOpen, setRegisterOpen] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
@@ -381,7 +393,7 @@ const ServiceCatalog: React.FC<{
               tone,
             };
           });
-          setAllInstances((prev) => {
+          setLocalImportedInstances((prev) => {
             if (mode === 'upsert') {
               const incomingIds = new Set(nextItems.map((i) => i.id));
               return [...nextItems, ...prev.filter((i) => !incomingIds.has(i.id))];

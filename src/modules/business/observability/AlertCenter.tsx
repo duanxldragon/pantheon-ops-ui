@@ -1,6 +1,21 @@
-import React, { useState } from 'react';
-import { Download, Upload } from 'lucide-react';
-import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
+import React, { useMemo, useState } from 'react';
+import {
+  Bell,
+  BellOff,
+  Download,
+  Play,
+  Plus,
+  Send,
+  ShieldAlert,
+  Upload,
+} from 'lucide-react';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SideRailPanel,
+} from '../../../components';
 import type { Tone, View } from '../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -9,40 +24,213 @@ import {
   MetricCardGrid,
   ResourceFormModal,
   StatusBadge,
+  useOpsWorkflow,
 } from '../shared';
 
 interface AlertItem {
   name: string;
   meta: string;
+  targetIp?: string;
   state: string;
   tone: Tone;
   desc: string;
+}
+
+interface AlertRuleRecord {
+  id: string;
+  name: string;
+  category: 'PromQL 指标' | 'CMDB 主机探针' | 'Kubernetes 事件' | 'LogQL 日志';
+  expr: string;
+  forDuration: string;
+  severity: '严重' | '警告';
+  channel: string;
+  enabled: boolean;
+}
+
+interface SilenceWindowRecord {
+  id: string;
+  scope: string;
+  matcher: string;
+  window: string;
+  creator: string;
+  reason: string;
+  source: 'CMDB 维护态自动联动' | '手动变更静默';
+}
+
+interface NotifyChannelRecord {
+  id: string;
+  name: string;
+  kind: '飞书群机器人' | '钉钉告警群' | '企业微信 Webhook' | '值班电话 Pager';
+  maskedEndpoint: string;
+  subscribedSeverity: string;
+  lastSent: string;
 }
 
 const AlertCenter: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
+  const { hosts, setWorkflowTargetIps } = useOpsWorkflow();
+
+  const [tab, setTab] = useState<'events' | 'rules' | 'silences'>('events');
   const [onlyUnacked, setOnlyUnacked] = useState(false);
   const [selectedAlert, setSelectedAlert] = useState('支付成功率低于 95%');
   const [ackedAlerts, setAckedAlerts] = useState<Record<string, boolean>>({});
-  const [alerts, setAlerts] = useState<AlertItem[]>([
-    { name: '支付成功率低于 95%', meta: 'payment-service · prod · 持续 8 分钟', state: '严重', tone: 'danger', desc: 'payment-service 在生产环境的 5 分钟支付成功率为 81.6%，明显低于 95% SLO 阈值。' },
-    { name: 'order-worker 副本不足', meta: 'order-prod · 持续 14 分钟', state: '警告', tone: 'warn', desc: 'order-worker 期望副本 2，当前就绪 0。' },
-    { name: '数据库连接使用率过高', meta: 'payment-db · 持续 11 分钟', state: '警告', tone: 'warn', desc: 'MySQL active_connections 达到 100%，请求排队等待。' },
-    { name: 'ArgoCD 应用不同步', meta: 'payment-prod · 持续 12 分钟', state: '警告', tone: 'warn', desc: 'Git main@9f3c2a1 与集群运行版本存在 3 项差异。' },
+
+  const [baseAlerts, setBaseAlerts] = useState<AlertItem[]>([
+    {
+      name: '支付成功率低于 95%',
+      meta: 'payment-service · prod · 持续 8 分钟',
+      targetIp: '10.24.6.21',
+      state: '严重',
+      tone: 'danger',
+      desc: 'payment-service 在生产环境的 5 分钟支付成功率为 81.6%，明显低于 95% SLO 阈值。',
+    },
+    {
+      name: 'order-worker 副本不足',
+      meta: 'prod-k3s / order-prod · 持续 14 分钟',
+      state: '警告',
+      tone: 'warn',
+      desc: 'order-worker 期望副本 2，当前就绪 0，存在消费积压风险。',
+    },
+    {
+      name: '数据库连接使用率过高',
+      meta: 'mysql-order-01 (10.24.8.10) · 持续 11 分钟',
+      targetIp: '10.24.8.10',
+      state: '警告',
+      tone: 'warn',
+      desc: 'MySQL active_connections 达到 94%，请求开始出现排队等待。',
+    },
+  ]);
+
+  const [rules, setRules] = useState<AlertRuleRecord[]>([
+    {
+      id: 'RULE-01',
+      name: '核心支付 SLO 成功率跌破 95%',
+      category: 'PromQL 指标',
+      expr: 'sum(rate(pay_success_total[5m])) / sum(rate(pay_req_total[5m])) < 0.95',
+      forDuration: '3m',
+      severity: '严重',
+      channel: 'SRE 应急飞书群 + 电话 Pager',
+      enabled: true,
+    },
+    {
+      id: 'RULE-02',
+      name: 'CMDB 宿主机 /data 数据盘超 90%',
+      category: 'CMDB 主机探针',
+      expr: 'node_filesystem_avail_bytes{mountpoint="/data"} / node_filesystem_size_bytes < 0.10',
+      forDuration: '5m',
+      severity: '严重',
+      channel: '基础架构钉钉告警群',
+      enabled: true,
+    },
+    {
+      id: 'RULE-03',
+      name: 'K8s Pod 10 分钟内 CrashLoop 重启 > 3',
+      category: 'Kubernetes 事件',
+      expr: 'increase(kube_pod_container_status_restarts_total[10m]) > 3',
+      forDuration: '2m',
+      severity: '警告',
+      channel: '容器平台飞书群',
+      enabled: true,
+    },
+    {
+      id: 'RULE-04',
+      name: '网关 5xx 错误日志突增检测',
+      category: 'LogQL 日志',
+      expr: 'sum(count_over_time({app="ingress-nginx"} |= " 502 "[1m])) > 40',
+      forDuration: '1m',
+      severity: '警告',
+      channel: 'SRE 应急飞书群',
+      enabled: false,
+    },
+  ]);
+
+  const [manualSilences, setManualSilences] = useState<SilenceWindowRecord[]>([
+    {
+      id: 'SIL-101',
+      scope: '订单中心 · 预发环境',
+      matcher: 'domain="订单中心", env="staging"',
+      window: '今日 14:00 - 18:00 (4h)',
+      creator: 'Administrator',
+      reason: '订单库索引扩缩容压测窗口屏蔽非致命抖动',
+      source: '手动变更静默',
+    },
+  ]);
+
+  const [channels, setChannels] = useState<NotifyChannelRecord[]>([
+    {
+      id: 'CH-1',
+      name: 'SRE 应急飞书群',
+      kind: '飞书群机器人',
+      maskedEndpoint: 'https://open.feishu.cn/open-apis/bot/v2/hook/••••••••9a2f',
+      subscribedSeverity: '严重 + 警告',
+      lastSent: '3 分钟前 (HTTP 200)',
+    },
+    {
+      id: 'CH-2',
+      name: '基础架构钉钉告警群',
+      kind: '钉钉告警群',
+      maskedEndpoint: 'https://oapi.dingtalk.com/robot/send?access_token=••••••••4c1e',
+      subscribedSeverity: '严重 + 警告',
+      lastSent: '12 分钟前 (HTTP 200)',
+    },
+    {
+      id: 'CH-3',
+      name: '核心交易值班电话 Pager',
+      kind: '值班电话 Pager',
+      maskedEndpoint: 'https://events.pagerduty.internal/v2/enqueue (routing_key=••••••••)',
+      subscribedSeverity: '仅严重 (P0/P1)',
+      lastSent: '昨天 22:14 (已接听)',
+    },
   ]);
 
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
+  const [silenceModalOpen, setSilenceModalOpen] = useState(false);
+  const [channelModalOpen, setChannelModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [ackTarget, setAckTarget] = useState<AlertItem | null>(null);
   const [ackAssignee, setAckAssignee] = useState('Administrator');
   const [ackNote, setAckNote] = useState('已介入排查连接池与最近发布变更，准备评估回滚。');
 
+  // Combine base alerts with live CMDB abnormal host alerts!
+  const alerts = useMemo(() => {
+    const cmdbHostAlerts: AlertItem[] = hosts
+      .filter((h) => h.status === '异常')
+      .map((h) => ({
+        name: `CMDB 主机异常：${h.name} (${h.ip})`,
+        meta: `${h.domain} · ${h.env} · 磁盘 ${h.diskPct}%`,
+        targetIp: h.ip,
+        state: '严重',
+        tone: 'danger' as Tone,
+        desc:
+          h.alert ||
+          `宿主机 ${h.name} (${h.ip}) 资源水位超阈值或 SSH 心跳异常，请执行快速命令清理或扩容。`,
+      }));
+    return [...cmdbHostAlerts, ...baseAlerts];
+  }, [hosts, baseAlerts]);
+
+  // Combine manual silences with CMDB hosts currently in '维护中' status!
+  const allSilences = useMemo(() => {
+    const cmdbMaintSilences: SilenceWindowRecord[] = hosts
+      .filter((h) => h.status === '维护中')
+      .map((h) => ({
+        id: `CMDB-MAINT-${h.ip}`,
+        scope: `${h.name} (${h.ip})`,
+        matcher: `instance="${h.ip}", domain="${h.domain}"`,
+        window: 'CMDB 维护态持续生效中',
+        creator: h.owner,
+        reason: 'CMDB 主机处于「维护中」状态，自动抑制节点级告警风暴',
+        source: 'CMDB 维护态自动联动',
+      }));
+    return [...cmdbMaintSilences, ...manualSilences];
+  }, [hosts, manualSilences]);
+
   const visibleAlerts = alerts.filter((a) => (onlyUnacked ? !ackedAlerts[a.name] : true));
-  const activeAlert = visibleAlerts.find((a) => a.name === selectedAlert) ?? visibleAlerts[0] ?? alerts[0];
-  const isAcked = !!ackedAlerts[activeAlert.name];
+  const activeAlert =
+    visibleAlerts.find((a) => a.name === selectedAlert) ?? visibleAlerts[0] ?? alerts[0];
+  const isAcked = activeAlert ? !!ackedAlerts[activeAlert.name] : false;
 
   const alertColumns = ['告警事件', '对象与持续时间', '等级', '状态'];
 
@@ -53,180 +241,590 @@ const AlertCenter: React.FC<{
     setAckTarget(null);
   };
 
+  const toggleRuleEnabled = (id: string) => {
+    setRules((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r)),
+    );
+    const target = rules.find((r) => r.id === id);
+    if (target) {
+      onToast(
+        `${target.enabled ? '已停用' : '已启用'}规则「${target.name}」`,
+        `规则编号 ${target.id}`,
+      );
+    }
+  };
+
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="可观测中心 / 告警"
-        title="告警与事件处置"
-        description="从告警规则进入影响评估、确认、协同处理和恢复闭环"
-        action="新建告警规则"
-        onAction={() => setRuleModalOpen(true)}
-        onSecondaryAction={(msg) => onToast(msg, '告警中心')}
+        eyebrow="可观测中心 / 告警治理（对标 Nightingale / Alertmanager）"
+        title="告警事件、评估规则与维护静默中心"
+        description="统一闭环活跃告警认领诊断、多源告警规则启停管理、CMDB 维护态自动告警静默与飞书/钉钉/Webhook 脱敏通知路由"
+        extra={
+          <div className="head-buttons">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setSilenceModalOpen(true)}
+            >
+              <BellOff size={14} />
+              <span>新建维护静默</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setRuleModalOpen(true)}
+            >
+              <Plus size={14} />
+              <span>新建告警规则</span>
+            </button>
+          </div>
+        }
       />
 
       <MetricCardGrid
         items={[
-          { label: '触发中', value: String(8 + alerts.length), note: '严重 1 · 警告 11', tone: 'danger' },
-          { label: '待确认', value: String(Math.max(0, alerts.length - Object.values(ackedAlerts).filter(Boolean).length)), note: '最长等待 8 分钟', tone: 'warn' },
-          { label: '处理中', value: String(3 + Object.values(ackedAlerts).filter(Boolean).length), note: '已关联负责人' },
-          { label: '今日恢复', value: '28', note: '平均恢复 14 分钟', tone: 'ok' },
+          {
+            label: '活跃触发告警',
+            value: `${alerts.length} 条`,
+            note: `含 CMDB 异常主机实时联动告警`,
+            tone: 'danger',
+          },
+          {
+            label: '启用中评估规则',
+            value: `${rules.filter((r) => r.enabled).length} / ${rules.length}`,
+            note: '覆盖 PromQL / 主机 / K8s / LogQL',
+            tone: 'ok',
+          },
+          {
+            label: '生效中静默屏蔽',
+            value: `${allSilences.length} 项`,
+            note: 'CMDB 切换维护态主机自动纳入静默',
+            tone: 'warn',
+          },
+          {
+            label: '通知分派渠道',
+            value: `${channels.length} 个`,
+            note: 'Webhook Token 全程掩码脱敏托管',
+          },
         ]}
       />
 
-      <PageSplitLayout
-        rightRail={
-          <SideRailPanel
-            title="事件详情"
-            extra={
-              <StatusBadge tone={isAcked ? 'run' : activeAlert.tone}>
-                {isAcked ? '处理中' : activeAlert.state}
-              </StatusBadge>
-            }
+      <div className="panel p-2 mb-4 flex items-center justify-between gap-3 flex-wrap">
+        <div className="segmented">
+          <button
+            type="button"
+            className={`whitespace-nowrap px-3.5 ${tab === 'events' ? 'on-blue' : ''}`}
+            onClick={() => setTab('events')}
           >
-            <h3 className="text-[16px] font-bold mb-2">{activeAlert.name}</h3>
-            <p className="text-[12.5px] text-[#475467] leading-relaxed mb-4">{activeAlert.desc}</p>
+            1. 活跃与历史告警 ({alerts.length})
+          </button>
+          <button
+            type="button"
+            className={`whitespace-nowrap px-3.5 ${tab === 'rules' ? 'on-blue' : ''}`}
+            onClick={() => setTab('rules')}
+          >
+            2. 告警规则治理 ({rules.length})
+          </button>
+          <button
+            type="button"
+            className={`whitespace-nowrap px-3.5 ${tab === 'silences' ? 'on-blue' : ''}`}
+            onClick={() => setTab('silences')}
+          >
+            3. 维护静默与通知 ({allSilences.length + channels.length})
+          </button>
+        </div>
+      </div>
 
-            <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-[#f8fafc] border border-[#e6ebf2] mb-4 text-center tabular">
-              <div>
-                <strong className="block text-[16px] text-[#d92d20]">3</strong>
-                <small className="text-[11.5px] text-[#667085]">受影响实例</small>
+      {tab === 'events' && activeAlert && (
+        <PageSplitLayout
+          rightRail={
+            <SideRailPanel
+              title="事件影响与联动止损"
+              extra={
+                <StatusBadge tone={isAcked ? 'run' : activeAlert.tone}>
+                  {isAcked ? '处理中' : activeAlert.state}
+                </StatusBadge>
+              }
+            >
+              <h3 className="text-[15.5px] font-bold mb-2">{activeAlert.name}</h3>
+              <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed mb-4">
+                {activeAlert.desc}
+              </p>
+
+              <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] mb-4 text-center tabular">
+                <div>
+                  <strong className="block text-[15px] text-[var(--danger)]">3</strong>
+                  <small className="text-[11px] text-[var(--text-muted)]">受影响实例</small>
+                </div>
+                <div>
+                  <strong className="block text-[15px] text-[var(--danger)]">18.4%</strong>
+                  <small className="text-[11px] text-[var(--text-muted)]">错误请求</small>
+                </div>
+                <div>
+                  <strong className="block text-[15px] text-[var(--danger)]">2.8s</strong>
+                  <small className="text-[11px] text-[var(--text-muted)]">P95 延迟</small>
+                </div>
               </div>
-              <div>
-                <strong className="block text-[16px] text-[#d92d20]">18.4%</strong>
-                <small className="text-[11.5px] text-[#667085]">错误请求</small>
+
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-wide"
+                  disabled={isAcked}
+                  onClick={() => setAckTarget(activeAlert)}
+                >
+                  {isAcked ? '已在处置跟进中' : '确认认领并开始处置'}
+                </button>
+                {activeAlert.targetIp && (
+                  <button
+                    type="button"
+                    className="btn btn-wide"
+                    onClick={() => {
+                      setWorkflowTargetIps([activeAlert.targetIp!]);
+                      onView('adhoc');
+                    }}
+                  >
+                    <Play size={14} />
+                    <span>带入故障主机跑快速诊断脚本</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-wide"
+                  onClick={() => onView('observability')}
+                >
+                  打开指标/日志/链路联合诊断
+                </button>
               </div>
-              <div>
-                <strong className="block text-[16px] text-[#d92d20]">2.8s</strong>
-                <small className="text-[11.5px] text-[#667085]">P95 延迟</small>
+            </SideRailPanel>
+          }
+        >
+          <section className="col-main">
+            <div className="card-head">
+              <div className="card-head-title">
+                <strong>实时触发告警队列</strong>
+                <small>共 {visibleAlerts.length} 条触发事件（自动同步 CMDB 异常节点）</small>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
+                  <Upload size={13} />
+                  <span>导入规则</span>
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
+                  <Download size={13} />
+                  <span>导出告警</span>
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${onlyUnacked ? 'btn-primary' : ''}`}
+                  onClick={() => setOnlyUnacked((v) => !v)}
+                >
+                  {onlyUnacked ? '显示全部' : '仅看未确认'}
+                </button>
               </div>
             </div>
+            <AppTable>
+              <thead>
+                <tr>
+                  <th>告警事件</th>
+                  <th>对象与持续时间</th>
+                  <th>等级</th>
+                  <th>处置状态</th>
+                  <th className="text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleAlerts.map((a) => {
+                  const ack = !!ackedAlerts[a.name];
+                  return (
+                    <tr
+                      key={a.name}
+                      onClick={() => setSelectedAlert(a.name)}
+                      className={`cursor-pointer ${
+                        activeAlert.name === a.name ? 'selected' : ''
+                      }`}
+                    >
+                      <td>
+                        <strong>{a.name}</strong>
+                      </td>
+                      <td className="text-[12.5px] text-[var(--text-secondary)]">{a.meta}</td>
+                      <td>
+                        <StatusBadge tone={a.tone}>{a.state}</StatusBadge>
+                      </td>
+                      <td>
+                        <StatusBadge tone={ack ? 'run' : 'warn'}>
+                          {ack ? '处理中' : '待确认'}
+                        </StatusBadge>
+                      </td>
+                      <td className="text-right">
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            disabled={ack}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setAckTarget(a);
+                            }}
+                          >
+                            {ack ? '已确认' : '认领'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onView('observability');
+                            }}
+                          >
+                            诊断
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </AppTable>
+          </section>
+        </PageSplitLayout>
+      )}
 
-            <button
-              type="button"
-              className="btn btn-primary btn-wide mb-2"
-              disabled={isAcked}
-              onClick={() => setAckTarget(activeAlert)}
-            >
-              {isAcked ? '已在处置中' : '确认并开始处理'}
-            </button>
-            <button type="button" className="btn btn-wide" onClick={() => onView('observability')}>
-              打开联合诊断
-            </button>
-          </SideRailPanel>
-        }
-      >
-        <section className="col-main">
+      {tab === 'rules' && (
+        <section className="panel">
           <div className="card-head">
             <div className="card-head-title">
-              <strong>事件队列</strong>
-              <small>共 {visibleAlerts.length} 条触发事件</small>
+              <strong>多源告警评估规则库</strong>
+              <small>支持 PromQL / CMDB 主机水位 / Kubernetes 事件 / LogQL 统一治理与热启停</small>
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
-                <Upload size={13} />
-                <span>导入规则</span>
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-                <Download size={13} />
-                <span>导出告警</span>
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${onlyUnacked ? 'btn-primary' : ''}`}
-                onClick={() => setOnlyUnacked((v) => !v)}
-              >
-                {onlyUnacked ? '显示全部' : '仅看未确认'}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setRuleModalOpen(true)}
+            >
+              <Plus size={13} />
+              <span>新增评估规则</span>
+            </button>
           </div>
           <AppTable>
             <thead>
               <tr>
-                <th>告警事件</th>
-                <th>对象与持续时间</th>
-                <th>等级</th>
+                <th>规则名称 / ID</th>
+                <th>数据源类型</th>
+                <th>评估表达式与持续阈值</th>
+                <th>级别</th>
+                <th>分派通知渠道</th>
                 <th>状态</th>
                 <th className="text-right">操作</th>
               </tr>
             </thead>
             <tbody>
-              {visibleAlerts.map((a) => {
-                const ack = !!ackedAlerts[a.name];
-                return (
-                  <tr
-                    key={a.name}
-                    onClick={() => setSelectedAlert(a.name)}
-                    className={`cursor-pointer ${activeAlert.name === a.name ? 'bg-[#fef3f2]' : ''}`}
-                  >
-                    <td>
-                      <strong>{a.name}</strong>
-                    </td>
-                    <td className="text-[12.5px] text-[#667085]">{a.meta}</td>
-                    <td>
-                      <StatusBadge tone={a.tone}>{a.state}</StatusBadge>
-                    </td>
-                    <td>
-                      <StatusBadge tone={ack ? 'run' : 'warn'}>
-                        {ack ? '处理中' : '待确认'}
-                      </StatusBadge>
-                    </td>
-                    <td className="text-right">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={ack}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setAckTarget(a);
-                          }}
-                        >
-                          {ack ? '已确认' : '确认'}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onView('observability');
-                          }}
-                        >
-                          诊断
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+              {rules.map((rule) => (
+                <tr key={rule.id}>
+                  <td>
+                    <strong className="block text-[13px]">{rule.name}</strong>
+                    <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                      {rule.id}
+                    </small>
+                  </td>
+                  <td>{rule.category}</td>
+                  <td>
+                    <code className="block mono text-[11.5px] text-[var(--text-primary)] max-w-[360px] truncate">
+                      {rule.expr}
+                    </code>
+                    <small className="text-[11px] text-[var(--text-muted)]">
+                      持续满足 for: {rule.forDuration} 触发
+                    </small>
+                  </td>
+                  <td>
+                    <StatusBadge tone={rule.severity === '严重' ? 'danger' : 'warn'}>
+                      {rule.severity}
+                    </StatusBadge>
+                  </td>
+                  <td className="text-[12.5px]">{rule.channel}</td>
+                  <td>
+                    <StatusBadge tone={rule.enabled ? 'ok' : 'warn'}>
+                      {rule.enabled ? '评估中' : '已停用'}
+                    </StatusBadge>
+                  </td>
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => toggleRuleEnabled(rule.id)}
+                    >
+                      {rule.enabled ? '停用' : '启用'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </AppTable>
         </section>
-      </PageSplitLayout>
+      )}
+
+      {tab === 'silences' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <section className="panel xl:col-span-7">
+            <div className="card-head">
+              <div className="card-head-title">
+                <strong>维护窗口告警静默 (Alert Silences)</strong>
+                <small>CMDB 切换为「维护中」的主机自动在此生成抑制规则，避免变更期误报风暴</small>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setSilenceModalOpen(true)}
+              >
+                <BellOff size={13} />
+                <span>新增静默窗口</span>
+              </button>
+            </div>
+            <AppTable>
+              <thead>
+                <tr>
+                  <th>静默对象 / 标签匹配</th>
+                  <th>生效窗口</th>
+                  <th>来源</th>
+                  <th>原因</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allSilences.map((s) => (
+                  <tr key={s.id}>
+                    <td>
+                      <strong className="block text-[13px]">{s.scope}</strong>
+                      <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                        {s.matcher}
+                      </small>
+                    </td>
+                    <td className="text-[12.5px]">{s.window}</td>
+                    <td>
+                      <StatusBadge
+                        tone={s.source === 'CMDB 维护态自动联动' ? 'run' : 'warn'}
+                      >
+                        {s.source}
+                      </StatusBadge>
+                    </td>
+                    <td className="text-[12px] text-[var(--text-secondary)]">{s.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </AppTable>
+          </section>
+
+          <section className="panel xl:col-span-5">
+            <div className="card-head">
+              <div className="card-head-title">
+                <strong>通知分派渠道（Token 已脱敏）</strong>
+                <small>支持一键发送测试告警验证连通性</small>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setChannelModalOpen(true)}
+              >
+                <Bell size={13} />
+                <span>新增渠道</span>
+              </button>
+            </div>
+            <div className="p-4 flex flex-col gap-2.5">
+              {channels.map((ch) => (
+                <div
+                  key={ch.id}
+                  className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-1.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <strong className="text-[13.5px]">{ch.name}</strong>
+                    <StatusBadge tone="ok">{ch.kind}</StatusBadge>
+                  </div>
+                  <div className="mono text-[11.5px] text-[var(--text-muted)] truncate">
+                    {ch.maskedEndpoint}
+                  </div>
+                  <div className="flex items-center justify-between pt-1 text-[12px]">
+                    <span className="text-[var(--text-secondary)]">
+                      订阅：{ch.subscribedSeverity} · {ch.lastSent}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() =>
+                        onToast(
+                          `测试告警已送达「${ch.name}」`,
+                          `${ch.kind} 返回 HTTP 200 OK（Webhook 密钥未回显）`,
+                        )
+                      }
+                    >
+                      <Send size={12} />
+                      <span>测试发送</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
 
       <ResourceFormModal
         visible={ruleModalOpen}
         title="新建告警监控规则"
-        subtitle="支持 PromQL / LogQL 条件表达式与飞书 / 值班 Webhook 路由"
-        submitLabel="发布规则"
+        subtitle="支持 PromQL / 主机探针 / LogQL 条件表达式与飞书 / 值班 Webhook 路由"
+        submitLabel="发布评估规则"
         fields={[
-          { name: 'name', label: '规则名称', required: true, placeholder: '例如：API 网关 5xx 突增告警' },
-          { name: 'service', label: '监控目标对象', required: true, defaultValue: 'payment-service · prod' },
-          { name: 'severity', label: '告警等级', type: 'select', options: ['严重', '警告'], required: true },
-          { name: 'expr', label: '触发表达式', type: 'code', defaultValue: 'rate(http_requests_total{status=~"5.."}[5m]) > 0.05', required: true },
+          {
+            name: 'name',
+            label: '规则名称',
+            required: true,
+            placeholder: '例如：API 网关 5xx 突增告警',
+          },
+          {
+            name: 'category',
+            label: '数据源类别',
+            type: 'select',
+            options: ['PromQL 指标', 'CMDB 主机探针', 'Kubernetes 事件', 'LogQL 日志'],
+            required: true,
+          },
+          {
+            name: 'severity',
+            label: '告警等级',
+            type: 'select',
+            options: ['严重', '警告'],
+            required: true,
+          },
+          {
+            name: 'expr',
+            label: '触发表达式',
+            type: 'code',
+            defaultValue: 'rate(http_requests_total{status=~"5.."}[5m]) > 0.05',
+            required: true,
+          },
         ]}
         onCancel={() => setRuleModalOpen(false)}
         onSubmit={(vals) => {
-          const newItem: AlertItem = {
+          const createdRule: AlertRuleRecord = {
+            id: `RULE-0${rules.length + 1}`,
             name: vals.name.trim(),
-            meta: `${vals.service.trim()} · 刚创建规则触发校验`,
-            state: vals.severity,
-            tone: vals.severity === '严重' ? 'danger' : 'warn',
-            desc: `规则条件：${vals.expr}`,
+            category: vals.category as AlertRuleRecord['category'],
+            expr: vals.expr,
+            forDuration: '3m',
+            severity: vals.severity as '严重' | '警告',
+            channel: 'SRE 应急飞书群',
+            enabled: true,
           };
-          setAlerts((prev) => [newItem, ...prev]);
-          setSelectedAlert(newItem.name);
+          setRules((prev) => [createdRule, ...prev]);
+          setBaseAlerts((prev) => [
+            {
+              name: createdRule.name,
+              meta: `${createdRule.category} · 刚创建规则触发校验`,
+              state: createdRule.severity,
+              tone: createdRule.severity === '严重' ? 'danger' : 'warn',
+              desc: `规则表达式：${createdRule.expr}`,
+            },
+            ...prev,
+          ]);
           setRuleModalOpen(false);
-          onToast(`已新建告警规则「${newItem.name}」`, `${vals.severity} · 已接入值班通知路由`);
+          onToast(`已发布告警规则「${createdRule.name}」`, `${createdRule.id} · 已启动周期评估`);
+        }}
+      />
+
+      <ResourceFormModal
+        visible={silenceModalOpen}
+        title="新建变更维护静默窗口"
+        subtitle="在计划内发布或扩容期间临时静默指定业务域/主机告警，到期自动恢复"
+        submitLabel="创建静默规则"
+        fields={[
+          {
+            name: 'scope',
+            label: '静默范围名称',
+            required: true,
+            placeholder: '例如：订单中心生产夜间发版',
+          },
+          {
+            name: 'matcher',
+            label: '标签匹配器 (Matcher)',
+            required: true,
+            defaultValue: 'domain="订单中心", severity="warn"',
+          },
+          {
+            name: 'window',
+            label: '持续时长',
+            type: 'select',
+            options: ['未来 1 小时', '未来 2 小时', '未来 4 小时'],
+            required: true,
+          },
+          {
+            name: 'reason',
+            label: '变更工单或静默原因',
+            required: true,
+            defaultValue: '计划内版本升级维护，屏蔽瞬时重启告警',
+          },
+        ]}
+        onCancel={() => setSilenceModalOpen(false)}
+        onSubmit={(vals) => {
+          const item: SilenceWindowRecord = {
+            id: `SIL-${102 + manualSilences.length}`,
+            scope: vals.scope.trim(),
+            matcher: vals.matcher.trim(),
+            window: vals.window,
+            creator: 'Administrator',
+            reason: vals.reason.trim(),
+            source: '手动变更静默',
+          };
+          setManualSilences((prev) => [item, ...prev]);
+          setSilenceModalOpen(false);
+          setTab('silences');
+          onToast(`已生效告警静默「${item.scope}」`, `${item.window} 到期后自动解除`);
+        }}
+      />
+
+      <ResourceFormModal
+        visible={channelModalOpen}
+        title="接入告警通知渠道（Webhook 只写脱敏）"
+        subtitle="提交后的机器人 Token 与密钥将自动掩码保护，不在界面明文展示"
+        submitLabel="保存通知渠道"
+        fields={[
+          {
+            name: 'name',
+            label: '渠道名称',
+            required: true,
+            placeholder: '例如：支付组飞书值班群',
+          },
+          {
+            name: 'kind',
+            label: '渠道类型',
+            type: 'select',
+            options: ['飞书群机器人', '钉钉告警群', '企业微信 Webhook', '值班电话 Pager'],
+            required: true,
+          },
+          {
+            name: 'subscribedSeverity',
+            label: '订阅告警等级',
+            type: 'select',
+            options: ['严重 + 警告', '仅严重 (P0/P1)'],
+            required: true,
+          },
+          {
+            name: 'token',
+            label: 'Webhook Token / Secret（输入后自动脱敏）',
+            required: true,
+            placeholder: '粘贴机器人 hook token...',
+          },
+        ]}
+        onCancel={() => setChannelModalOpen(false)}
+        onSubmit={(vals) => {
+          const ch: NotifyChannelRecord = {
+            id: `CH-${channels.length + 1}`,
+            name: vals.name.trim(),
+            kind: vals.kind as NotifyChannelRecord['kind'],
+            maskedEndpoint: `https://webhook.internal/${vals.kind}/•••••••• (已脱敏)`,
+            subscribedSeverity: vals.subscribedSeverity,
+            lastSent: '刚刚接入并校验通过',
+          };
+          setChannels((prev) => [ch, ...prev]);
+          setChannelModalOpen(false);
+          onToast(`已接入通知渠道「${ch.name}」`, 'Token 已脱敏加密保存');
         }}
       />
 
@@ -242,7 +840,8 @@ const AlertCenter: React.FC<{
               取消
             </button>
             <button type="button" className="btn btn-primary" onClick={submitAck}>
-              确认认领并开始处置
+              <ShieldAlert size={14} />
+              <span>确认认领并开始处置</span>
             </button>
           </>
         }
@@ -285,10 +884,10 @@ const AlertCenter: React.FC<{
               meta: cells[1] || 'prod · 批量导入规则',
               state: sev,
               tone: sev.includes('严重') ? 'danger' : 'warn',
-              desc: `从批量告警规则文件导入并已注入事件评估队列。`,
+              desc: '从批量告警规则文件导入并已注入事件评估队列。',
             };
           });
-          setAlerts((prev) => {
+          setBaseAlerts((prev) => {
             if (mode === 'upsert') {
               const names = new Set(added.map((a) => a.name));
               return [...added, ...prev.filter((item) => !names.has(item.name))];
@@ -296,7 +895,10 @@ const AlertCenter: React.FC<{
             return [...added, ...prev];
           });
           setImportOpen(false);
-          onToast(`已导入 ${added.length} 条告警规则`, mode === 'upsert' ? '同规则名已覆盖' : '已追加到事件队列');
+          onToast(
+            `已导入 ${added.length} 条告警规则`,
+            mode === 'upsert' ? '同规则名已覆盖' : '已追加到事件队列',
+          );
         }}
       />
 
@@ -304,8 +906,18 @@ const AlertCenter: React.FC<{
         visible={exportOpen}
         title="告警事件队列"
         columns={alertColumns}
-        filteredRows={visibleAlerts.map((a) => [a.name, a.meta, a.state, ackedAlerts[a.name] ? '处理中' : '待确认'])}
-        allRows={alerts.map((a) => [a.name, a.meta, a.state, ackedAlerts[a.name] ? '处理中' : '待确认'])}
+        filteredRows={visibleAlerts.map((a) => [
+          a.name,
+          a.meta,
+          a.state,
+          ackedAlerts[a.name] ? '处理中' : '待确认',
+        ])}
+        allRows={alerts.map((a) => [
+          a.name,
+          a.meta,
+          a.state,
+          ackedAlerts[a.name] ? '处理中' : '待确认',
+        ])}
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />

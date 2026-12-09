@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AppDrawer, PageContainer } from '../../../components';
 import type { View } from '../../../core/router/types';
-import { BusinessPageHeader, ResourceFormModal, StatusBadge } from '../shared';
+import { BusinessPageHeader, ResourceFormModal, StatusBadge, useOpsWorkflow } from '../shared';
 
 interface LogLine {
   time: string;
@@ -16,17 +16,38 @@ const LogExplorer: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
-  const [logQuery, setLogQuery] = useState('{service="payment-service", env="prod"} |= "error"');
+  const { hosts, observabilityFocus } = useOpsWorkflow();
+  const [selectedHostFilter, setSelectedHostFilter] = useState<string>('全部节点');
+  const [logQuery, setLogQuery] = useState('{domain="订单中心"} |= ""');
   const [logLevelFilter, setLogLevelFilter] = useState<'ALL' | 'ERROR' | 'WARN'>('ALL');
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [activeLog, setActiveLog] = useState<LogLine | null>(null);
 
-  const logLines: LogLine[] = [
-    { time: '14:32:19.102', level: 'ERROR', pod: 'payment-7d9f', msg: 'failed to acquire db connection after 2400ms', traceId: 'a84f…291c', logger: 'com.pantheon.pay.PoolManager' },
-    { time: '14:32:18.731', level: 'WARN', pod: 'payment-7d9f', msg: 'connection pool usage reached 100%', traceId: 'a84f…291c', logger: 'com.zaxxer.hikari.HikariPool' },
-    { time: '14:32:17.408', level: 'ERROR', pod: 'payment-a81c', msg: 'payment transaction timeout order=92841', traceId: 'b19e…8a72', logger: 'com.pantheon.pay.PayService' },
-    { time: '14:32:14.206', level: 'INFO', pod: 'payment-a81c', msg: 'retrying database operation attempt=2', traceId: 'b19e…8a72', logger: 'com.pantheon.pay.RetryAspect' },
-  ].filter((l) => (logLevelFilter === 'ALL' ? true : l.level === logLevelFilter));
+  const allLogLines = useMemo<LogLine[]>(() => {
+    const dynamicHostLogs: LogLine[] = hosts
+      .filter((h) => h.monitoringStatus === '采集中')
+      .slice(0, 4)
+      .map((h, idx) => ({
+        time: `14:33:0${9 - idx}.120`,
+        level: 'INFO',
+        pod: h.name,
+        msg: `[promtail@${h.ip}] scraping systemd & ${(h.installedComponents ?? ['otel-obs-agent']).join(', ')} logs cleanly`,
+        traceId: `host-${h.ip.split('.').pop()}`,
+        logger: 'pantheon.otel.hostagent',
+      }));
+    const appLogs: LogLine[] = [
+      { time: '14:32:19.102', level: 'ERROR', pod: 'payment-7d9f', msg: 'failed to acquire db connection after 2400ms', traceId: 'a84f…291c', logger: 'com.pantheon.pay.PoolManager' },
+      { time: '14:32:18.731', level: 'WARN', pod: 'ops-prod-02', msg: '/data disk usage reached 93% watermark', traceId: 'disk-warn-02', logger: 'node_exporter.filesystem' },
+      { time: '14:32:17.408', level: 'ERROR', pod: 'payment-a81c', msg: 'payment transaction timeout order=92841', traceId: 'b19e…8a72', logger: 'com.pantheon.pay.PayService' },
+    ];
+    return [...dynamicHostLogs, ...appLogs];
+  }, [hosts]);
+
+  const logLines = allLogLines.filter((l) => {
+    const levelOk = logLevelFilter === 'ALL' ? true : l.level === logLevelFilter;
+    const hostOk = selectedHostFilter === '全部节点' ? true : l.pod === selectedHostFilter;
+    return levelOk && hostOk;
+  });
 
   return (
     <PageContainer>
@@ -41,6 +62,29 @@ const LogExplorer: React.FC<{
 
       <div className="query-bar dark-query">
         <span className="query-bar-tag text-[#94a3b8]">LogQL</span>
+        <select
+          className="bg-[#1e293b] text-[#e2e8f0] text-[12px] px-2 py-1 rounded border border-[#334155] mono"
+          value={selectedHostFilter}
+          onChange={(e) => {
+            const v = e.target.value;
+            setSelectedHostFilter(v);
+            setLogQuery(
+              v === '全部节点'
+                ? `{domain="${observabilityFocus.domain}"}`
+                : `{host="${v}"}`,
+            );
+          }}
+          aria-label="筛选 CMDB 主机日志"
+        >
+          <option value="全部节点">全部已采集主机/Pod</option>
+          {hosts
+            .filter((h) => h.monitoringStatus === '采集中')
+            .map((h) => (
+              <option key={h.ip} value={h.name}>
+                {h.name} ({h.ip})
+              </option>
+            ))}
+        </select>
         <input value={logQuery} onChange={(e) => setLogQuery(e.target.value)} aria-label="LogQL 查询语句" />
         <button
           type="button"

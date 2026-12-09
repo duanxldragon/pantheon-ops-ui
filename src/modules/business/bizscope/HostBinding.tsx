@@ -1,205 +1,730 @@
-import React, { useState } from 'react';
-import { AppModal, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
-import { BusinessPageHeader, MetricCardGrid, StatusBadge } from '../shared';
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Layers,
+  Package,
+  Play,
+  RotateCcw,
+  Server,
+  Upload,
+} from 'lucide-react';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  PageEmpty,
+  PageSplitLayout,
+  SideRailPanel,
+} from '../../../components';
+import type { View } from '../../../core/router/types';
+import {
+  BusinessPageHeader,
+  MetricCardGrid,
+  StatusBadge,
+  useOpsWorkflow,
+  type OpsHostAsset,
+} from '../shared';
 
 const HostBinding: React.FC<{
+  onView?: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onToast }) => {
-  const [items, setItems] = useState([
-    { name: 'ops-prod-18', kind: '主机', env: '生产环境', rec: '订单中心 / prod', conf: '84%', risk: '高', tone: 'warn' as const, done: false },
-    { name: 'payment-cache-02', kind: 'Redis', env: '生产环境', rec: '订单中心 / prod', conf: '96%', risk: '高', tone: 'warn' as const, done: false },
-    { name: 'staging-runner-04', kind: '主机', env: '预发环境', rec: '研发效能 / staging', conf: '72%', risk: '中', tone: 'run' as const, done: false },
-    { name: 'shared-minio', kind: '对象存储', env: '生产环境', rec: '平台共享域', conf: '冲突', risk: '冲突', tone: 'danger' as const, done: false },
-  ]);
-  const [selectedName, setSelectedName] = useState('ops-prod-18');
-  const [batchModalOpen, setBatchModalOpen] = useState(false);
-  const [batchChecked, setBatchChecked] = useState<string[]>(['ops-prod-18', 'payment-cache-02', 'staging-runner-04']);
+}> = ({ onView, onToast }) => {
+  const {
+    hosts,
+    allocateHostsToDomain,
+    recycleHostToIdlePool,
+    setWorkflowTargetIps,
+  } = useOpsWorkflow();
 
-  const active = items.find((i) => i.name === selectedName) ?? items[0];
+  const [tab, setTab] = useState<'idle' | 'allocated'>('idle');
+  const [domainFilter, setDomainFilter] = useState('全部业务域');
+  const [selectedIdleIps, setSelectedIdleIps] = useState<string[]>([]);
+  const [focusedIp, setFocusedIp] = useState<string>(hosts[0]?.ip ?? '');
 
-  const confirmOwnership = (name: string) => {
-    setItems((prev) =>
-      prev.map((i) => (i.name === name ? { ...i, done: true, risk: '已归属', tone: 'ok' as unknown as 'warn' } : i)),
+  // Target domain allocation form (with multi-batch staging!)
+  const [targetDomain, setTargetDomain] = useState('订单中心');
+  const [targetEnv, setTargetEnv] = useState('生产环境');
+  const [targetBatch, setTargetBatch] = useState('第 1 批 · 灰度先行');
+  const [targetRole, setTargetRole] = useState('api');
+  const [targetOwner, setTargetOwner] = useState('订单研发组');
+
+  // Post-allocation workflow handoff banner
+  const [recentAllocated, setRecentAllocated] = useState<{
+    ips: string[];
+    domain: string;
+    env: string;
+    batch: string;
+  } | null>(null);
+
+  // Recycle block alert
+  const [recycleBlockedReason, setRecycleBlockedReason] = useState<string | null>(null);
+
+  // Transfer single allocated host modal
+  const [transferTarget, setTransferTarget] = useState<OpsHostAsset | null>(null);
+
+  const idleHosts = useMemo(
+    () => hosts.filter((h) => h.domain === '待分配空闲机' || h.status === '待分配'),
+    [hosts],
+  );
+
+  const allocatedHosts = useMemo(
+    () => hosts.filter((h) => h.domain !== '待分配空闲机' && h.status !== '待分配'),
+    [hosts],
+  );
+
+  const filteredAllocated = useMemo(
+    () =>
+      allocatedHosts.filter(
+        (h) => domainFilter === '全部业务域' || h.domain === domainFilter,
+      ),
+    [allocatedHosts, domainFilter],
+  );
+
+  const currentList = tab === 'idle' ? idleHosts : filteredAllocated;
+  const focusedHost =
+    currentList.find((h) => h.ip === focusedIp) ??
+    hosts.find((h) => h.ip === focusedIp) ??
+    currentList[0] ??
+    hosts[0];
+
+  const toggleIdleSelect = (ip: string) => {
+    setSelectedIdleIps((prev) =>
+      prev.includes(ip) ? prev.filter((x) => x !== ip) : [...prev, ip],
     );
-    onToast(`已完成 ${name} 归属确认`, '已同步更新 CMDB 与权限边界');
   };
 
-  const pendingItems = items.filter((i) => !i.done);
+  const allIdleSelected =
+    idleHosts.length > 0 && idleHosts.every((h) => selectedIdleIps.includes(h.ip));
+
+  const handleBatchAllocate = () => {
+    const ipsToAllocate =
+      selectedIdleIps.length > 0
+        ? selectedIdleIps
+        : idleHosts.slice(0, 1).map((h) => h.ip);
+    if (ipsToAllocate.length === 0) {
+      onToast('当前空闲机池为空', '可前往 CMDB 批量导入新交付服务器');
+      return;
+    }
+
+    allocateHostsToDomain(ipsToAllocate, {
+      domain: targetDomain,
+      env: targetEnv,
+      role: targetRole,
+      owner: targetOwner,
+      batchGroup: targetBatch,
+    });
+    setRecentAllocated({
+      ips: ipsToAllocate,
+      domain: targetDomain,
+      env: targetEnv,
+      batch: targetBatch,
+    });
+    setSelectedIdleIps([]);
+    setRecycleBlockedReason(null);
+    onToast(
+      `已分批划转 ${ipsToAllocate.length} 台主机至「${targetDomain}」`,
+      `${targetEnv} · ${targetBatch} · 角色 ${targetRole}`,
+    );
+  };
+
+  const handleRecycleHost = (host: OpsHostAsset) => {
+    const res = recycleHostToIdlePool(host.ip);
+    if (!res.ok) {
+      setRecycleBlockedReason(res.reason || '主机仍存在服务引用，禁止直接回收');
+      onToast('下架回收已被安全策略拦截', `${host.name} 仍承载运行中的服务实例`);
+      return;
+    }
+    setRecycleBlockedReason(null);
+    onToast(
+      `主机 ${host.name} (${host.ip}) 已下架回收到空闲机池`,
+      '已解除原业务域授权边界，可重新分配给其他业务线',
+    );
+  };
+
+  const domains = useMemo(() => {
+    const set = new Set<string>(['订单中心', '会员中心', '商品中心']);
+    allocatedHosts.forEach((h) => set.add(h.domain));
+    return ['全部业务域', ...Array.from(set)];
+  }, [allocatedHosts]);
+
+  const hostsWithServicesCount = allocatedHosts.filter(
+    (h) => h.boundServices.length > 0,
+  ).length;
 
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="业务域 / 资源归属"
-        title="资源归属工作台"
-        description="识别未归属、冲突归属和跨域共享资源，保持权限与变更边界准确"
-        action="批量分配"
-        onAction={() => {
-          setBatchChecked(pendingItems.filter((i) => i.conf !== '冲突').map((i) => i.name));
-          setBatchModalOpen(true);
-        }}
-        onSecondaryAction={(msg) => onToast(msg, '资源归属')}
+        eyebrow="业务域 / 资源归属与上下架生命周期"
+        title="空闲机池划转与业务归属工作台"
+        description="承接 CMDB 新导入的待分配空闲机，按「业务域 + 环境 + 角色 + 责任团队」完成上架确权；下架回收时自动校验服务实例引用，防止误回收生产承载节点"
+        extra={
+          <div className="head-buttons">
+            {onView && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onView('cmdb')}
+              >
+                <Upload size={14} />
+                <span>去 CMDB 批量导入新机</span>
+              </button>
+            )}
+            {onView && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onView('instances')}
+              >
+                <Layers size={14} />
+                <span>前往绑定服务实例</span>
+              </button>
+            )}
+          </div>
+        }
       />
 
       <MetricCardGrid
         items={[
-          { label: '已归属资源', value: '1,236', note: '覆盖率 96.3%', tone: 'ok' },
-          { label: '待认领', value: String(31 - items.filter((i) => i.done).length), note: '生产资源 7', tone: 'warn' },
-          { label: '归属冲突', value: '4', note: '被多个业务域声明', tone: 'danger' },
-          { label: '共享资源', value: '13', note: '已定义访问边界' },
+          {
+            label: '待分配空闲机池',
+            value: `${idleHosts.length} 台`,
+            note: idleHosts.length > 0 ? '来自 CMDB 初始纳管或回收机器' : '空闲机已全部认领',
+            tone: idleHosts.length > 0 ? 'warn' : 'ok',
+          },
+          {
+            label: '已确权业务主机',
+            value: `${allocatedHosts.length} 台`,
+            note: `归属覆盖率 ${Math.round((allocatedHosts.length / Math.max(1, hosts.length)) * 100)}%`,
+            tone: 'ok',
+          },
+          {
+            label: '承载服务实例节点',
+            value: `${hostsWithServicesCount} 台`,
+            note: '受运行引用保护，禁止直接下架回收',
+          },
+          {
+            label: '空闲可安全回收节点',
+            value: `${allocatedHosts.length - hostsWithServicesCount} 台`,
+            note: '无运行服务绑定，支持一键退回资源池',
+          },
         ]}
       />
 
-      <PageSplitLayout
-        rightRail={
-          <SideRailPanel title="归属依据">
-            <h3 className="text-[16px] font-bold mb-3">{active.name}</h3>
-            <div className="flex flex-col gap-2">
-              {[
-                { tag: '部署', title: '订单服务部署 18 次', desc: '最近一次 2 小时前' },
-                { tag: '网络', title: '主要访问 order-db', desc: '流量占比 86%' },
-                { tag: '标签', title: 'owner=order-team', desc: '由云平台同步' },
-              ].map((ev) => (
-                <div key={ev.tag} className="p-3 rounded-lg border border-[#e2e7ef]">
-                  <span className="evidence-tag">{ev.tag}</span>
-                  <strong className="block text-[13px] mt-1">{ev.title}</strong>
-                  <small className="text-[12px] text-[#667085]">{ev.desc}</small>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 p-3 rounded-lg bg-[#eef4ff] border border-[#c7d9ff] flex items-center justify-between">
-              <strong className="text-[13px]">{active.rec}</strong>
-              <span className="text-[12px] font-semibold text-[#155eef] tabular">
-                置信度 {active.conf}
+      {recentAllocated && (
+        <div className="panel p-3.5 mb-4 border-[#abefc6] bg-[#ecfdf3] flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 text-[#067647]">
+            <CheckCircle2 size={18} className="shrink-0" />
+            <div className="text-[13px]">
+              <strong>
+                已完成 {recentAllocated.ips.length} 台主机分批上架确权（{recentAllocated.domain} ·{' '}
+                {recentAllocated.env} · {recentAllocated.batch}）
+              </strong>
+              <span className="block text-[12px] mono">
+                IP: {recentAllocated.ips.join(', ')}
               </span>
             </div>
+          </div>
+          {onView && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  setWorkflowTargetIps(recentAllocated.ips);
+                  onView('components');
+                }}
+              >
+                <Package size={13} />
+                <span>下一步：给本批机器安装组件与监控采集器</span>
+                <ArrowRight size={13} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onView('instances')}
+              >
+                <span>挂载到服务实例</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setWorkflowTargetIps(recentAllocated.ips);
+                  onView('adhoc');
+                }}
+              >
+                <Play size={13} />
+                <span>带入跑初始化脚本</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {recycleBlockedReason && (
+        <div className="insight-box danger mb-4 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+            <div>
+              <strong>下架回收安全拦截（防止生产断流）</strong>
+              <p className="m-0 mt-0.5">{recycleBlockedReason}</p>
+            </div>
+          </div>
+          {onView && (
             <button
               type="button"
-              className="btn btn-primary btn-wide mt-3"
-              disabled={active.done}
-              onClick={() => confirmOwnership(active.name)}
+              className="btn btn-sm btn-primary"
+              onClick={() => onView('instances')}
             >
-              {active.done ? '已完成归属确认' : '确认归属'}
+              <span>前往「服务实例」解绑下线</span>
+              <ArrowRight size={13} />
             </button>
-          </SideRailPanel>
+          )}
+        </div>
+      )}
+
+      <PageSplitLayout
+        rightRail={
+          focusedHost ? (
+            <SideRailPanel
+              title="主机归属与引用审查"
+              extra={<StatusBadge tone={focusedHost.tone}>{focusedHost.status}</StatusBadge>}
+            >
+              <h3 className="text-[15px] font-bold mb-2 mono">
+                {focusedHost.name} ({focusedHost.ip})
+              </h3>
+              <dl className="kv-dl">
+                <dt>当前业务域</dt>
+                <dd>{focusedHost.domain}</dd>
+                <dt>所属环境</dt>
+                <dd>{focusedHost.env}</dd>
+                <dt>节点角色</dt>
+                <dd className="mono">{focusedHost.role}</dd>
+                <dt>硬件规格</dt>
+                <dd className="mono">
+                  {focusedHost.cpuCores}C / {focusedHost.memGb}G / {focusedHost.diskGb}G
+                </dd>
+                <dt>托管凭据</dt>
+                <dd className="mono">
+                  {focusedHost.credentialName} ({focusedHost.sshUser})
+                </dd>
+                <dt>责任团队</dt>
+                <dd>{focusedHost.owner}</dd>
+              </dl>
+
+              <span className="section-micro-label">
+                下架回收前置检查（服务引用 {focusedHost.boundServices.length}）
+              </span>
+              {focusedHost.boundServices.length > 0 ? (
+                <div className="p-3 rounded-lg bg-[#fef3f2] border border-[#fecdca] text-[12px] text-[#b42318]">
+                  <strong className="block mb-1">不可直接回收到空闲机池</strong>
+                  <span>
+                    正在运行实例：{focusedHost.boundServices.join(', ')}。须先在服务实例模块摘除流量并解绑。
+                  </span>
+                </div>
+              ) : (
+                <div className="p-3 rounded-lg bg-[#ecfdf3] border border-[#abefc6] text-[12px] text-[#067647]">
+                  <strong className="block mb-1">无活跃服务引用</strong>
+                  <span>该节点当前未承载服务进程，可安全跨业务域调拨或退回空闲机池。</span>
+                </div>
+              )}
+
+              {focusedHost.domain !== '待分配空闲机' && (
+                <div className="flex flex-col gap-2 mt-3">
+                  <button
+                    type="button"
+                    className="btn btn-wide"
+                    onClick={() => setTransferTarget(focusedHost)}
+                  >
+                    跨业务域调拨归属
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-wide"
+                    onClick={() => handleRecycleHost(focusedHost)}
+                  >
+                    <RotateCcw size={14} />
+                    <span>下架回收到空闲机池</span>
+                  </button>
+                </div>
+              )}
+            </SideRailPanel>
+          ) : undefined
         }
       >
         <section className="col-main">
-          <div className="card-head">
-            <div className="card-head-title">
-              <strong>待处理资源</strong>
-              <small>按风险优先排序</small>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onToast('智能推荐完成', '已根据最近部署与流量关系计算置信度')}
-            >
-              重新评估推荐
-            </button>
-          </div>
-          <div className="divide-y divide-[#edf1f6]">
-            {items.map((r) => (
-              <div
-                key={r.name}
-                onClick={() => setSelectedName(r.name)}
-                className={`p-4 flex items-center gap-4 cursor-pointer ${
-                  active.name === r.name ? 'bg-[#eef4ff]' : 'hover:bg-[#f8fafc]'
-                }`}
+          <div className="card-head flex-wrap gap-3">
+            <div className="segmented">
+              <button
+                type="button"
+                className={`whitespace-nowrap px-3.5 ${tab === 'idle' ? 'on-blue' : ''}`}
+                onClick={() => setTab('idle')}
               >
-                <span className="record-badge-icon font-bold">{r.kind[0]}</span>
-                <div className="flex-1 min-w-0">
-                  <strong className="block text-[13.5px]">{r.name}</strong>
-                  <small className="text-[12px] text-[#667085]">
-                    {r.kind} · {r.env}
-                  </small>
-                </div>
-                <div className="text-right hidden sm:block">
-                  <small className="block text-[11.5px] text-[#667085]">推荐归属</small>
-                  <b className="text-[13px]">{r.rec}</b>
-                </div>
-                <StatusBadge tone={r.done ? 'ok' : r.tone}>{r.risk}</StatusBadge>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={r.done}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    confirmOwnership(r.name);
-                  }}
-                >
-                  {r.done ? '已处理' : '确认'}
-                </button>
+                待分配空闲机池 ({idleHosts.length})
+              </button>
+              <button
+                type="button"
+                className={`whitespace-nowrap px-3.5 ${tab === 'allocated' ? 'on-blue' : ''}`}
+                onClick={() => setTab('allocated')}
+              >
+                已归属业务主机治理 ({allocatedHosts.length})
+              </button>
+            </div>
+
+            {tab === 'allocated' && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {domains.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`btn btn-sm ${domainFilter === d ? 'btn-primary' : ''}`}
+                    onClick={() => setDomainFilter(d)}
+                  >
+                    {d}
+                  </button>
+                ))}
               </div>
-            ))}
+            )}
           </div>
+
+          {tab === 'idle' ? (
+            <>
+              <div className="mx-4 mt-3 mb-2 p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <strong className="text-[13.5px]">
+                    空闲机批量上架目标配置（勾选下方空闲机后一键划转）
+                  </strong>
+                  <span className="text-[12px] text-[var(--text-muted)]">
+                    已选 {selectedIdleIps.length} 台空闲主机
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-6 gap-2.5 items-end">
+                  <label className="form-field m-0">
+                    <span>目标业务域</span>
+                    <select
+                      value={targetDomain}
+                      onChange={(e) => setTargetDomain(e.target.value)}
+                    >
+                      <option value="订单中心">订单中心</option>
+                      <option value="会员中心">会员中心</option>
+                      <option value="商品中心">商品中心</option>
+                      <option value="基础设施">基础设施</option>
+                    </select>
+                  </label>
+                  <label className="form-field m-0">
+                    <span>运行环境</span>
+                    <select
+                      value={targetEnv}
+                      onChange={(e) => setTargetEnv(e.target.value)}
+                    >
+                      <option value="生产环境">生产环境</option>
+                      <option value="预发环境">预发环境</option>
+                      <option value="测试环境">测试环境</option>
+                    </select>
+                  </label>
+                  <label className="form-field m-0">
+                    <span>发布分批批次</span>
+                    <select
+                      value={targetBatch}
+                      onChange={(e) => setTargetBatch(e.target.value)}
+                    >
+                      <option value="第 1 批 · 灰度先行">第 1 批 · 灰度先行</option>
+                      <option value="第 2 批 · 生产主力">第 2 批 · 生产主力</option>
+                      <option value="第 3 批 · 灾备保底">第 3 批 · 灾备保底</option>
+                    </select>
+                  </label>
+                  <label className="form-field m-0">
+                    <span>分层角色</span>
+                    <select
+                      value={targetRole}
+                      onChange={(e) => setTargetRole(e.target.value)}
+                    >
+                      <option value="api">api (接口层)</option>
+                      <option value="worker">worker (任务层)</option>
+                      <option value="web">web (网关层)</option>
+                      <option value="db">db (数据存储)</option>
+                    </select>
+                  </label>
+                  <label className="form-field m-0">
+                    <span>责任团队</span>
+                    <input
+                      value={targetOwner}
+                      onChange={(e) => setTargetOwner(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-primary h-[36px]"
+                    disabled={idleHosts.length === 0}
+                    onClick={handleBatchAllocate}
+                  >
+                    确认分批划转 (
+                    {selectedIdleIps.length > 0
+                      ? selectedIdleIps.length
+                      : Math.min(1, idleHosts.length)}{' '}
+                    台)
+                  </button>
+                </div>
+              </div>
+
+              {idleHosts.length === 0 ? (
+                <PageEmpty
+                  title="空闲机池暂无待分配主机"
+                  description="CMDB 中所有主机均已分配到具体业务域；如有新服务器交付，请先在 CMDB 批量导入"
+                  action={
+                    onView ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => onView('cmdb')}
+                      >
+                        前往 CMDB 批量导入主机
+                      </button>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <AppTable>
+                  <thead>
+                    <tr>
+                      <th className="w-9">
+                        <input
+                          type="checkbox"
+                          aria-label="全选空闲机"
+                          checked={allIdleSelected}
+                          onChange={() =>
+                            setSelectedIdleIps(
+                              allIdleSelected ? [] : idleHosts.map((h) => h.ip),
+                            )
+                          }
+                          className="w-4 h-4 accent-[var(--primary)]"
+                        />
+                      </th>
+                      <th>空闲主机名</th>
+                      <th>IP:端口</th>
+                      <th>自动采集硬件配置</th>
+                      <th>操作系统</th>
+                      <th>初始纳管凭据</th>
+                      <th className="text-right">单机快捷上架</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {idleHosts.map((h) => {
+                      const checked = selectedIdleIps.includes(h.ip);
+                      return (
+                        <tr
+                          key={h.ip}
+                          className={focusedHost?.ip === h.ip ? 'selected' : ''}
+                          onClick={() => setFocusedIp(h.ip)}
+                        >
+                          <td onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              aria-label={`选择空闲机 ${h.name}`}
+                              checked={checked}
+                              onChange={() => toggleIdleSelect(h.ip)}
+                              className="w-4 h-4 accent-[var(--primary)]"
+                            />
+                          </td>
+                          <td>
+                            <div className="cell-primary">
+                              <span className="record-badge-icon">
+                                <Server size={14} />
+                              </span>
+                              <strong>{h.name}</strong>
+                            </div>
+                          </td>
+                          <td className="mono">
+                            {h.ip}:{h.sshPort}
+                          </td>
+                          <td className="mono">
+                            {h.cpuCores}C / {h.memGb}G / {h.diskGb}G
+                          </td>
+                          <td>{h.os}</td>
+                          <td className="mono text-[12px]">
+                            {h.credentialName} ({h.sshUser})
+                          </td>
+                          <td className="text-right">
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                allocateHostsToDomain([h.ip], {
+                                  domain: targetDomain,
+                                  env: targetEnv,
+                                  role: targetRole,
+                                  owner: targetOwner,
+                                  batchGroup: targetBatch,
+                                });
+                                setRecentAllocated({
+                                  ips: [h.ip],
+                                  domain: targetDomain,
+                                  env: targetEnv,
+                                  batch: targetBatch,
+                                });
+                                onToast(
+                                  `已将 ${h.name} 上架至「${targetDomain}」`,
+                                  `${targetEnv} · ${targetRole}`,
+                                );
+                              }}
+                            >
+                              划入{targetDomain}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </AppTable>
+              )}
+            </>
+          ) : (
+            <AppTable>
+              <thead>
+                <tr>
+                  <th>业务主机</th>
+                  <th>IP 地址</th>
+                  <th>所属业务域 / 环境</th>
+                  <th>角色 / 负责人</th>
+                  <th>承载服务实例</th>
+                  <th>状态</th>
+                  <th className="text-right">治理操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAllocated.map((h) => (
+                  <tr
+                    key={h.ip}
+                    className={focusedHost?.ip === h.ip ? 'selected' : ''}
+                    onClick={() => setFocusedIp(h.ip)}
+                  >
+                    <td>
+                      <strong className="block text-[13px]">{h.name}</strong>
+                      <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                        {h.cpuCores}C/{h.memGb}G · {h.os}
+                      </small>
+                    </td>
+                    <td className="mono">{h.ip}</td>
+                    <td>
+                      <strong className="block text-[12.5px]">{h.domain}</strong>
+                      <small className="text-[11.5px] text-[var(--text-muted)]">
+                        {h.env} · {h.batchGroup ?? '第 1 批 · 灰度先行'}
+                      </small>
+                    </td>
+                    <td>
+                      <span className="mono text-[12px] block">{h.role}</span>
+                      <small className="text-[11.5px] text-[var(--text-muted)]">{h.owner}</small>
+                    </td>
+                    <td>
+                      {h.boundServices.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {h.boundServices.map((s) => (
+                            <StatusBadge key={s} tone="run">
+                              {s}
+                            </StatusBadge>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[12px] text-[var(--text-muted)]">
+                          无绑定实例（可回收）
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <StatusBadge tone={h.tone}>{h.status}</StatusBadge>
+                    </td>
+                    <td className="text-right">
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setTransferTarget(h);
+                          }}
+                        >
+                          调拨
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRecycleHost(h);
+                          }}
+                        >
+                          回收到空闲池
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </AppTable>
+          )}
         </section>
       </PageSplitLayout>
 
       <AppModal
-        visible={batchModalOpen}
-        size="md"
-        title="批量分配与归属确认"
-        subtitle="勾选待认领的高置信度资源，批量写入 CMDB 业务归属标签"
-        onCancel={() => setBatchModalOpen(false)}
+        visible={!!transferTarget}
+        size="sm"
+        title={`跨业务域调拨 · ${transferTarget?.name ?? ''}`}
+        subtitle={`${transferTarget?.ip ?? ''} · 原归属：${transferTarget?.domain ?? ''}`}
+        onCancel={() => setTransferTarget(null)}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setBatchModalOpen(false)}>
+            <button type="button" className="btn" onClick={() => setTransferTarget(null)}>
               取消
             </button>
             <button
               type="button"
               className="btn btn-primary"
-              disabled={batchChecked.length === 0}
               onClick={() => {
-                setItems((prev) =>
-                  prev.map((i) =>
-                    batchChecked.includes(i.name)
-                      ? { ...i, done: true, risk: '已归属', tone: 'ok' as unknown as 'warn' }
-                      : i,
-                  ),
+                if (!transferTarget) return;
+                allocateHostsToDomain([transferTarget.ip], {
+                  domain: targetDomain,
+                  env: targetEnv,
+                  role: targetRole,
+                  owner: targetOwner,
+                });
+                onToast(
+                  `已完成 ${transferTarget.name} 归属调拨`,
+                  `新归属：${targetDomain} · ${targetEnv}`,
                 );
-                setBatchModalOpen(false);
-                onToast(`已批量确认 ${batchChecked.length} 项资源归属`, 'CMDB 资产归属关系已同步');
+                setTransferTarget(null);
               }}
             >
-              确认分配 ({batchChecked.length})
+              确认调拨
             </button>
           </>
         }
       >
-        {pendingItems.length === 0 ? (
-          <div className="insight-box info m-0">
-            <strong>当前列表已全部归属完成</strong>
-            <p className="mt-1">暂无待分配的未归属资源。</p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {pendingItems.map((item) => (
-              <label
-                key={item.name}
-                className="flex items-center justify-between gap-3 p-3 rounded-lg border border-[#e2e7ef] cursor-pointer hover:bg-[#f8fafc]"
-              >
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 accent-[var(--primary)]"
-                    checked={batchChecked.includes(item.name)}
-                    onChange={() =>
-                      setBatchChecked((prev) =>
-                        prev.includes(item.name) ? prev.filter((x) => x !== item.name) : [...prev, item.name],
-                      )
-                    }
-                  />
-                  <div>
-                    <strong className="block text-[13px]">{item.name}</strong>
-                    <small className="text-[12px] text-[#667085]">{item.kind} · {item.env} → {item.rec}</small>
-                  </div>
-                </div>
-                <StatusBadge tone={item.tone}>置信度 {item.conf}</StatusBadge>
-              </label>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-col gap-3">
+          <label className="form-field m-0">
+            <span>新业务域</span>
+            <select value={targetDomain} onChange={(e) => setTargetDomain(e.target.value)}>
+              <option value="订单中心">订单中心</option>
+              <option value="会员中心">会员中心</option>
+              <option value="商品中心">商品中心</option>
+              <option value="基础设施">基础设施</option>
+            </select>
+          </label>
+          <label className="form-field m-0">
+            <span>目标环境</span>
+            <select value={targetEnv} onChange={(e) => setTargetEnv(e.target.value)}>
+              <option value="生产环境">生产环境</option>
+              <option value="预发环境">预发环境</option>
+              <option value="测试环境">测试环境</option>
+            </select>
+          </label>
+          <label className="form-field m-0">
+            <span>责任团队</span>
+            <input value={targetOwner} onChange={(e) => setTargetOwner(e.target.value)} />
+          </label>
+        </div>
       </AppModal>
     </PageContainer>
   );

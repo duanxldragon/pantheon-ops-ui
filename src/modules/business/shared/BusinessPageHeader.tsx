@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Check, Copy, Download, RefreshCw } from 'lucide-react';
+import { Check, Copy, Download, Info, RefreshCw } from 'lucide-react';
 import { AppModal } from '../../../components';
 
 export interface BusinessPageHeaderProps {
   eyebrow: string;
   title: string;
-  description: string;
+  description?: string;
   action?: string;
   onAction?: () => void;
   onSecondaryAction?: (label: string) => void;
@@ -32,7 +32,7 @@ const BusinessPageHeader: React.FC<BusinessPageHeaderProps> = ({
     exportPayload ?? {
       module: eyebrow,
       title,
-      exportedAt: '2026-12-08T14:32:00+08:00',
+      exportedAt: '2026-12-09T16:00:00+08:00',
       columnsVisible: true,
       filters: { status: '全部', sort: 'risk_desc' },
     },
@@ -50,13 +50,20 @@ const BusinessPageHeader: React.FC<BusinessPageHeaderProps> = ({
   return (
     <>
       <div className="page-head">
-        <div>
-          <div className="eyebrow">{eyebrow}</div>
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <h1>
             <span>{title}</span>
             {badge}
           </h1>
-          <p>{description}</p>
+          {description && (
+            <span
+              className="inline-flex items-center text-[var(--text-muted)] hover:text-[var(--primary)] cursor-help shrink-0"
+              title={description}
+              aria-label="功能说明"
+            >
+              <Info size={14} />
+            </span>
+          )}
         </div>
         {extra ?? (
           <div className="head-buttons">
@@ -72,7 +79,7 @@ const BusinessPageHeader: React.FC<BusinessPageHeaderProps> = ({
               className="btn"
               onClick={() => onSecondaryAction?.('已同步最新实时状态')}
             >
-              <RefreshCw size={14} />
+              <RefreshCw size={13} />
               <span>刷新</span>
             </button>
             {action && (
@@ -88,7 +95,6 @@ const BusinessPageHeader: React.FC<BusinessPageHeaderProps> = ({
         visible={exportOpen}
         size="md"
         title={`导出「${title}」视图配置`}
-        subtitle="包含当前列定义、筛选条件与视角上下文，可用于分享或导入个人视图"
         onCancel={() => setExportOpen(false)}
         footer={
           <>
@@ -96,7 +102,7 @@ const BusinessPageHeader: React.FC<BusinessPageHeaderProps> = ({
               关闭
             </button>
             <button type="button" className="btn" onClick={handleCopy}>
-              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? <Check size={13} /> : <Copy size={13} />}
               <span>{copied ? '已复制' : '复制 JSON'}</span>
             </button>
             <button
@@ -107,13 +113,13 @@ const BusinessPageHeader: React.FC<BusinessPageHeaderProps> = ({
                 onSecondaryAction?.('已生成并导出视图配置文件 (.json)');
               }}
             >
-              <Download size={14} />
-              <span>下载视图 JSON</span>
+              <Download size={13} />
+              <span>下载 JSON</span>
             </button>
           </>
         }
       >
-        <pre className="m-0 p-3.5 rounded-lg bg-[#0f172a] text-[#e2e8f0] font-mono text-[12px] leading-relaxed overflow-x-auto max-h-64">
+        <pre className="m-0 p-3.5 rounded bg-[#0f172a] text-[#e2e8f0] font-mono text-[12px] leading-relaxed overflow-x-auto max-h-64">
           {jsonPreview}
         </pre>
       </AppModal>

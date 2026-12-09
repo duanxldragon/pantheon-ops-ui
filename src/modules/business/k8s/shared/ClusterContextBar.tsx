@@ -20,14 +20,14 @@ export const ClusterContextBar: React.FC<{
 
   return (
     <div className="panel p-3.5 mb-4 flex items-center justify-between gap-4 flex-wrap text-[13px]">
-      <div className="flex items-center gap-4 flex-wrap">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center gap-4 flex-wrap min-w-0">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
           <span className="w-7 h-7 rounded-lg bg-[#eef4ff] text-[#155eef] grid place-items-center shrink-0">
             <Layers size={15} />
           </span>
-          <span className="text-[#667085]">当前集群上下文</span>
+          <span className="text-[#667085] whitespace-nowrap">当前集群上下文</span>
           <select
-            className="filter-select font-semibold text-[#151e2e]"
+            className="filter-select font-semibold text-[#151e2e] max-w-full"
             value={activeCluster.id}
             aria-label="切换当前 Kubernetes 集群"
             onChange={(e) => {

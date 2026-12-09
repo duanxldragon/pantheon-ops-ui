@@ -1,0 +1,46 @@
+/**
+ * Mirrors `pantheon-ops/frontend/src/core/router/businessOverlayComponentRegistry.ts`.
+ * Machine-verifiable mapping between Pantheon menu `component` keys and Ops business modules.
+ */
+export const businessOverlayComponentKeys = [
+  'business/bizscope/BizScopeList',
+  'business/bizscope/EnvironmentList',
+  'business/bizscope/HostBinding',
+  'business/cmdb/host/CmdbHostList',
+  'business/cmdb/group/CmdbGroupList',
+  'business/cmdb/label/CmdbLabelSchemaList',
+  'business/service/ApplicationListPage',
+  'business/service/ServiceCatalog',
+  'business/service/InstanceListPage',
+  'business/service/ServiceTopologyCanvas',
+  'business/deploy/adhoc/AdhocExecutionPage',
+  'business/deploy/package/DeployPackageList',
+  'business/deploy/template/DeployTemplateList',
+  'business/deploy/credential/DeployCredentialList',
+  'business/deploy/task/DeployTaskList',
+  'business/filedist/FileLibraryPage',
+  'business/filedist/DistributionTaskList',
+  'business/filedist/FiledistStoragePanel',
+  'business/k8s/cluster/ClusterList',
+  'business/k8s/workload/WorkloadList',
+  'business/k8s/pod/PodList',
+  'business/k8s/service/ServiceList',
+  'business/k8s/ingress/IngressList',
+  'business/k8s/config/ConfigSecretList',
+  'business/k8s/storage/StorageList',
+  'business/k8s/release/ReleaseList',
+  'business/k8s/backup/BackupList',
+  'business/k8s/sync/K8sSyncPage',
+  'business/k8s/rbac/K8sAccessPage',
+  'business/cicd/argocd/ArgoCDList',
+  'business/cicd/argocd/ArgoRepoListPage',
+  'business/cicd/argocd/ArgoServerListPage',
+  'business/observability/MonitoringOverview',
+  'business/observability/DataSourceListPage',
+  'business/observability/MonitoringCenter',
+  'business/observability/LogExplorer',
+  'business/observability/TraceExplorer',
+  'business/observability/AlertCenter',
+] as const;
+
+export type BusinessOverlayComponentKey = (typeof businessOverlayComponentKeys)[number];

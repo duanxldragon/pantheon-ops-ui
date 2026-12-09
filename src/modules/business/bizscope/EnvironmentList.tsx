@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { AppModal, PageContainer } from '../../../components';
-import { BusinessPageHeader, ResourceFormModal, StatusBadge } from '../shared';
+import type { View } from '../../../core/router/types';
+import { BusinessPageHeader, ResourceFormModal, StatusBadge, useOpsWorkflow } from '../shared';
 
 const EnvironmentList: React.FC<{
+  onView?: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onToast }) => {
+}> = ({ onView, onToast }) => {
+  const { hosts } = useOpsWorkflow();
   const [domain, setDomain] = useState('订单中心');
   const [selectedEnv, setSelectedEnv] = useState('prod');
 
@@ -102,13 +105,32 @@ const EnvironmentList: React.FC<{
                   <b>{st.inst}</b>
                 </div>
                 <div>
-                  <span className="text-[#667085] block">资源</span>
-                  <b>{st.res}</b>
+                  <span className="text-[#667085] block">CMDB主机</span>
+                  <b>
+                    {st.id === 'prod'
+                      ? hosts.filter((h) => h.domain === domain && h.env === '生产环境').length || st.res
+                      : st.res}
+                  </b>
                 </div>
               </div>
             </div>
           ))}
         </div>
+        {onView && (
+          <div className="mt-3 pt-3 border-t border-[#edf1f6] flex items-center justify-between flex-wrap gap-2 text-[12.5px]">
+            <span className="text-[#667085]">
+              当前业务域「{domain}」共纳管 {hosts.filter((h) => h.domain === domain).length} 台真实 CMDB 主机
+            </span>
+            <div className="flex items-center gap-2">
+              <button type="button" className="btn btn-sm" onClick={() => onView('ownership')}>
+                分批划入主机
+              </button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => onView('components')}>
+                向当前环境安装组件
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="dashboard-grid">

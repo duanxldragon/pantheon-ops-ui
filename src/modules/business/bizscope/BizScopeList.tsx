@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Download, Search, Upload } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Activity, Download, Layers, Package, Search, Upload } from 'lucide-react';
 import { AppModal, AppTable, PageContainer } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -8,6 +8,7 @@ import {
   DataImportModal,
   ResourceFormModal,
   StatusBadge,
+  useOpsWorkflow,
 } from '../shared';
 
 const domainCols = ['业务域', '职责', '负责人', '资源数', '服务数', '健康度'];
@@ -16,12 +17,35 @@ const BizScopeList: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
+  const { hosts, serviceInstances, setWorkflowTargetIps, setObservabilityFocus } =
+    useOpsWorkflow();
+
   const [domainList, setDomainList] = useState([
-    { name: '订单中心', desc: '核心交易域', owner: '王晨', res: 28, svc: 6, risk: 1, health: '95%', note: '生产版本落后预发 1 个版本' },
+    { name: '订单中心', desc: '核心交易域', owner: '王晨', res: 28, svc: 6, risk: 1, health: '95%', note: '生产分 2 批滚动 · 支持按批次部署组件' },
     { name: '会员中心', desc: '用户与权益', owner: '李明', res: 16, svc: 4, risk: 0, health: '100%', note: '环境版本一致' },
-    { name: '商品中心', desc: '商品与库存', owner: '王晨', res: 21, svc: 5, risk: 2, health: '97%', note: '环境版本一致' },
-    { name: '履约中心', desc: '物流与履约', owner: '李明', res: 19, svc: 4, risk: 2, health: '91%', note: '生产副本容量低于测试环境' },
+    { name: '商品中心', desc: '商品与库存', owner: '王晨', res: 21, svc: 5, risk: 0, health: '99%', note: '环境版本一致' },
+    { name: '履约中心', desc: '物流与履约', owner: '李明', res: 19, svc: 4, risk: 1, health: '93%', note: '生产副本容量低于测试环境' },
   ]);
+
+  const liveDomainMetrics = useMemo(() => {
+    const map: Record<string, { hostIps: string[]; batch1: number; batch2: number; monitored: number; svcs: number }> = {};
+    hosts.forEach((h) => {
+      if (!map[h.domain]) {
+        map[h.domain] = { hostIps: [], batch1: 0, batch2: 0, monitored: 0, svcs: 0 };
+      }
+      map[h.domain].hostIps.push(h.ip);
+      if ((h.batchGroup ?? '').includes('2')) map[h.domain].batch2 += 1;
+      else map[h.domain].batch1 += 1;
+      if (h.monitoringStatus === '采集中') map[h.domain].monitored += 1;
+    });
+    serviceInstances.forEach((s) => {
+      if (!map[s.domain]) {
+        map[s.domain] = { hostIps: [], batch1: 0, batch2: 0, monitored: 0, svcs: 0 };
+      }
+      map[s.domain].svcs += 1;
+    });
+    return map;
+  }, [hosts, serviceInstances]);
 
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -150,31 +174,70 @@ const BizScopeList: React.FC<{
               </div>
               <div className="grid grid-cols-4 gap-2 p-3 rounded-lg bg-[#f8fafc] border border-[#edf1f6] mb-3 tabular">
                 <div>
-                  <strong className="block text-[16px]">{d.res}</strong>
-                  <small className="text-[12px] text-[#667085]">资源</small>
+                  <strong className="block text-[16px]">
+                    {liveDomainMetrics[d.name]?.hostIps.length ?? d.res}
+                  </strong>
+                  <small className="text-[12px] text-[#667085]">
+                    受管主机 ({liveDomainMetrics[d.name]?.batch1 ?? 0}灰/{liveDomainMetrics[d.name]?.batch2 ?? 0}主)
+                  </small>
                 </div>
                 <div>
-                  <strong className="block text-[16px]">{d.svc}</strong>
-                  <small className="text-[12px] text-[#667085]">服务</small>
+                  <strong className="block text-[16px]">
+                    {liveDomainMetrics[d.name]?.svcs || d.svc}
+                  </strong>
+                  <small className="text-[12px] text-[#667085]">运行实例</small>
                 </div>
                 <div>
-                  <strong className="block text-[16px]">{d.risk}</strong>
-                  <small className="text-[12px] text-[#667085]">风险</small>
+                  <strong className="block text-[16px]">
+                    {liveDomainMetrics[d.name]?.monitored ?? 0} / {liveDomainMetrics[d.name]?.hostIps.length ?? 0}
+                  </strong>
+                  <small className="text-[12px] text-[#667085]">监控采集覆盖</small>
                 </div>
                 <div>
                   <strong className="block text-[16px]">{d.health}</strong>
-                  <small className="text-[12px] text-[#667085]">健康</small>
+                  <small className="text-[12px] text-[#667085]">SLO 健康</small>
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-[#edf1f6]">
-                <span className="text-[12.5px] text-[#475467]">{d.note}</span>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => onView('environments')}
-                >
-                  管理环境 ›
-                </button>
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[#edf1f6]">
+                <span className="text-[12px] text-[#475467]">{d.note}</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => onView('ownership')}
+                  >
+                    <Layers size={12} />
+                    <span>分批划入主机</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      const ips = liveDomainMetrics[d.name]?.hostIps ?? [];
+                      if (ips.length > 0) setWorkflowTargetIps(ips);
+                      onView('components');
+                    }}
+                  >
+                    <Package size={12} />
+                    <span>部署组件</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      const ips = liveDomainMetrics[d.name]?.hostIps ?? [];
+                      setObservabilityFocus((prev) => ({
+                        ...prev,
+                        domain: d.name,
+                        hostIp: ips[0] || prev.hostIp,
+                      }));
+                      onView('observability');
+                    }}
+                  >
+                    <Activity size={12} />
+                    <span>域监控 ›</span>
+                  </button>
+                </div>
               </div>
             </section>
           ))}

@@ -1,13 +1,22 @@
 import React, { useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { PageContainer, Sparkline } from '../../components';
 import type { Overlay, View } from '../../core/router/types';
-import { BusinessPageHeader, MetricCardGrid, StatusBadge } from '../business/shared';
+import {
+  BusinessPageHeader,
+  MetricCardGrid,
+  StatusBadge,
+  useOpsWorkflow,
+} from '../business/shared';
 
 const Dashboard: React.FC<{
   onView: (v: View) => void;
   onOverlay: (v: Overlay) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onOverlay, onToast }) => {
+  const { hosts, deployJobs, softwareComponents } = useOpsWorkflow();
+  const idleCount = hosts.filter((h) => h.status === '待分配').length;
+  const monitoredCount = hosts.filter((h) => h.monitoringStatus === '采集中').length;
   const [envFilter, setEnvFilter] = useState<'prod' | 'staging'>('prod');
   const [streamFilter, setStreamFilter] = useState<'全部' | '失败' | '执行中'>('全部');
 
@@ -44,15 +53,66 @@ const Dashboard: React.FC<{
         ]}
       />
 
+      <div className="panel p-3 mb-3.5">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <strong className="text-[13px]">运维交付主流程</strong>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+          {[
+            {
+              step: '1. CMDB 主机录入',
+              meta: `${hosts.length} 台 · 空闲 ${idleCount}`,
+              view: 'cmdb' as View,
+            },
+            {
+              step: '2. 分批划归业务域',
+              meta: `已归属 ${hosts.length - idleCount} 台`,
+              view: 'ownership' as View,
+            },
+            {
+              step: '3. 安装部署组件',
+              meta: `组件库 ${softwareComponents.length} 项`,
+              view: 'components' as View,
+            },
+            {
+              step: '4. 部署任务 DAG',
+              meta: `执行任务 ${deployJobs.length} 个`,
+              view: 'execution' as View,
+            },
+            {
+              step: '5. 监控与可观测',
+              meta: `已纳管 ${monitoredCount}/${hosts.length} 台`,
+              view: 'observability' as View,
+            },
+          ].map((item) => (
+            <button
+              key={item.step}
+              type="button"
+              onClick={() => onView(item.view)}
+              className="py-2.5 px-3 rounded border border-[var(--border)] bg-[var(--surface-subtle)] hover:border-[var(--primary)] text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
+            >
+              <div className="min-w-0">
+                <strong className="block text-[12.5px] text-[var(--text-primary)] truncate">
+                  {item.step}
+                </strong>
+                <span className="block mono text-[11.5px] text-[var(--text-muted)] mt-0.5">
+                  {item.meta}
+                </span>
+              </div>
+              <ArrowRight size={13} className="text-[var(--primary)] shrink-0" />
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="dashboard-grid">
         <section className="panel">
           <div className="card-head">
             <div className="card-head-title">
-              <strong>需要立即处理</strong>
-              <small>按用户影响和可操作性排序</small>
+              <strong>待处理事项</strong>
             </div>
             <button type="button" className="btn btn-sm" onClick={() => onView('alerts')}>
-              查看全部
+              全部
             </button>
           </div>
           <button
