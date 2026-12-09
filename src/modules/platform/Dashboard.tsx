@@ -14,8 +14,8 @@ const Dashboard: React.FC<{
   onOverlay: (v: Overlay) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onOverlay, onToast }) => {
-  const { hosts, deployJobs, softwareComponents } = useOpsWorkflow();
-  const idleCount = hosts.filter((h) => h.status === '待分配').length;
+  const { hosts, deployJobs, serviceInstances } = useOpsWorkflow();
+  const unboundCount = hosts.filter((h) => !h.domain || h.domain === '未关联').length;
   const monitoredCount = hosts.filter((h) => h.monitoringStatus === '采集中').length;
   const [envFilter, setEnvFilter] = useState<'prod' | 'staging'>('prod');
   const [streamFilter, setStreamFilter] = useState<'全部' | '失败' | '执行中'>('全部');
@@ -55,33 +55,36 @@ const Dashboard: React.FC<{
 
       <div className="panel p-3 mb-3.5">
         <div className="flex items-center justify-between gap-2 mb-2">
-          <strong className="text-[13px]">运维交付主流程</strong>
+          <strong className="text-[13px]">独立运维能力域（高内聚 · 低耦合按需协同）</strong>
+          <span className="text-[11.5px] text-[var(--text-muted)]">
+            各能力域独立自治，通过轻量资源引用与标签按需联动
+          </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
           {[
             {
-              step: '1. CMDB 主机录入',
-              meta: `${hosts.length} 台 · 空闲 ${idleCount}`,
+              step: 'CMDB 资源底账',
+              meta: `主机 ${hosts.length} 台 · 独立未绑域 ${unboundCount} 台`,
               view: 'cmdb' as View,
             },
             {
-              step: '2. 分批划归业务域',
-              meta: `已归属 ${hosts.length - idleCount} 台`,
-              view: 'ownership' as View,
+              step: '业务域归属边界',
+              meta: `按需关联 ${hosts.length - unboundCount} 台主机`,
+              view: 'bizscope' as View,
             },
             {
-              step: '3. 安装部署组件',
-              meta: `组件库 ${softwareComponents.length} 项`,
-              view: 'components' as View,
+              step: '虚拟机服务与组件',
+              meta: `主机实例 ${serviceInstances.length} 个 · 任务 ${deployJobs.length}`,
+              view: 'services' as View,
             },
             {
-              step: '4. 部署任务 DAG',
-              meta: `执行任务 ${deployJobs.length} 个`,
-              view: 'execution' as View,
+              step: '容器云原生 (K8s)',
+              meta: `3 集群 · Helm & ArgoCD 自闭环`,
+              view: 'k8s' as View,
             },
             {
-              step: '5. 监控与可观测',
-              meta: `已纳管 ${monitoredCount}/${hosts.length} 台`,
+              step: '全局可观测中心',
+              meta: `遥测接入 ${monitoredCount}/${hosts.length} 台 + 多集群`,
               view: 'observability' as View,
             },
           ].map((item) => (

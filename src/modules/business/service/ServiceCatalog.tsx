@@ -41,10 +41,11 @@ const ServiceCatalog: React.FC<{
 }> = ({ onView, onOverlay, onToast }) => {
   const { serviceInstances } = useOpsWorkflow();
   const [services, setServices] = useState<ServiceItem[]>([
-    { name: 'order-api', domain: '订单中心', owner: '订单研发组', tone: 'ok', state: '健康', ver: 'v4.12.0', inst: '4 / 4', avail: '99.96%', p95: '42ms' },
-    { name: 'payment-service', domain: '订单中心', owner: '支付平台组', tone: 'danger', state: '严重', ver: 'v2.7.1', inst: '2 / 3', avail: '98.24%', p95: '2.8s' },
-    { name: 'inventory-service', domain: '商品中心', owner: '供应链组', tone: 'ok', state: '健康', ver: 'v3.2.5', inst: '3 / 3', avail: '99.99%', p95: '28ms' },
-    { name: 'pricing-service', domain: '订单中心', owner: '价格引擎组', tone: 'ok', state: '健康', ver: 'v1.9.0', inst: '2 / 2', avail: '99.95%', p95: '34ms' },
+    { name: 'order-api', domain: '订单中心', owner: '订单研发组', tone: 'ok', state: '健康', ver: 'v4.12.0', inst: '2 / 2', avail: '99.96%', p95: '42ms' },
+    { name: 'payment-service', domain: '订单中心', owner: '支付平台组', tone: 'danger', state: '版本漂移', ver: 'v2.7.1', inst: '1 / 1', avail: '98.24%', p95: '2.8s' },
+    { name: 'nginx-gateway', domain: '公共接入层', owner: '基础架构组', tone: 'ok', state: '健康', ver: '1.26.2', inst: '1 / 1', avail: '99.99%', p95: '11ms' },
+    { name: 'redis-cache', domain: '订单中心', owner: '订单研发组', tone: 'ok', state: '健康', ver: '7.4.1', inst: '1 / 1', avail: '99.99%', p95: '3ms' },
+    { name: 'mysql-order', domain: '订单中心', owner: 'DBA 团队', tone: 'ok', state: '健康', ver: '8.4.3', inst: '1 / 1', avail: '99.99%', p95: '14ms' },
   ]);
 
   const [query, setQuery] = useState('');
@@ -84,20 +85,20 @@ const ServiceCatalog: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="服务管理 / 服务"
-        title="服务管理"
-        description="将应用、服务、实例、运行资源和负责人组织成可运营的服务模型"
-        action="登记服务"
+        eyebrow="服务管理 / 主机服务"
+        title="虚拟机服务与中间件目录"
+        description="在虚拟机与物理机环境下，把分散的 Nginx、业务进程、Redis、MySQL 等独立软件组件整合为有负责人、有基线版本的服务单元"
+        action="登记主机服务"
         onAction={() => setRegisterOpen(true)}
-        onSecondaryAction={(msg) => onToast(msg, '服务管理')}
+        onSecondaryAction={(msg) => onToast(msg, '主机服务')}
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
-          { label: '应用', value: '18', note: '覆盖 6 个业务域' },
-          { label: '服务', value: String(50 + services.length), note: `生产服务 ${38 + services.length}` },
-          { label: '运行实例', value: String(123 + allInstances.length), note: `健康 ${122 + allInstances.filter((i) => i.tone === 'ok').length}`, tone: 'ok' },
-          { label: '未纳管实例', value: '7', note: '需要建立服务归属', tone: 'warn' },
+          { label: '已整合主机服务/组件', value: `${services.length} 项`, note: '涵盖网关、业务进程与存储中间件' },
+          { label: '挂载主机实例', value: `${serviceInstances.length} 个`, tone: 'ok' },
+          { label: '当前选中服务实例', value: `${allInstances.length} 个` },
         ]}
       />
 
@@ -149,10 +150,10 @@ const ServiceCatalog: React.FC<{
           >
             <div className="flex flex-col gap-3 mt-2">
               {[
-                { time: '14:26', kind: '告警', desc: '支付成功率低于 95%', tone: 'danger' },
-                { time: '14:23', kind: 'K8s', desc: 'Pod payment-7d9f 重启', tone: 'warn' },
-                { time: '14:20', kind: '部署', desc: '发布 v2.7.1', tone: 'run' },
-                { time: '昨天', kind: '变更', desc: '连接池上限 50 → 80', tone: 'ok' },
+                { time: '14:26', kind: '告警', desc: '支付接口成功率低于 95%', tone: 'danger' },
+                { time: '14:23', kind: 'systemd', desc: 'ops-prod-02 进程健康探针超时重启', tone: 'warn' },
+                { time: '14:20', kind: '主机部署', desc: '下发软件包 v2.7.1', tone: 'run' },
+                { time: '昨天', kind: '配置', desc: '更新 systemd 连接池环境变量 50 → 80', tone: 'ok' },
               ].map((e) => (
                 <div key={e.time + e.kind} className="p-2.5 rounded-lg border border-[#edf1f6] text-[12.5px]">
                   <div className="flex items-center justify-between mb-1">

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Plus, Sparkles, Tag } from 'lucide-react';
+import { CheckCircle2, Plus, RefreshCw, Tag } from 'lucide-react';
 import {
   AppTable,
   PageContainer,
@@ -18,70 +18,62 @@ import {
 interface LabelSchemaItem {
   key: string;
   title: string;
-  valueType: '枚举约束' | '业务域引用' | '自动探针标签';
+  valueMode: '枚举约束 (enum)' | '系统字典 (dict)' | '自由输入 (free)';
   allowedValues: string;
-  requiredForProd: boolean;
+  required: boolean;
   purpose: string;
 }
 
 const INITIAL_SCHEMAS: LabelSchemaItem[] = [
   {
-    key: 'environment',
-    title: '运行环境标识',
-    valueType: '枚举约束',
-    allowedValues: 'dev / test / staging / prod / pool',
-    requiredForProd: true,
-    purpose: '驱动环境门禁策略与 Prometheus 告警分级路由',
+    key: 'env',
+    title: '环境分类标识',
+    valueMode: '枚举约束 (enum)',
+    allowedValues: 'prod / staging / test / dev / common',
+    required: true,
+    purpose: '统一环境标签键名与取值，避免 prod / production 等同义词漂移影响动态分组',
   },
   {
-    key: 'biz_domain',
-    title: '归属业务域',
-    valueType: '业务域引用',
-    allowedValues: '订单中心 / 会员中心 / 商品中心 / 基础设施',
-    requiredForProd: true,
-    purpose: '控制 RBAC 权限边界与成本核算归集',
+    key: 'os_family',
+    title: '操作系统发行版族',
+    valueMode: '枚举约束 (enum)',
+    allowedValues: 'rocky-9 / ubuntu-24 / debian-12 / almalinux-9',
+    required: true,
+    purpose: '由一次性 SSH 探测或手工录入写入，支撑按内核与发行版动态筛选主机集合',
   },
   {
-    key: 'deploy_batch',
-    title: '发布分批批次',
-    valueType: '枚举约束',
-    allowedValues: 'batch-1 (灰度) / batch-2 (主力) / stateful',
-    requiredForProd: true,
-    purpose: '支撑组件与服务按第一批灰度、第二批全量分批滚动部署',
+    key: 'role',
+    title: '基础设施节点角色',
+    valueMode: '枚举约束 (enum)',
+    allowedValues: 'gateway / api / worker / cache / db / compute',
+    required: false,
+    purpose: '描述主机技术栈分层角色，与具体上层业务域解耦',
   },
   {
-    key: 'service_role',
-    title: '节点分层角色',
-    valueType: '枚举约束',
-    allowedValues: 'api / worker / web / db',
-    requiredForProd: true,
-    purpose: '匹配对应中间件基线模板与日志采集 Pipeline',
+    key: 'zone',
+    title: '机房 / 可用区位置',
+    valueMode: '系统字典 (dict)',
+    allowedValues: 'sh-az1 / sh-az2 / bj-idc1',
+    required: false,
+    purpose: '标识物理机房或云可用区拓扑位置，供跨机房容灾清点使用',
   },
   {
-    key: 'owner',
-    title: '责任团队',
-    valueType: '业务域引用',
-    allowedValues: '订单研发组 / 支付平台组 / DBA 团队',
-    requiredForProd: true,
-    purpose: '告警触发时自动定位值班升级负责人',
-  },
-  {
-    key: 'monitor_agent',
-    title: '观测采集器状态',
-    valueType: '自动探针标签',
-    allowedValues: 'installed / missing',
-    requiredForProd: false,
-    purpose: '标记主机是否已完成 Node Exporter + Promtail 接入',
+    key: 'arch',
+    title: 'CPU 架构',
+    valueMode: '枚举约束 (enum)',
+    allowedValues: 'amd64 / arm64',
+    required: false,
+    purpose: '标识指令集架构，供下游软件包或二进制分发按需读取校验',
   },
 ];
 
 const CmdbLabelModelPage: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onView, onToast }) => {
-  const { hosts, backfillHostLabels } = useOpsWorkflow();
+}> = ({ onToast }) => {
+  const { hosts, updateHost } = useOpsWorkflow();
   const [schemas, setSchemas] = useState<LabelSchemaItem[]>(INITIAL_SCHEMAS);
-  const [selectedKey, setSelectedKey] = useState<string>('deploy_batch');
+  const [selectedKey, setSelectedKey] = useState<string>('env');
   const [createOpen, setCreateOpen] = useState(false);
 
   const coverageStats = useMemo(() => {
@@ -100,33 +92,48 @@ const CmdbLabelModelPage: React.FC<{
   const active =
     coverageStats.find((c) => c.schema.key === selectedKey) ?? coverageStats[0];
 
-  const avgCoverage = Math.round(
-    coverageStats.reduce((acc, c) => acc + c.pct, 0) /
-      Math.max(1, coverageStats.length),
+  const requiredStats = coverageStats.filter((c) => c.schema.required);
+  const requiredCompliance = Math.round(
+    requiredStats.reduce((acc, c) => acc + c.pct, 0) /
+      Math.max(1, requiredStats.length),
   );
-  const totalMissingSlots = coverageStats.reduce((acc, c) => acc + c.missing, 0);
+
+  const handleAutoNormalizeOsArch = () => {
+    hosts.forEach((h) => {
+      const nextOs = h.os.toLowerCase().includes('ubuntu')
+        ? 'ubuntu-24'
+        : h.os.toLowerCase().includes('debian')
+          ? 'debian-12'
+          : 'rocky-9';
+      updateHost(h.ip, {
+        labels: {
+          ...(h.labels ?? {}),
+          os_family: h.labels?.os_family || nextOs,
+          arch: h.labels?.arch || 'amd64',
+        },
+      });
+    });
+    onToast(
+      '已按硬件事实补齐基础标签',
+      `已根据主机 OS 与 CPU 架构自动标准化 ${hosts.length} 台主机的 os_family 与 arch 标签`,
+    );
+  };
 
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="CMDB / 标签模型（Prometheus & 发布路由元数据字典）"
-        title="资产标签字典与合规回填"
-        description="统一约束主机标签键与允许值范围；新批量导入的主机在完成业务域分批划转后，可一键自动回填标准环境、批次与监控标签并同步至 Prometheus Target Labels"
+        eyebrow="CMDB / 标签模型"
+        title="标签规范治理 (LabelSchema)"
+        description="统一约束主机键值对标签的键名与候选值域，避免语义漂移；标签仅描述客观资源属性，不耦合业务域或发布流程"
         extra={
           <div className="head-buttons">
             <button
               type="button"
               className="btn"
-              onClick={() => {
-                const count = backfillHostLabels();
-                onToast(
-                  '已完成全量主机标准标签自动回填',
-                  `共扫描 ${hosts.length} 台主机，补齐 ${count} 台新机器的业务域/批次/采集状态标签`,
-                );
-              }}
+              onClick={handleAutoNormalizeOsArch}
             >
-              <Sparkles size={14} />
-              <span>一键从业务域自动回填标签</span>
+              <RefreshCw size={14} />
+              <span>从主机硬件事实同步基础标签</span>
             </button>
             <button
               type="button"
@@ -134,7 +141,7 @@ const CmdbLabelModelPage: React.FC<{
               onClick={() => setCreateOpen(true)}
             >
               <Plus size={14} />
-              <span>新增标签字段</span>
+              <span>新增标签规范</span>
             </button>
           </div>
         }
@@ -144,29 +151,20 @@ const CmdbLabelModelPage: React.FC<{
         variant="strip"
         items={[
           {
-            label: '标准标签字段',
+            label: '已定义标签键 (LabelSchema)',
             value: `${schemas.length} 项`,
-            note: '自动注入部署变量与监控 Target Labels',
+            note: `必填规范 ${requiredStats.length} 项 · 选填规范 ${schemas.length - requiredStats.length} 项`,
           },
           {
-            label: '全库标签平均覆盖率',
-            value: `${avgCoverage}%`,
+            label: '必填标签合规率',
+            value: `${requiredCompliance}%`,
             note: `受管主机 ${hosts.length} 台`,
-            tone: avgCoverage >= 90 ? 'ok' : 'warn',
+            tone: requiredCompliance >= 95 ? 'ok' : 'warn',
           },
           {
-            label: '待回填标签缺口',
-            value: `${totalMissingSlots} 处`,
-            note:
-              totalMissingSlots > 0
-                ? '多为刚批量导入尚未回填的新机器'
-                : '全部主机标签 100% 合规',
-            tone: totalMissingSlots > 0 ? 'warn' : 'ok',
-          },
-          {
-            label: 'Prometheus 标签同步',
-            value: '实时生效',
-            note: 'relabel_configs 已绑定标准键名',
+            label: '存储模型',
+            value: 'Host JSON 键值',
+            note: '标签附属于主机事实，动态分组按表达式实时求值',
             tone: 'ok',
           },
         ]}
@@ -176,9 +174,13 @@ const CmdbLabelModelPage: React.FC<{
         rightRail={
           active ? (
             <SideRailPanel
-              title="标签合规审查"
+              title="标签规范详情"
               extra={
-                <StatusBadge tone={active.missing === 0 ? 'ok' : 'warn'}>
+                <StatusBadge
+                  tone={
+                    !active.schema.required || active.missing === 0 ? 'ok' : 'warn'
+                  }
+                >
                   覆盖 {active.pct}%
                 </StatusBadge>
               }
@@ -192,73 +194,48 @@ const CmdbLabelModelPage: React.FC<{
               </p>
 
               <dl className="kv-dl">
-                <dt>中文名称</dt>
+                <dt>规范名称</dt>
                 <dd>{active.schema.title}</dd>
-                <dt>取值类型</dt>
-                <dd>{active.schema.valueType}</dd>
-                <dt>允许值域</dt>
+                <dt>取值模式</dt>
+                <dd>{active.schema.valueMode}</dd>
+                <dt>是否必填</dt>
+                <dd>{active.schema.required ? '必填' : '选填（按需打标）'}</dd>
+                <dt>候选值清单</dt>
                 <dd className="mono text-[11.5px]">{active.schema.allowedValues}</dd>
-                <dt>已覆盖主机</dt>
+                <dt>主机覆盖数</dt>
                 <dd>
                   {active.covered} / {hosts.length} 台
                 </dd>
               </dl>
 
-              {active.missing > 0 ? (
-                <div className="insight-box mt-3">
-                  <strong>存在 {active.missing} 台主机缺失 `{active.schema.key}` 标签</strong>
-                  <p>可点击上方「一键从业务域自动回填标签」或前往资源归属完成分批确权。</p>
-                </div>
-              ) : (
+              {active.missing === 0 ? (
                 <div className="p-3 rounded-lg bg-[#ecfdf3] border border-[#abefc6] text-[#067647] text-[12px] flex items-center gap-2 mt-3">
                   <CheckCircle2 size={15} />
-                  <span>当前所有受管主机均已合规写入此标签</span>
+                  <span>全部主机均已设置 `{active.schema.key}` 标签</span>
+                </div>
+              ) : (
+                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[12px] text-[var(--text-secondary)] mt-3">
+                  当前有 <strong>{active.missing}</strong> 台主机未设置 `{active.schema.key}` 标签
+                  {active.schema.required
+                    ? '（建议在主机台账编辑补齐）'
+                    : '（选填属性，不影响主机独立纳管）'}
+                  。
                 </div>
               )}
-
-              <div className="flex flex-col gap-2 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
-                  onClick={() => {
-                    backfillHostLabels();
-                    onToast(
-                      `已自动补齐 ${active.schema.key} 标签`,
-                      '标签已同步至 CMDB 与监控采集发现服务',
-                    );
-                  }}
-                >
-                  自动回填缺失主机
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-wide"
-                  onClick={() => onView('ownership')}
-                >
-                  前往业务域分批归属
-                </button>
-              </div>
             </SideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <div className="card-head">
-            <div className="card-head-title">
-              <strong>CMDB 受控标签模型</strong>
-              <small>所有标签键值统一服务于资产分组、分批发布编排与可观测维度切片</small>
-            </div>
-          </div>
-
           <AppTable>
             <thead>
               <tr>
                 <th>标签键 (Key)</th>
-                <th>业务含义</th>
-                <th>约束类型</th>
-                <th>允许值范围</th>
-                <th>CMDB 主机覆盖</th>
-                <th>治理状态</th>
+                <th>属性说明</th>
+                <th>取值模式</th>
+                <th>候选值范围</th>
+                <th>必填约束</th>
+                <th>当前覆盖主机</th>
               </tr>
             </thead>
             <tbody>
@@ -277,15 +254,15 @@ const CmdbLabelModelPage: React.FC<{
                       {item.schema.purpose}
                     </small>
                   </td>
-                  <td>{item.schema.valueType}</td>
+                  <td>{item.schema.valueMode}</td>
                   <td className="mono text-[12px]">{item.schema.allowedValues}</td>
+                  <td>
+                    <StatusBadge tone={item.schema.required ? 'run' : 'idle'}>
+                      {item.schema.required ? '必填' : '选填'}
+                    </StatusBadge>
+                  </td>
                   <td className="tabular">
                     {item.covered} / {hosts.length} ({item.pct}%)
-                  </td>
-                  <td>
-                    <StatusBadge tone={item.missing === 0 ? 'ok' : 'warn'}>
-                      {item.missing === 0 ? '100% 合规' : `待补齐 ${item.missing} 台`}
-                    </StatusBadge>
                   </td>
                 </tr>
               ))}
@@ -296,30 +273,30 @@ const CmdbLabelModelPage: React.FC<{
 
       <ResourceFormModal
         visible={createOpen}
-        title="新增受控资产标签字段"
-        subtitle="定义后可用于主机动态分组、分批部署筛选与 Prometheus 监控维度"
-        submitLabel="创建标签模型"
+        title="新增 CMDB 标签规范 (LabelSchema)"
+        subtitle="定义标准化标签键名与候选值域，供主机打标与资产动态分组条件使用"
+        submitLabel="保存标签规范"
         fields={[
-          { name: 'key', label: '标签键名 (英文蛇形)', required: true, placeholder: '例如：idc_zone' },
-          { name: 'title', label: '标签中文名称', required: true, placeholder: '例如：可用区机房' },
+          { name: 'key', label: '标签键名 (英文蛇形)', required: true, placeholder: '例如：rack_slot' },
+          { name: 'title', label: '标签中文名称', required: true, placeholder: '例如：机柜位编号' },
           {
-            name: 'valueType',
-            label: '约束类型',
+            name: 'valueMode',
+            label: '取值模式',
             type: 'select',
-            options: ['枚举约束', '业务域引用', '自动探针标签'],
+            options: ['枚举约束 (enum)', '系统字典 (dict)', '自由输入 (free)'],
             required: true,
           },
           {
             name: 'allowedValues',
-            label: '允许取值枚举',
+            label: '候选值清单（自由输入模式可填格式示例）',
             required: true,
-            defaultValue: 'cn-east-1a / cn-east-1b',
+            defaultValue: 'R01 / R02 / R03',
           },
           {
             name: 'purpose',
-            label: '治理用途说明',
+            label: '属性用途说明',
             required: true,
-            defaultValue: '用于同城双活跨可用区分批灰度发布隔离',
+            defaultValue: '记录物理机或宿主机所在机柜位置',
           },
         ]}
         onCancel={() => setCreateOpen(false)}
@@ -327,15 +304,15 @@ const CmdbLabelModelPage: React.FC<{
           const added: LabelSchemaItem = {
             key: vals.key.trim(),
             title: vals.title.trim(),
-            valueType: vals.valueType as LabelSchemaItem['valueType'],
+            valueMode: vals.valueMode as LabelSchemaItem['valueMode'],
             allowedValues: vals.allowedValues.trim(),
-            requiredForProd: true,
+            required: false,
             purpose: vals.purpose.trim(),
           };
           setSchemas((prev) => [...prev, added]);
           setSelectedKey(added.key);
           setCreateOpen(false);
-          onToast(`已新增标签字段 ${added.key}`, added.title);
+          onToast(`已新增标签规范 ${added.key}`, added.title);
         }}
       />
     </PageContainer>

@@ -65,12 +65,12 @@ const HostBinding: React.FC<{
   const [transferTarget, setTransferTarget] = useState<OpsHostAsset | null>(null);
 
   const idleHosts = useMemo(
-    () => hosts.filter((h) => h.domain === '待分配空闲机' || h.status === '待分配'),
+    () => hosts.filter((h) => !h.domain || h.domain === '未关联' || h.domain === '待分配空闲机'),
     [hosts],
   );
 
   const allocatedHosts = useMemo(
-    () => hosts.filter((h) => h.domain !== '待分配空闲机' && h.status !== '待分配'),
+    () => hosts.filter((h) => Boolean(h.domain) && h.domain !== '未关联' && h.domain !== '待分配空闲机'),
     [hosts],
   );
 
@@ -113,19 +113,18 @@ const HostBinding: React.FC<{
       env: targetEnv,
       role: targetRole,
       owner: targetOwner,
-      batchGroup: targetBatch,
     });
     setRecentAllocated({
       ips: ipsToAllocate,
       domain: targetDomain,
       env: targetEnv,
-      batch: targetBatch,
+      batch: '',
     });
     setSelectedIdleIps([]);
     setRecycleBlockedReason(null);
     onToast(
-      `已分批划转 ${ipsToAllocate.length} 台主机至「${targetDomain}」`,
-      `${targetEnv} · ${targetBatch} · 角色 ${targetRole}`,
+      `已关联 ${ipsToAllocate.length} 台主机至「${targetDomain}」`,
+      `${targetEnv} · 仅更新业务归属引用，不修改 CMDB 硬件标签`,
     );
   };
 
@@ -156,110 +155,46 @@ const HostBinding: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="业务域 / 资源归属与上下架生命周期"
-        title="空闲机池划转与业务归属工作台"
-        description="承接 CMDB 新导入的待分配空闲机，按「业务域 + 环境 + 角色 + 责任团队」完成上架确权；下架回收时自动校验服务实例引用，防止误回收生产承载节点"
-        extra={
-          <div className="head-buttons">
-            {onView && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => onView('cmdb')}
-              >
-                <Upload size={14} />
-                <span>去 CMDB 批量导入新机</span>
-              </button>
-            )}
-            {onView && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => onView('instances')}
-              >
-                <Layers size={14} />
-                <span>前往绑定服务实例</span>
-              </button>
-            )}
-          </div>
-        }
+        eyebrow="业务域 / 资源归属绑定"
+        title="主机业务归属绑定与解绑"
+        description="通过松耦合快照关联 CMDB 主机与业务域边界；解绑主机仅清除业务域引用，不改变主机在 CMDB 中的客观存活状态与标签"
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
-            label: '待分配空闲机池',
+            label: '未关联业务域主机',
             value: `${idleHosts.length} 台`,
-            note: idleHosts.length > 0 ? '来自 CMDB 初始纳管或回收机器' : '空闲机已全部认领',
-            tone: idleHosts.length > 0 ? 'warn' : 'ok',
+            note: '在 CMDB 中正常独立运行，可按需关联业务域',
           },
           {
-            label: '已确权业务主机',
+            label: '已关联业务域主机',
             value: `${allocatedHosts.length} 台`,
-            note: `归属覆盖率 ${Math.round((allocatedHosts.length / Math.max(1, hosts.length)) * 100)}%`,
             tone: 'ok',
           },
           {
-            label: '承载服务实例节点',
+            label: '存在服务实例引用主机',
             value: `${hostsWithServicesCount} 台`,
-            note: '受运行引用保护，禁止直接下架回收',
-          },
-          {
-            label: '空闲可安全回收节点',
-            value: `${allocatedHosts.length - hostsWithServicesCount} 台`,
-            note: '无运行服务绑定，支持一键退回资源池',
+            note: '解绑前校验服务实例引用',
           },
         ]}
       />
 
       {recentAllocated && (
-        <div className="panel p-3.5 mb-4 border-[#abefc6] bg-[#ecfdf3] flex items-center justify-between gap-3 flex-wrap">
+        <div className="panel p-3 mb-3 border-[#abefc6] bg-[#ecfdf3] flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5 text-[#067647]">
-            <CheckCircle2 size={18} className="shrink-0" />
-            <div className="text-[13px]">
+            <CheckCircle2 size={17} className="shrink-0" />
+            <div className="text-[12.5px]">
               <strong>
-                已完成 {recentAllocated.ips.length} 台主机分批上架确权（{recentAllocated.domain} ·{' '}
-                {recentAllocated.env} · {recentAllocated.batch}）
+                已更新 {recentAllocated.ips.length} 台主机的业务归属引用 → {recentAllocated.domain}（
+                {recentAllocated.env}）
               </strong>
-              <span className="block text-[12px] mono">
+              <span className="ml-2 mono text-[12px]">
                 IP: {recentAllocated.ips.join(', ')}
               </span>
             </div>
           </div>
-          {onView && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                onClick={() => {
-                  setWorkflowTargetIps(recentAllocated.ips);
-                  onView('components');
-                }}
-              >
-                <Package size={13} />
-                <span>下一步：给本批机器安装组件与监控采集器</span>
-                <ArrowRight size={13} />
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => onView('instances')}
-              >
-                <span>挂载到服务实例</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  setWorkflowTargetIps(recentAllocated.ips);
-                  onView('adhoc');
-                }}
-              >
-                <Play size={13} />
-                <span>带入跑初始化脚本</span>
-              </button>
-            </div>
-          )}
         </div>
       )}
 
@@ -331,14 +266,14 @@ const HostBinding: React.FC<{
                 </div>
               )}
 
-              {focusedHost.domain !== '待分配空闲机' && (
+              {focusedHost.domain && focusedHost.domain !== '未关联' && (
                 <div className="flex flex-col gap-2 mt-3">
                   <button
                     type="button"
                     className="btn btn-wide"
                     onClick={() => setTransferTarget(focusedHost)}
                   >
-                    跨业务域调拨归属
+                    变更归属业务域
                   </button>
                   <button
                     type="button"
@@ -346,7 +281,7 @@ const HostBinding: React.FC<{
                     onClick={() => handleRecycleHost(focusedHost)}
                   >
                     <RotateCcw size={14} />
-                    <span>下架回收到空闲机池</span>
+                    <span>解除业务域关联</span>
                   </button>
                 </div>
               )}
@@ -362,14 +297,14 @@ const HostBinding: React.FC<{
                 className={`whitespace-nowrap px-3.5 ${tab === 'idle' ? 'on-blue' : ''}`}
                 onClick={() => setTab('idle')}
               >
-                待分配空闲机池 ({idleHosts.length})
+                未关联业务域主机 ({idleHosts.length})
               </button>
               <button
                 type="button"
                 className={`whitespace-nowrap px-3.5 ${tab === 'allocated' ? 'on-blue' : ''}`}
                 onClick={() => setTab('allocated')}
               >
-                已归属业务主机治理 ({allocatedHosts.length})
+                已关联业务域主机 ({allocatedHosts.length})
               </button>
             </div>
 
@@ -391,16 +326,16 @@ const HostBinding: React.FC<{
 
           {tab === 'idle' ? (
             <>
-              <div className="mx-4 mt-3 mb-2 p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
+              <div className="mx-4 mt-3 mb-2 p-3.5 rounded border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <strong className="text-[13.5px]">
-                    空闲机批量上架目标配置（勾选下方空闲机后一键划转）
+                  <strong className="text-[13px]">
+                    批量关联至业务域（仅写入业务归属引用快照）
                   </strong>
                   <span className="text-[12px] text-[var(--text-muted)]">
-                    已选 {selectedIdleIps.length} 台空闲主机
+                    已选 {selectedIdleIps.length} 台未关联主机
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-6 gap-2.5 items-end">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
                   <label className="form-field m-0">
                     <span>目标业务域</span>
                     <select
@@ -410,11 +345,10 @@ const HostBinding: React.FC<{
                       <option value="订单中心">订单中心</option>
                       <option value="会员中心">会员中心</option>
                       <option value="商品中心">商品中心</option>
-                      <option value="基础设施">基础设施</option>
                     </select>
                   </label>
                   <label className="form-field m-0">
-                    <span>运行环境</span>
+                    <span>归属环境</span>
                     <select
                       value={targetEnv}
                       onChange={(e) => setTargetEnv(e.target.value)}
@@ -422,29 +356,6 @@ const HostBinding: React.FC<{
                       <option value="生产环境">生产环境</option>
                       <option value="预发环境">预发环境</option>
                       <option value="测试环境">测试环境</option>
-                    </select>
-                  </label>
-                  <label className="form-field m-0">
-                    <span>发布分批批次</span>
-                    <select
-                      value={targetBatch}
-                      onChange={(e) => setTargetBatch(e.target.value)}
-                    >
-                      <option value="第 1 批 · 灰度先行">第 1 批 · 灰度先行</option>
-                      <option value="第 2 批 · 生产主力">第 2 批 · 生产主力</option>
-                      <option value="第 3 批 · 灾备保底">第 3 批 · 灾备保底</option>
-                    </select>
-                  </label>
-                  <label className="form-field m-0">
-                    <span>分层角色</span>
-                    <select
-                      value={targetRole}
-                      onChange={(e) => setTargetRole(e.target.value)}
-                    >
-                      <option value="api">api (接口层)</option>
-                      <option value="worker">worker (任务层)</option>
-                      <option value="web">web (网关层)</option>
-                      <option value="db">db (数据存储)</option>
                     </select>
                   </label>
                   <label className="form-field m-0">
@@ -460,7 +371,7 @@ const HostBinding: React.FC<{
                     disabled={idleHosts.length === 0}
                     onClick={handleBatchAllocate}
                   >
-                    确认分批划转 (
+                    确认关联 (
                     {selectedIdleIps.length > 0
                       ? selectedIdleIps.length
                       : Math.min(1, idleHosts.length)}{' '}
@@ -611,7 +522,7 @@ const HostBinding: React.FC<{
                     <td>
                       <strong className="block text-[12.5px]">{h.domain}</strong>
                       <small className="text-[11.5px] text-[var(--text-muted)]">
-                        {h.env} · {h.batchGroup ?? '第 1 批 · 灰度先行'}
+                        {h.env}
                       </small>
                     </td>
                     <td>
@@ -656,7 +567,7 @@ const HostBinding: React.FC<{
                             handleRecycleHost(h);
                           }}
                         >
-                          回收到空闲池
+                          解除关联
                         </button>
                       </div>
                     </td>

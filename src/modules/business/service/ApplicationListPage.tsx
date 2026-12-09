@@ -149,36 +149,35 @@ const ApplicationListPage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="服务管理 / 应用管理（业务域 → 应用 → 微服务 → 实例）"
-        title="业务应用全景台账"
-        description="按业务域聚合应用等级、代码仓、下属微服务与 CMDB/K8s 混合实例落点，一键串接制品分批部署与 APM 可观测大盘"
+        eyebrow="服务管理 / 应用管理（虚拟机应用与组件整合目录）"
+        title="虚拟机业务应用台账"
+        description="面向虚拟机与物理机环境，将散落的网关、业务进程与中间件组件按应用视角轻量聚合；容器工作负载由 Kubernetes / ArgoCD 独立自治"
         action="登记新应用"
         onAction={() => setCreateOpen(true)}
         onSecondaryAction={(msg) => onToast(msg, '应用管理')}
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
-            label: '纳管业务应用',
+            label: '虚拟机业务应用',
             value: `${apps.length} 个`,
-            note: `T0 核心交易应用 ${apps.filter((a) => a.tier === 'T0 核心交易').length} 个`,
+            note: `T0 核心应用 ${apps.filter((a) => a.tier === 'T0 核心交易').length} 个`,
           },
           {
-            label: '下属微服务总数',
-            value: `${apps.reduce((acc, a) => acc + a.services.length, 0)} 个`,
-            note: '100% 明确责任研发团队',
+            label: '聚合主机服务与组件',
+            value: `${apps.reduce((acc, a) => acc + a.services.length, 0)} 项`,
             tone: 'ok',
           },
           {
-            label: '实时承载实例',
+            label: '主机进程实例',
             value: `${serviceInstances.length} 个`,
-            note: '跨 CMDB 主机与 Kubernetes 集群',
+            note: '仅统计 VM 宿主机 systemd / 二进制实例',
           },
           {
-            label: '存在告警/漂移应用',
+            label: '版本漂移 / 告警应用',
             value: `${apps.filter((a) => a.tone !== 'ok').length} 个`,
-            note: '支持直跳服务实例对齐版本或进入联合观测',
             tone: apps.some((a) => a.tone !== 'ok') ? 'danger' : 'ok',
           },
         ]}

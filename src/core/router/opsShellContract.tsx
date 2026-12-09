@@ -60,8 +60,8 @@ export const adminOnlyNavItems: NavItem[] = (baseNavItems as NavItem[]).map(
 
 const sharedQuickActions: ShellRouterContract['quickActions'] = [
   {
-    title: '批量导入 CMDB 主机',
-    desc: '支持 SSH 免 Agent 清单批量纳管',
+    title: '批量录入 CMDB 主机',
+    desc: '支持手工清单或一次性 SSH 硬件规格探测',
     icon: <Server size={15} />,
     targetView: 'cmdb',
   },
@@ -72,8 +72,8 @@ const sharedQuickActions: ShellRouterContract['quickActions'] = [
     targetView: 'adhoc',
   },
   {
-    title: '发起分批部署任务',
-    desc: '进入部署变更预检与分批执行台',
+    title: '发起主机部署任务',
+    desc: '面向虚拟机下发软件包、组件或进程升级',
     icon: <Rocket size={15} />,
     openOverlay: 'deployConfirm',
   },
@@ -131,7 +131,7 @@ export const opsShellRouterContract: ShellRouterContract = {
   topViewSwitches: [
     {
       views: ['services', 'topology'],
-      labels: ['服务目录', '运行拓扑'],
+      labels: ['主机服务', '服务依赖图'],
     },
   ],
   quickActions: sharedQuickActions,

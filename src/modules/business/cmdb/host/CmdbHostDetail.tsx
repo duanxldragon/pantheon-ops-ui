@@ -51,8 +51,8 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
     [hosts, activeHostId],
   );
 
-  const [tab, setTab] = useState<'instances' | 'tasks' | 'monitoring' | 'hardware'>(
-    'instances',
+  const [tab, setTab] = useState<'hardware' | 'instances' | 'tasks' | 'monitoring'>(
+    'hardware',
   );
   const [fingerprintTrusted, setFingerprintTrusted] = useState(true);
   const [terminalOpen, setTerminalOpen] = useState(false);
@@ -169,7 +169,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
       <BusinessPageHeader
         eyebrow="CMDB / 主机资产详情"
         title={`主机详情 · ${host.name}`}
-        description="聚合受管主机 SSH 连接状态、硬件规格、承载服务实例、关联部署记录与监控采集目标。"
+        description="主机硬件规格、系统内核与标签事实底账；下游服务实例与变更记录通过只读引用松耦合展示。"
         extra={
           <div className="head-buttons">
             <button type="button" className="btn" onClick={() => onView('cmdb')}>
@@ -190,18 +190,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
             </select>
             <button type="button" className="btn" onClick={handleCollectConfig}>
               <RefreshCw size={13} />
-              <span>重采集配置</span>
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setWorkflowTargetIps([host.ip]);
-                onView('adhoc');
-              }}
-            >
-              <Play size={13} />
-              <span>快速命令</span>
+              <span>一次性 SSH 重采硬件</span>
             </button>
             <button
               type="button"
@@ -209,7 +198,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
               onClick={() => setTerminalOpen(true)}
             >
               <Terminal size={13} />
-              <span>打开 Web SSH</span>
+              <span>Web SSH 终端</span>
             </button>
           </div>
         }
@@ -218,23 +207,25 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
       <GovernanceSummaryBar
         metrics={[
           {
-            label: 'SSH 连接可靠性',
-            value: `${host.status} · 心跳 ${host.seen}`,
+            label: '资产状态与最近采集',
+            value: `${host.status} · ${host.seen}`,
             tone: host.tone === 'danger' ? 'warn' : 'ok',
           },
           {
-            label: '硬件规格与水位',
-            value: `${host.cpuCores}C/${host.memGb}G · CPU ${host.cpuPct}% · 盘 ${host.diskPct}%`,
-            tone: host.diskPct >= 85 ? 'warn' : undefined,
+            label: '客观硬件规格',
+            value: `${host.cpuCores} vCPU / ${host.memGb} GiB / ${host.diskGb} GiB`,
           },
           {
-            label: '业务域与发布批次',
-            value: `${host.domain} · ${host.batchGroup ?? '未分批'}`,
+            label: '业务域引用 (可选快照)',
+            value:
+              !host.domain || host.domain === '未关联'
+                ? '未关联（独立运行）'
+                : `${host.domain} · ${host.env}`,
           },
           {
-            label: '观测探针状态',
-            value: host.monitoringStatus ?? '未装采集器',
-            tone: host.monitoringStatus === '采集中' ? 'ok' : 'warn',
+            label: '资源标签键值',
+            value: `${Object.keys(host.labels ?? {}).length} 项标签`,
+            tone: 'ok',
           },
         ]}
       />
@@ -244,7 +235,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5 mb-3">
             <div className="flex items-center gap-2">
               <Server size={14} className="text-[var(--primary)]" />
-              <span className="text-[13px] font-semibold">基础资产与 SSH 凭据契约</span>
+              <span className="text-[13px] font-semibold">主机硬件与系统事实底账</span>
             </div>
             <StatusBadge tone={host.tone}>{host.status}</StatusBadge>
           </div>
@@ -266,8 +257,8 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
               </span>
             </div>
             <div>
-              <span className="block text-[11px] text-[var(--text-muted)]">业务域 / 环境</span>
-              {host.domain !== '待分配空闲机' ? (
+              <span className="block text-[11px] text-[var(--text-muted)]">业务域引用 (松耦合可选)</span>
+              {host.domain && host.domain !== '未关联' && host.domain !== '待分配空闲机' ? (
                 <button
                   type="button"
                   className="text-[var(--primary)] font-medium hover:underline inline-flex items-center gap-1"
@@ -282,21 +273,12 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
                   </span>
                 </button>
               ) : (
-                <span className="text-[#b54708]">{host.domain}</span>
+                <span className="text-[var(--text-muted)]">未关联（独立资源）</span>
               )}
             </div>
             <div>
-              <span className="block text-[11px] text-[var(--text-muted)]">托管凭据 (零明文回显)</span>
-              <button
-                type="button"
-                className="mono text-[var(--primary)] hover:underline inline-flex items-center gap-1"
-                onClick={() => onView('credentials')}
-              >
-                <KeyRound size={12} />
-                <span>
-                  {host.credentialName} ({host.sshUser})
-                </span>
-              </button>
+              <span className="block text-[11px] text-[var(--text-muted)]">配置采集方式</span>
+              <span className="text-[12px]">SSH 即采即弃（不存部署凭据）</span>
             </div>
             <div>
               <span className="block text-[11px] text-[var(--text-muted)]">责任团队</span>
@@ -352,53 +334,43 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              onClick={() => setTab('hardware')}
+              className={`btn btn-sm ${tab === 'hardware' ? 'btn-primary' : ''}`}
+            >
+              硬件磁盘与已装包事实
+            </button>
+            <button
+              type="button"
               onClick={() => setTab('instances')}
               className={`btn btn-sm ${tab === 'instances' ? 'btn-primary' : ''}`}
             >
-              承载服务实例 ({hostInstances.length})
+              外部服务实例引用 ({hostInstances.length})
             </button>
             <button
               type="button"
               onClick={() => setTab('tasks')}
               className={`btn btn-sm ${tab === 'tasks' ? 'btn-primary' : ''}`}
             >
-              关联部署任务 ({hostDeployTasks.length})
+              外部部署记录引用 ({hostDeployTasks.length})
             </button>
             <button
               type="button"
               onClick={() => setTab('monitoring')}
               className={`btn btn-sm ${tab === 'monitoring' ? 'btn-primary' : ''}`}
             >
-              监控采集目标 ({monitoringTargets.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('hardware')}
-              className={`btn btn-sm ${tab === 'hardware' ? 'btn-primary' : ''}`}
-            >
-              组件与磁盘网卡明细
+              外部观测端点参考 ({monitoringTargets.length})
             </button>
           </div>
 
           {tab === 'monitoring' && (
             <div className="flex items-center gap-2">
-              {host.monitoringStatus !== '采集中' && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={handleInstallObsAgent}
-                >
-                  <Plus size={12} />
-                  <span>一键部署观测采集器</span>
-                </button>
-              )}
               <button
                 type="button"
                 className="btn btn-sm"
                 onClick={() => {
                   setObservabilityFocus({
                     mode: 'host',
-                    domain: host.domain === '待分配空闲机' ? '订单中心' : host.domain,
+                    domain: host.domain === '未关联' ? '订单中心' : host.domain,
                     hostIp: host.ip,
                     serviceName: host.boundServices[0] || 'order-api',
                   });
@@ -406,7 +378,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
                 }}
               >
                 <Activity size={12} />
-                <span>打开指标曲线</span>
+                <span>打开外部指标查询</span>
               </button>
             </div>
           )}

@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Boxes,
   Layers,
   Play,
   Plus,
@@ -39,22 +38,15 @@ const InstanceListPage: React.FC<{
   } = useOpsWorkflow();
 
   const [query, setQuery] = useState('');
-  const [carrierFilter, setCarrierFilter] = useState('全部载体');
+  const [statusFilter, setStatusFilter] = useState('全部状态');
   const [selectedId, setSelectedId] = useState<string>(serviceInstances[0]?.id ?? '');
 
-  // Bind new service instance modal
+  // Bind new VM service/component instance modal
   const [bindOpen, setBindOpen] = useState(false);
   const [svcName, setSvcName] = useState('order-api');
-  const [carrier, setCarrier] = useState<'主机进程 (VM)' | 'Kubernetes Pod'>('主机进程 (VM)');
   const [selectedHostIp, setSelectedHostIp] = useState('');
   const [port, setPort] = useState('8080');
-  const [podName, setPodName] = useState('prod-k3s/order-api-8c2d-f91a');
   const [version, setVersion] = useState('v4.12.0');
-
-  const allocatedHosts = useMemo(
-    () => hosts.filter((h) => h.domain !== '待分配空闲机'),
-    [hosts],
-  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -65,10 +57,10 @@ const InstanceListPage: React.FC<{
         inst.hostOrPod.toLowerCase().includes(q) ||
         inst.endpoint.toLowerCase().includes(q) ||
         inst.domain.toLowerCase().includes(q);
-      const matchC = carrierFilter === '全部载体' || inst.carrier === carrierFilter;
-      return matchQ && matchC;
+      const matchS = statusFilter === '全部状态' || inst.status === statusFilter;
+      return matchQ && matchS;
     });
-  }, [serviceInstances, query, carrierFilter]);
+  }, [serviceInstances, query, statusFilter]);
 
   const active =
     filtered.find((i) => i.id === selectedId) ??
@@ -78,30 +70,32 @@ const InstanceListPage: React.FC<{
 
   const driftCount = serviceInstances.filter((i) => i.status === '版本漂移').length;
   const abnormalCount = serviceInstances.filter((i) => i.status === '异常').length;
-  const vmCount = serviceInstances.filter((i) => i.carrier === '主机进程 (VM)').length;
 
   const openBindModal = () => {
-    setSelectedHostIp(allocatedHosts[0]?.ip ?? '');
+    setSelectedHostIp(hosts[0]?.ip ?? '');
     setBindOpen(true);
   };
 
   const handleRegisterInstance = (e: React.FormEvent) => {
     e.preventDefault();
-    const targetHost = allocatedHosts.find((h) => h.ip === selectedHostIp);
-    if (carrier === '主机进程 (VM)' && !targetHost) {
-      onToast('请先在「业务域 → 资源归属」将主机上架到业务域', '空闲机池主机不可直接挂载生产服务');
+    const targetHost = hosts.find((h) => h.ip === selectedHostIp) ?? hosts[0];
+    if (!targetHost) {
+      onToast('请先在 CMDB 录入至少一台主机', '当前暂无可关联的虚拟机节点');
       return;
     }
 
-    const baselineMap: Record<string, { app: string; domain: string; baseVer: string }> = {
-      'order-api': { app: '订单应用', domain: '订单中心', baseVer: 'v4.12.0' },
-      'payment-service': { app: '支付应用', domain: '订单中心', baseVer: 'v2.7.1' },
-      'inventory-service': { app: '库存应用', domain: '商品中心', baseVer: 'v3.2.5' },
+    const baselineMap: Record<string, { app: string; domain: string; baseVer: string; defaultPort: string }> = {
+      'order-api': { app: '订单应用', domain: '订单中心', baseVer: 'v4.12.0', defaultPort: '8080' },
+      'payment-service': { app: '支付应用', domain: '订单中心', baseVer: 'v2.7.1', defaultPort: '8090' },
+      'nginx-gateway': { app: '订单应用', domain: '公共接入层', baseVer: '1.26.2', defaultPort: '443' },
+      'redis-cache': { app: '订单应用', domain: '订单中心', baseVer: '7.4.1', defaultPort: '6379' },
+      'mysql-order': { app: '订单应用', domain: '订单中心', baseVer: '8.4.3', defaultPort: '3306' },
     };
     const meta = baselineMap[svcName] ?? {
-      app: '核心业务应用',
-      domain: targetHost?.domain ?? '订单中心',
+      app: '主机业务应用',
+      domain: targetHost.domain !== '未关联' ? targetHost.domain : '通用组件',
       baseVer: version,
+      defaultPort: '8080',
     };
 
     const isDrift = version.trim() !== meta.baseVer;
@@ -109,38 +103,32 @@ const InstanceListPage: React.FC<{
       {
         serviceName: svcName,
         appName: meta.app,
-        domain: targetHost?.domain ?? meta.domain,
-        carrier,
-        hostOrPod:
-          carrier === '主机进程 (VM)' ? targetHost!.name : podName.trim(),
-        endpoint:
-          carrier === '主机进程 (VM)'
-            ? `${targetHost!.ip}:${port.trim() || '8080'}`
-            : `10.244.2.41:${port.trim() || '8080'}`,
-        env: targetHost?.env ?? '生产环境',
+        domain: targetHost.domain !== '未关联' ? targetHost.domain : meta.domain,
+        carrier: '主机进程 (VM)',
+        hostOrPod: targetHost.name,
+        endpoint: `${targetHost.ip}:${port.trim() || meta.defaultPort}`,
+        env: targetHost.env || '生产环境',
         version: version.trim(),
         baselineVersion: meta.baseVer,
         status: isDrift ? '版本漂移' : '健康',
         tone: isDrift ? 'warn' : 'ok',
       },
-      carrier === '主机进程 (VM)' ? targetHost!.ip : undefined,
+      targetHost.ip,
     );
 
     setBindOpen(false);
     onToast(
-      `已挂载服务实例：${svcName}`,
-      carrier === '主机进程 (VM)'
-        ? `绑定至 CMDB 主机 ${targetHost!.name} (${targetHost!.ip}:${port})，主机下架回收保护已自动开启`
-        : `绑定至容器组 ${podName}`,
+      `已登记主机组件实例：${svcName}`,
+      `关联虚拟机 ${targetHost.name} (${targetHost.ip}:${port})`,
     );
   };
 
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="服务管理 / 服务实例（VM + K8s 混合载体）"
-        title="服务运行实例与版本漂移治理"
-        description="将已划归业务域的 CMDB 主机进程与 Kubernetes Pod 统一映射为服务实例；支持版本漂移检测、一键触发版本对齐部署，以及主机下架前的实例安全解绑"
+        eyebrow="服务管理 / 组件与实例（虚拟机主机侧）"
+        title="虚拟机组件与服务实例台账"
+        description="管理运行在虚拟机上的 systemd 进程、应用制品与中间件实例（Nginx / Redis / MySQL / 业务服务），检测版本漂移并按需联动主机安装部署"
         extra={
           <div className="head-buttons">
             <button
@@ -149,7 +137,7 @@ const InstanceListPage: React.FC<{
               onClick={() => onView('services')}
             >
               <Layers size={14} />
-              <span>服务目录</span>
+              <span>主机服务目录</span>
             </button>
             <button
               type="button"
@@ -157,36 +145,34 @@ const InstanceListPage: React.FC<{
               onClick={openBindModal}
             >
               <Plus size={14} />
-              <span>挂载新服务实例</span>
+              <span>登记主机组件实例</span>
             </button>
           </div>
         }
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
-            label: '纳管运行实例',
+            label: '主机组件/服务实例',
             value: `${serviceInstances.length} 个`,
-            note: `主机进程 ${vmCount} · K8s Pod ${serviceInstances.length - vmCount}`,
             tone: 'ok',
           },
           {
             label: '版本漂移实例',
             value: `${driftCount} 个`,
-            note: driftCount > 0 ? '运行版本落后于服务基线，建议对齐' : '全部与基线一致',
             tone: driftCount > 0 ? 'warn' : 'ok',
           },
           {
-            label: '探针健康异常',
+            label: '健康异常实例',
             value: `${abnormalCount} 个`,
-            note: '支持联动可观测中心与快速脚本排查',
             tone: abnormalCount > 0 ? 'danger' : 'ok',
           },
           {
-            label: '可挂载业务主机',
-            value: `${allocatedHosts.length} 台`,
-            note: '来自业务域已确权主机资源池',
+            label: '可关联 CMDB 主机',
+            value: `${hosts.length} 台`,
+            note: '无需预绑业务域即可直接登记组件实例',
           },
         ]}
       />
@@ -195,22 +181,22 @@ const InstanceListPage: React.FC<{
         rightRail={
           active ? (
             <SideRailPanel
-              title="实例载体与上下游联动"
+              title="主机实例详情与联动"
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
               <h3 className="text-[15px] font-bold mb-1 mono">{active.serviceName}</h3>
               <p className="text-[12px] text-[var(--text-muted)] mt-0 mb-3">
-                {active.id} · {active.carrier}
+                {active.id} · systemd / 主机组件实例
               </p>
 
               <dl className="kv-dl">
-                <dt>所属应用/域</dt>
+                <dt>归属应用 / 分类</dt>
                 <dd>
                   {active.appName} · {active.domain}
                 </dd>
-                <dt>承载节点/Pod</dt>
+                <dt>承载虚拟机</dt>
                 <dd className="mono">{active.hostOrPod}</dd>
-                <dt>监听端点</dt>
+                <dt>监听地址与端口</dt>
                 <dd className="mono">{active.endpoint}</dd>
                 <dt>当前运行版本</dt>
                 <dd className="mono">{active.version}</dd>
@@ -222,10 +208,10 @@ const InstanceListPage: React.FC<{
                 <div className="insight-box mb-3">
                   <div className="flex items-center gap-1.5 mb-1">
                     <AlertTriangle size={14} />
-                    <strong>检测到混合部署版本漂移</strong>
+                    <strong>检测到主机组件版本漂移</strong>
                   </div>
                   <p>
-                    当前节点运行 `{active.version}`，与服务基线 `{active.baselineVersion}` 不一致，可一键创建部署任务对齐。
+                    当前宿主机运行 `{active.version}`，落后于服务基线 `{active.baselineVersion}`。
                   </p>
                 </div>
               )}
@@ -237,46 +223,33 @@ const InstanceListPage: React.FC<{
                   onClick={() => onView('execution')}
                 >
                   <Rocket size={14} />
-                  <span>发起部署 / 对齐基线版本</span>
+                  <span>前往主机部署升级版本</span>
                 </button>
-                {active.carrier === '主机进程 (VM)' ? (
-                  <button
-                    type="button"
-                    className="btn btn-wide"
-                    onClick={() => {
-                      const ip = active.endpoint.split(':')[0];
-                      setWorkflowTargetIps([ip]);
-                      onView('adhoc');
-                    }}
-                  >
-                    <Play size={14} />
-                    <span>对该宿主机跑端口/进程巡检</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-wide"
-                    onClick={() => onView('k8sPods')}
-                  >
-                    <Boxes size={14} />
-                    <span>跳转 K8s 容器组查看日志</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="btn btn-wide"
+                  onClick={() => {
+                    const ip = active.endpoint.split(':')[0];
+                    setWorkflowTargetIps([ip]);
+                    onView('adhoc');
+                  }}
+                >
+                  <Play size={14} />
+                  <span>对该主机执行 systemctl / 端口检查</span>
+                </button>
                 <button
                   type="button"
                   className="btn btn-wide"
                   onClick={() => {
                     removeServiceInstance(active.id);
                     onToast(
-                      `已下线并解绑实例 ${active.id}`,
-                      active.carrier === '主机进程 (VM)'
-                        ? `宿主机 ${active.hostOrPod} 已解除该服务引用，无其他实例时可安全回收到空闲池`
-                        : '已从服务注册表移除 Pod 映射',
+                      `已移除实例引用 ${active.id}`,
+                      `宿主机 ${active.hostOrPod} 已解除该组件实例引用`,
                     );
                   }}
                 >
                   <Unlink size={14} />
-                  <span>下线并解除主机/载体绑定</span>
+                  <span>解除主机实例登记</span>
                 </button>
               </div>
             </SideRailPanel>
@@ -287,27 +260,27 @@ const InstanceListPage: React.FC<{
           <SearchToolbar
             query={query}
             onQueryChange={setQuery}
-            placeholder="搜索服务名、宿主机名、Pod 或 IP:端口"
-            filterOptions={['全部载体', '主机进程 (VM)', 'Kubernetes Pod']}
-            filterValue={carrierFilter}
-            onFilterChange={setCarrierFilter}
+            placeholder="搜索服务/组件名、宿主机名或 IP:端口"
+            filterOptions={['全部状态', '健康', '版本漂移', '异常']}
+            filterValue={statusFilter}
+            onFilterChange={setStatusFilter}
             onReset={() => {
               setQuery('');
-              setCarrierFilter('全部载体');
+              setStatusFilter('全部状态');
             }}
           />
 
           {filtered.length === 0 ? (
             <PageEmpty
-              title="暂无匹配的服务实例"
-              description="可将已上架的 CMDB 业务主机或 K8s Pod 挂载为服务运行实例"
+              title="暂无匹配的主机组件实例"
+              description="可将任意 CMDB 虚拟机上的业务进程或中间件登记为服务实例"
               action={
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   onClick={openBindModal}
                 >
-                  挂载新服务实例
+                  登记主机组件实例
                 </button>
               }
             />
@@ -315,11 +288,11 @@ const InstanceListPage: React.FC<{
             <AppTable>
               <thead>
                 <tr>
-                  <th>服务 / 实例 ID</th>
-                  <th>运行载体</th>
-                  <th>宿主机 / Pod 定位</th>
+                  <th>服务 / 组件名</th>
+                  <th>运行形态</th>
+                  <th>承载虚拟机</th>
                   <th>监听端点</th>
-                  <th>版本对比 (当前 / 基线)</th>
+                  <th>版本 (当前 / 基线)</th>
                   <th>状态</th>
                   <th className="text-right">操作</th>
                 </tr>
@@ -334,17 +307,13 @@ const InstanceListPage: React.FC<{
                     <td>
                       <strong className="block text-[13px] mono">{inst.serviceName}</strong>
                       <small className="text-[11.5px] text-[var(--text-muted)]">
-                        {inst.id} · {inst.domain}
+                        {inst.id} · {inst.appName}
                       </small>
                     </td>
                     <td>
                       <span className="inline-flex items-center gap-1.5 text-[12.5px]">
-                        {inst.carrier === '主机进程 (VM)' ? (
-                          <Server size={13} className="text-[var(--primary)]" />
-                        ) : (
-                          <Boxes size={13} className="text-[var(--primary)]" />
-                        )}
-                        {inst.carrier}
+                        <Server size={13} className="text-[var(--primary)]" />
+                        主机组件 / systemd
                       </span>
                     </td>
                     <td className="mono text-[12.5px]">{inst.hostOrPod}</td>
@@ -378,7 +347,7 @@ const InstanceListPage: React.FC<{
                               onView('execution');
                             }}
                           >
-                            对齐版本
+                            升级对齐
                           </button>
                         )}
                         <button
@@ -388,12 +357,12 @@ const InstanceListPage: React.FC<{
                             e.stopPropagation();
                             removeServiceInstance(inst.id);
                             onToast(
-                              `已解绑下线 ${inst.serviceName} (${inst.hostOrPod})`,
-                              'CMDB 主机服务引用计数已同步扣减',
+                              `已解除实例登记 ${inst.serviceName} (${inst.hostOrPod})`,
+                              '主机引用计数已同步更新',
                             );
                           }}
                         >
-                          下线解绑
+                          解绑
                         </button>
                       </div>
                     </td>
@@ -408,8 +377,8 @@ const InstanceListPage: React.FC<{
       <AppModal
         visible={bindOpen}
         size="md"
-        title="挂载服务运行实例（绑定 CMDB 业务主机或 K8s Pod）"
-        subtitle="绑定后将自动建立 CMDB 主机 → 服务拓扑与下架防误删引用关系"
+        title="登记虚拟机组件 / 服务实例"
+        subtitle="通过轻量主机引用 (TargetRef: Host IP + Port) 关联独立组件，无需强制前置绑定业务域"
         onCancel={() => setBindOpen(false)}
         footer={
           <>
@@ -417,7 +386,7 @@ const InstanceListPage: React.FC<{
               取消
             </button>
             <button type="submit" form="bind-instance-form" className="btn btn-primary">
-              确认挂载实例
+              确认登记实例
             </button>
           </>
         }
@@ -427,66 +396,45 @@ const InstanceListPage: React.FC<{
           onSubmit={handleRegisterInstance}
           className="flex flex-col gap-3"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>归属业务服务 *</span>
-              <select
-                value={svcName}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSvcName(val);
-                  if (val === 'order-api') setVersion('v4.12.0');
-                  if (val === 'payment-service') setVersion('v2.7.1');
-                  if (val === 'inventory-service') setVersion('v3.2.5');
-                }}
-              >
-                <option value="order-api">order-api（基线 v4.12.0）</option>
-                <option value="payment-service">payment-service（基线 v2.7.1）</option>
-                <option value="inventory-service">inventory-service（基线 v3.2.5）</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>运行载体类型 *</span>
-              <select
-                value={carrier}
-                onChange={(e) =>
-                  setCarrier(e.target.value as '主机进程 (VM)' | 'Kubernetes Pod')
-                }
-              >
-                <option value="主机进程 (VM)">主机进程 (CMDB 已归属主机)</option>
-                <option value="Kubernetes Pod">Kubernetes Pod</option>
-              </select>
-            </label>
-          </div>
+          <label className="form-field m-0">
+            <span>归属主机服务 / 中间件组件 *</span>
+            <select
+              value={svcName}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSvcName(val);
+                if (val === 'order-api') { setVersion('v4.12.0'); setPort('8080'); }
+                if (val === 'payment-service') { setVersion('v2.7.1'); setPort('8090'); }
+                if (val === 'nginx-gateway') { setVersion('1.26.2'); setPort('443'); }
+                if (val === 'redis-cache') { setVersion('7.4.1'); setPort('6379'); }
+                if (val === 'mysql-order') { setVersion('8.4.3'); setPort('3306'); }
+              }}
+            >
+              <option value="order-api">order-api（业务进程 · 基线 v4.12.0）</option>
+              <option value="payment-service">payment-service（业务进程 · 基线 v2.7.1）</option>
+              <option value="nginx-gateway">nginx-gateway（接入网关 · 基线 1.26.2）</option>
+              <option value="redis-cache">redis-cache（缓存中间件 · 基线 7.4.1）</option>
+              <option value="mysql-order">mysql-order（数据库组件 · 基线 8.4.3）</option>
+            </select>
+          </label>
 
-          {carrier === '主机进程 (VM)' ? (
-            <label className="form-field m-0">
-              <span>选择已上架的 CMDB 业务主机 *</span>
-              <select
-                value={selectedHostIp}
-                onChange={(e) => setSelectedHostIp(e.target.value)}
-              >
-                {allocatedHosts.map((h) => (
-                  <option key={h.ip} value={h.ip}>
-                    {h.name} ({h.ip}) · {h.domain} / {h.env} [{h.cpuCores}C/{h.memGb}G]
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <label className="form-field m-0">
-              <span>集群 / Pod 标识 *</span>
-              <input
-                className="mono"
-                value={podName}
-                onChange={(e) => setPodName(e.target.value)}
-              />
-            </label>
-          )}
+          <label className="form-field m-0">
+            <span>选择承载 CMDB 主机（支持独立未绑域主机） *</span>
+            <select
+              value={selectedHostIp}
+              onChange={(e) => setSelectedHostIp(e.target.value)}
+            >
+              {hosts.map((h) => (
+                <option key={h.ip} value={h.ip}>
+                  {h.name} ({h.ip}) · {h.domain} [{h.cpuCores}C/{h.memGb}G · {h.os}]
+                </option>
+              ))}
+            </select>
+          </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="form-field m-0">
-              <span>服务监听端口</span>
+              <span>监听端口</span>
               <input
                 className="mono"
                 value={port}
@@ -494,7 +442,7 @@ const InstanceListPage: React.FC<{
               />
             </label>
             <label className="form-field m-0">
-              <span>当前部署版本号</span>
+              <span>当前组件版本</span>
               <input
                 className="mono"
                 value={version}

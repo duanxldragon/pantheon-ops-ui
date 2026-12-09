@@ -56,7 +56,7 @@ const ComponentCatalogPage: React.FC<{
   const [deployDomain, setDeployDomain] = useState('订单中心');
   const [deployEnv, setDeployEnv] = useState('生产环境 (prod)');
   const [deployStrategy, setDeployStrategy] = useState(
-    '按业务域分批灰度串行 (第 1 批验证通过 → 第 2 批主力)',
+    '单节点滚动下发 (1 台/批 · 探针通过后继续)',
   );
   const [deployCred, setDeployCred] = useState(
     credentials[0]?.name ?? 'prod-deploy-key',
@@ -168,9 +168,9 @@ const ComponentCatalogPage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="安装部署 / 软件组件（监控采集器 · 中间件 · 业务制品商店）"
-        title="软件组件与分批安装工作台"
-        description="承接业务域分批划转后的 CMDB 主机：一键按「第 1 批灰度先行 → 第 2 批生产主力」下发安装可观测采集套件 (Node Exporter/Promtail/OTel)、基础中间件与业务服务制品"
+        eyebrow="安装部署 / 软件组件（虚拟机安装包 · 中间件 · 进程制品库）"
+        title="虚拟机软件组件与安装目录"
+        description="维护面向虚拟机与物理机的离线安装包、中间件组件（Nginx/Redis/MySQL/JDK）与业务进程制品；可按任意主机或 CMDB 标签分组灵活下发，不强依赖前置业务域流转"
         extra={
           <div className="head-buttons">
             <button
@@ -179,7 +179,7 @@ const ComponentCatalogPage: React.FC<{
               onClick={() => onView('template')}
             >
               <Layers size={14} />
-              <span>编排 DAG 模板</span>
+              <span>编排任务模板</span>
             </button>
             <button
               type="button"
@@ -187,7 +187,7 @@ const ComponentCatalogPage: React.FC<{
               onClick={() => setCreateOpen(true)}
             >
               <Plus size={14} />
-              <span>登记新组件制品</span>
+              <span>登记新软件包</span>
             </button>
           </div>
         }
@@ -221,59 +221,25 @@ const ComponentCatalogPage: React.FC<{
         </div>
       )}
 
-      {unmonitoredHosts.length > 0 && workflowTargetIps.length === 0 && (
-        <div className="panel p-3.5 mb-4 border-[#fedf89] bg-[#fffaeb] flex items-center justify-between gap-3 flex-wrap">
-          <div className="text-[13px] text-[#b54708]">
-            <strong>
-              检测到 {unmonitoredHosts.length} 台新入库 CMDB 主机尚未安装监控与日志采集组件：
-            </strong>
-            <span className="mono ml-2 text-[12px]">
-              {unmonitoredHosts.map((h) => h.name).join(', ')}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            onClick={() =>
-              openInstallWizard(
-                softwareComponents[0],
-                unmonitoredHosts.map((h) => h.ip),
-              )
-            }
-          >
-            <span>一键补齐可观测采集器 (Node Exporter + Promtail)</span>
-            <ArrowRight size={13} />
-          </button>
-        </div>
-      )}
-
       <MetricCardGrid
+        variant="strip"
         items={[
           {
-            label: '标准软件组件库',
+            label: '主机软件组件库',
             value: `${softwareComponents.length} 项`,
-            note: '覆盖监控采集、运行时中间件与微服务制品',
+            note: '二进制包 / Tarball / systemd 组件',
             tone: 'ok',
           },
           {
-            label: '监控采集器覆盖率',
-            value: `${hosts.length - unmonitoredHosts.length} / ${hosts.length} 台`,
-            note:
-              unmonitoredHosts.length > 0
-                ? `${unmonitoredHosts.length} 台新主机待安装采集器`
-                : '全量 CMDB 主机已纳入实时采集',
-            tone: unmonitoredHosts.length > 0 ? 'warn' : 'ok',
-          },
-          {
-            label: '制品仓连接状态',
-            value: 'Harbor + S3 在线',
-            note: 'SHA-256 签名与离线包缓存就绪',
+            label: '离线制品存储',
+            value: 'S3 / Nexus 在线',
+            note: 'SHA-256 校验就绪',
             tone: 'ok',
           },
           {
-            label: '推荐部署策略',
-            value: '分批灰度串行',
-            note: '第 1 批验证健康探针后再推第 2 批',
+            label: '可选目标主机',
+            value: `${hosts.length} 台`,
+            note: '通过 CMDB 只读查询契约拉取',
           },
         ]}
       />
@@ -319,7 +285,7 @@ const ComponentCatalogPage: React.FC<{
                   onClick={() => openInstallWizard(active)}
                 >
                   <Rocket size={14} />
-                  <span>按业务域分批安装部署</span>
+                  <span>创建主机安装任务</span>
                 </button>
                 {active.isObservabilityAgent && (
                   <button
@@ -422,7 +388,7 @@ const ComponentCatalogPage: React.FC<{
                           openInstallWizard(comp);
                         }}
                       >
-                        分批安装部署
+                        安装部署
                       </button>
                     </td>
                   </tr>
@@ -437,8 +403,8 @@ const ComponentCatalogPage: React.FC<{
       <AppModal
         visible={!!deployTargetComp}
         size="lg"
-        title={`按业务域分批安装部署 · ${deployTargetComp?.displayName ?? ''}`}
-        subtitle="支持按业务域发布批次（第 1 批灰度先行 / 第 2 批生产主力）勾选 CMDB 主机，复用加密托管凭据一键创建部署任务并自动更新采集与实例状态"
+        title={`创建主机组件安装任务 · ${deployTargetComp?.displayName ?? ''}`}
+        subtitle="通过 CMDB 只读契约选择目标虚拟机（支持按标签或业务域过滤），指定 SSH 托管凭据下发执行"
         onCancel={() => setDeployTargetComp(null)}
         footer={
           <>
@@ -512,19 +478,19 @@ const ComponentCatalogPage: React.FC<{
             </div>
 
             <label className="form-field m-0">
-              <span>分批执行与熔断策略</span>
+              <span>主机执行与滚动策略</span>
               <select
                 value={deployStrategy}
                 onChange={(e) => setDeployStrategy(e.target.value)}
               >
-                <option value="按业务域分批灰度串行 (第 1 批验证通过 → 第 2 批主力)">
-                  按业务域分批灰度串行（第 1 批健康探针通过后再推第 2 批）
+                <option value="单节点滚动下发 (1 台/批 · 探针通过后继续)">
+                  单节点滚动下发（1 台/批 · 健康探针通过后继续，失败自动阻断）
                 </option>
-                <option value="单节点滚动下发 (1 台/批 · 失败自动阻断)">
-                  单节点滚动下发（1 台/批 · 失败自动熔断阻断）
+                <option value="单机先行验证 (仅先下发首台主机观察)">
+                  单机先行验证（仅先下发首台主机验证）
                 </option>
-                <option value="全量并发快速安装 (适合采集器与新机冷启动)">
-                  全量并发快速安装（适合监控采集器与新机冷启动）
+                <option value="全量并发快速安装 (适合基础组件批量初始化)">
+                  全量并发快速安装（适合基础组件批量初始化）
                 </option>
               </select>
             </label>
@@ -532,36 +498,35 @@ const ComponentCatalogPage: React.FC<{
             <div>
               <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
                 <strong className="text-[13px]">
-                  按业务域与发布批次快速圈选 CMDB 主机（已选 {chosenIps.length} 台）
+                  选择目标 CMDB 虚拟机（已选 {chosenIps.length} 台）
                 </strong>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => selectByBatchScope('batch1')}
+                    onClick={() => setChosenIps(hosts.map((h) => h.ip))}
                   >
-                    仅选{deployDomain}·第 1 批灰度
+                    全选主机 ({hosts.length})
                   </button>
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => selectByBatchScope('batch2')}
+                    onClick={() =>
+                      setChosenIps(
+                        hosts
+                          .filter((h) => h.labels?.os_family === 'rocky-9')
+                          .map((h) => h.ip),
+                      )
+                    }
                   >
-                    仅选{deployDomain}·第 2 批主力
+                    标签筛选: rocky-9
                   </button>
                   <button
                     type="button"
                     className="btn btn-sm"
                     onClick={() => selectByBatchScope('domainAll')}
                   >
-                    {deployDomain}全部主机
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => selectByBatchScope('unmonitored')}
-                  >
-                    未装监控采集器主机 ({unmonitoredHosts.length})
+                    业务域: {deployDomain}
                   </button>
                 </div>
               </div>
@@ -604,7 +569,7 @@ const ComponentCatalogPage: React.FC<{
                           </span>
                         </div>
                         <small className="block text-[11.5px] mono text-[var(--text-muted)] truncate">
-                          {h.ip} · {h.domain} · {h.batchGroup ?? '未分批'}
+                          {h.ip} · {h.os} · {h.domain}
                         </small>
                       </div>
                     </label>

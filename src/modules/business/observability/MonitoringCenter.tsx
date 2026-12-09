@@ -222,7 +222,7 @@ export const MonitoringOverview: React.FC<{
                       version: 'v2.6.0',
                       targetIps: [selectedHost.ip],
                       domain:
-                        selectedHost.domain === '待分配空闲机'
+                        selectedHost.domain === '未关联'
                           ? '订单中心'
                           : selectedHost.domain,
                       env: '生产环境 (prod)',

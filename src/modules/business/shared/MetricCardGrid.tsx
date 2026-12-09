@@ -2,7 +2,7 @@ import React from 'react';
 import type { KpiItem } from '../../../core/router/types';
 
 export interface MetricCardGridProps {
-  items: KpiItem[];
+  items: Array<Omit<KpiItem, 'note'> & { note?: string }>;
   variant?: 'cards' | 'strip';
 }
 

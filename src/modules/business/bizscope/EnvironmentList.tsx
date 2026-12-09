@@ -45,8 +45,8 @@ const EnvironmentList: React.FC<{
     <PageContainer>
       <BusinessPageHeader
         eyebrow="业务域 / 环境管理"
-        title="环境与发布阶段"
-        description="定义环境顺序、准入规则、资源边界和版本晋级状态"
+        title="环境定义与准入约束"
+        description="维护业务域下各运行环境编码、资源隔离边界与变更窗口策略"
         action="创建环境"
         onAction={() => setCreateEnvOpen(true)}
         onSecondaryAction={(msg) => onToast(msg, '环境管理')}
@@ -119,16 +119,11 @@ const EnvironmentList: React.FC<{
         {onView && (
           <div className="mt-3 pt-3 border-t border-[#edf1f6] flex items-center justify-between flex-wrap gap-2 text-[12.5px]">
             <span className="text-[#667085]">
-              当前业务域「{domain}」共纳管 {hosts.filter((h) => h.domain === domain).length} 台真实 CMDB 主机
+              业务域「{domain}」当前通过松耦合引用关联 {hosts.filter((h) => h.domain === domain).length} 台主机
             </span>
-            <div className="flex items-center gap-2">
-              <button type="button" className="btn btn-sm" onClick={() => onView('ownership')}>
-                分批划入主机
-              </button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => onView('components')}>
-                向当前环境安装组件
-              </button>
-            </div>
+            <button type="button" className="btn btn-sm" onClick={() => onView('ownership')}>
+              管理资源归属引用
+            </button>
           </div>
         )}
       </div>

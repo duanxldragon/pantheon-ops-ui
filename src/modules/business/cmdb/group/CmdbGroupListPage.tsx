@@ -1,12 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  FolderUp,
-  Layers,
-  Package,
-  Play,
-  Plus,
-  Server,
-} from 'lucide-react';
+import { Copy, Layers, Plus, Server } from 'lucide-react';
 import {
   AppModal,
   AppTable,
@@ -30,11 +23,21 @@ function matchGroupHosts(grp: OpsHostGroupRecord, hosts: OpsHostAsset[]): OpsHos
     const ipSet = new Set(grp.manualIps);
     return hosts.filter((h) => ipSet.has(h.ip));
   }
+  const expr = grp.ruleExpr.toLowerCase();
   return hosts.filter((h) => {
-    const domainOk = grp.domain === '全平台' || h.domain === grp.domain;
-    const batchOk = !grp.batchMatch || (h.batchGroup ?? '') === grp.batchMatch;
-    const roleOk = !grp.roleMatch || h.role === grp.roleMatch;
-    return domainOk && batchOk && roleOk;
+    const labels = h.labels ?? {};
+    if (grp.roleMatch) {
+      return h.role === grp.roleMatch || h.role === 'cache' || labels.role === grp.roleMatch;
+    }
+    if (expr.includes('rocky-9')) {
+      return (labels.os_family === 'rocky-9' || h.os.toLowerCase().includes('rocky')) &&
+        (!expr.includes('env="prod"') || labels.env === 'prod');
+    }
+    if (expr.includes('env=')) {
+      const m = expr.match(/env="([^"]+)"/);
+      if (m && labels.env !== m[1]) return false;
+    }
+    return true;
   });
 }
 
@@ -42,7 +45,7 @@ const CmdbGroupListPage: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
-  const { hosts, hostGroups, addHostGroup, setWorkflowTargetIps } = useOpsWorkflow();
+  const { hosts, hostGroups, addHostGroup, setActiveHostId } = useOpsWorkflow();
 
   const [query, setQuery] = useState('');
   const [kindFilter, setKindFilter] = useState('全部类型');
@@ -51,12 +54,12 @@ const CmdbGroupListPage: React.FC<{
   // Create group modal
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newKind, setNewKind] = useState<OpsHostGroupRecord['kind']>('发布批次分组');
-  const [newDomain, setNewDomain] = useState('订单中心');
-  const [newBatch, setNewBatch] = useState('第 1 批 · 灰度先行');
-  const [newRole, setNewRole] = useState('');
+  const [newKind, setNewKind] = useState<'动态规则分组' | '静态人工分组'>('动态规则分组');
+  const [newEnvTag, setNewEnvTag] = useState('prod');
+  const [newRoleTag, setNewRoleTag] = useState('');
+  const [newOsTag, setNewOsTag] = useState('');
   const [newManualIps, setNewManualIps] = useState<string[]>([]);
-  const [newDesc, setNewDesc] = useState('用于组件分批灰度安装与滚动升级范围控制。');
+  const [newDesc, setNewDesc] = useState('基于 CMDB 标签过滤条件持久化主机集合视图。');
 
   const groupsWithMatches = useMemo(
     () =>
@@ -73,10 +76,10 @@ const CmdbGroupListPage: React.FC<{
       const matchQ =
         !q ||
         group.name.toLowerCase().includes(q) ||
-        group.domain.toLowerCase().includes(q) ||
-        group.ruleExpr.toLowerCase().includes(q);
-      const matchK = kindFilter === '全部类型' || group.kind === kindFilter;
-      return matchQ && matchK;
+        group.ruleExpr.toLowerCase().includes(q) ||
+        group.description.toLowerCase().includes(q);
+      const matchKind = kindFilter === '全部类型' || group.kind === kindFilter;
+      return matchQ && matchKind;
     });
   }, [groupsWithMatches, query, kindFilter]);
 
@@ -87,64 +90,62 @@ const CmdbGroupListPage: React.FC<{
     groupsWithMatches[0];
 
   const coveredIpSet = useMemo(() => {
-    const s = new Set<string>();
-    groupsWithMatches.forEach(({ matched }) => matched.forEach((h) => s.add(h.ip)));
-    return s;
+    const set = new Set<string>();
+    groupsWithMatches.forEach(({ matched }) => matched.forEach((h) => set.add(h.ip)));
+    return set;
   }, [groupsWithMatches]);
 
+  const builtRuleExpr = useMemo(() => {
+    if (newKind === '静态人工分组') {
+      return `静态成员列表 (${newManualIps.length} 台)`;
+    }
+    const parts: string[] = [];
+    if (newEnvTag) parts.push(`env="${newEnvTag}"`);
+    if (newOsTag) parts.push(`os_family="${newOsTag}"`);
+    if (newRoleTag) parts.push(`role="${newRoleTag}"`);
+    return parts.length > 0 ? parts.join(' AND ') : 'env="*"';
+  }, [newKind, newEnvTag, newOsTag, newRoleTag, newManualIps]);
+
   const previewHosts = useMemo(() => {
-    const draft: OpsHostGroupRecord = {
-      id: 'draft',
-      name: newName,
-      kind: newKind,
-      domain: newDomain,
-      ruleExpr: '',
-      batchMatch: newKind === '发布批次分组' ? newBatch : undefined,
-      roleMatch: newKind === '动态规则分组' && newRole ? newRole : undefined,
-      manualIps: newManualIps,
-      description: newDesc,
-    };
-    return matchGroupHosts(draft, hosts);
-  }, [newName, newKind, newDomain, newBatch, newRole, newManualIps, newDesc, hosts]);
+    if (newKind === '静态人工分组') {
+      const s = new Set(newManualIps);
+      return hosts.filter((h) => s.has(h.ip));
+    }
+    return hosts.filter((h) => {
+      const l = h.labels ?? {};
+      const envOk = !newEnvTag || l.env === newEnvTag;
+      const osOk = !newOsTag || l.os_family === newOsTag;
+      const roleOk = !newRoleTag || l.role === newRoleTag || h.role === newRoleTag;
+      return envOk && osOk && roleOk;
+    });
+  }, [newKind, newEnvTag, newOsTag, newRoleTag, newManualIps, hosts]);
 
   const handleCreateGroup = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim()) {
-      onToast('请填写资产分组名称', '例如：支付中心 · 第 1 批灰度组');
-      return;
-    }
-    const ruleExpr =
-      newKind === '静态人工分组'
-        ? `手动勾选 ${newManualIps.length} 台主机`
-        : newKind === '发布批次分组'
-          ? `domain="${newDomain}" AND batch="${newBatch}"`
-          : `domain="${newDomain}"${newRole ? ` AND role="${newRole}"` : ''}`;
-
     const created = addHostGroup({
-      name: newName.trim(),
+      name: newName.trim() || `标签分组-${Date.now().toString().slice(-3)}`,
       kind: newKind,
-      domain: newDomain,
-      ruleExpr,
-      batchMatch: newKind === '发布批次分组' ? newBatch : undefined,
-      roleMatch: newKind === '动态规则分组' && newRole ? newRole : undefined,
-      manualIps: newManualIps,
-      description: newDesc.trim() || '自定义主机资产与部署批次分组',
+      domain: '全平台',
+      ruleExpr: builtRuleExpr,
+      roleMatch: newRoleTag || undefined,
+      manualIps: newKind === '静态人工分组' ? newManualIps : [],
+      description: newDesc.trim(),
     });
     setSelectedId(created.id);
-    setNewName('');
     setCreateOpen(false);
+    setNewName('');
     onToast(
       `已创建资产分组「${created.name}」`,
-      `实时匹配 ${previewHosts.length} 台 CMDB 主机，可直接用于分批安装组件`,
+      `分组标识 ${created.id} · 当前实时匹配 ${previewHosts.length} 台主机`,
     );
   };
 
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="CMDB / 资产分组（动态规则与发布分批边界）"
-        title="主机分组与发布批次编排"
-        description="按业务域、发布批次（第 1 批灰度 / 第 2 批主力）或节点角色自动聚合 CMDB 主机，为下游组件分批安装、配置分发和监控策略提供稳定目标集"
+        eyebrow="CMDB / 资产分组"
+        title="主机分组与标签动态视图"
+        description="基于主机标签过滤表达式或静态集合提供可复用的主机分组视图，仅暴露只读分组查询契约 (GroupRef)，不耦合具体部署流程"
         action="新建资产分组"
         onAction={() => {
           setNewManualIps(hosts.slice(0, 2).map((h) => h.ip));
@@ -159,24 +160,17 @@ const CmdbGroupListPage: React.FC<{
           {
             label: '资产分组总数',
             value: `${hostGroups.length} 个`,
-            note: `含发布批次组 ${hostGroups.filter((g) => g.kind === '发布批次分组').length} 个`,
+            note: `动态规则组 ${hostGroups.filter((g) => g.kind === '动态规则分组').length} 个`,
           },
           {
-            label: '已纳管入组主机',
+            label: '分组命中主机',
             value: `${coveredIpSet.size} / ${hosts.length} 台`,
-            note: `分组覆盖率 ${Math.round((coveredIpSet.size / Math.max(1, hosts.length)) * 100)}%`,
             tone: 'ok',
           },
           {
-            label: '未入组/空闲池机器',
-            value: `${Math.max(0, hosts.length - coveredIpSet.size)} 台`,
-            note: '在业务域分批划转后自动进入对应批次组',
-            tone: hosts.length - coveredIpSet.size > 0 ? 'warn' : 'ok',
-          },
-          {
-            label: '当前选中组主机',
+            label: '当前选中组成员',
             value: `${activeEntry?.matched.length ?? 0} 台`,
-            note: '支持一键整组安装软件组件或采集器',
+            note: activeEntry ? `GroupRef: ${activeEntry.group.id}` : '',
           },
         ]}
       />
@@ -185,92 +179,74 @@ const CmdbGroupListPage: React.FC<{
         rightRail={
           activeEntry ? (
             <SideRailPanel
-              title="组内实时匹配主机"
+              title="分组定义与命中成员"
               extra={
-                <StatusBadge tone={activeEntry.matched.length > 0 ? 'ok' : 'warn'}>
-                  {activeEntry.matched.length} 台命中
+                <StatusBadge tone={activeEntry.matched.length > 0 ? 'ok' : 'idle'}>
+                  {activeEntry.matched.length} 台成员
                 </StatusBadge>
               }
             >
-              <h3 className="text-[15px] font-bold mb-1">{activeEntry.group.name}</h3>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <h3 className="text-[14.5px] font-bold m-0">{activeEntry.group.name}</h3>
+                <code className="mono text-[11px] text-[var(--text-muted)]">
+                  {activeEntry.group.id}
+                </code>
+              </div>
               <p className="text-[12px] text-[var(--text-secondary)] mt-0 mb-3">
                 {activeEntry.group.description}
               </p>
 
-              <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] mono text-[11.5px] mb-3">
+              <span className="section-micro-label">标签过滤条件表达式</span>
+              <div className="p-2.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] mono text-[11.5px] mb-3">
                 {activeEntry.group.ruleExpr}
               </div>
 
               <span className="section-micro-label">
-                组内主机清单 ({activeEntry.matched.length})
+                实时计算成员列表 ({activeEntry.matched.length})
               </span>
               {activeEntry.matched.length === 0 ? (
-                <div className="p-3 rounded-lg border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
-                  当前暂无主机命中此分组规则；可在「业务域 → 资源归属」将主机分批划入。
+                <div className="p-3 rounded border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
+                  当前暂无主机命中此标签条件。
                 </div>
               ) : (
-                <div className="flex flex-col gap-1.5 max-h-[210px] overflow-y-auto">
+                <div className="flex flex-col gap-1.5 max-h-[260px] overflow-y-auto">
                   {activeEntry.matched.map((h) => (
-                    <div
+                    <button
+                      type="button"
                       key={h.ip}
-                      className="px-2.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] flex items-center justify-between text-[12px]"
+                      onClick={() => {
+                        setActiveHostId(h.id);
+                        onView('cmdbHostDetail');
+                      }}
+                      className="px-2.5 py-2 rounded border border-[var(--border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--primary)] flex items-center justify-between text-left text-[12px] transition-colors"
                     >
                       <div className="min-w-0">
-                        <strong className="block mono truncate">{h.name}</strong>
-                        <small className="text-[11px] text-[var(--text-muted)]">
-                          {h.ip} · 已装 {(h.installedComponents ?? []).length} 个组件
+                        <strong className="block mono truncate text-[var(--text-primary)]">
+                          {h.name}
+                        </strong>
+                        <small className="text-[11px] text-[var(--text-muted)] mono">
+                          {h.ip} · {h.os}
                         </small>
                       </div>
-                      <StatusBadge
-                        tone={h.monitoringStatus === '采集中' ? 'ok' : 'warn'}
-                      >
-                        {h.monitoringStatus ?? '未装采集器'}
-                      </StatusBadge>
-                    </div>
+                      <StatusBadge tone={h.tone}>{h.status}</StatusBadge>
+                    </button>
                   ))}
                 </div>
               )}
 
-              <div className="flex flex-col gap-2 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
-                  disabled={activeEntry.matched.length === 0}
-                  onClick={() => {
-                    setWorkflowTargetIps(activeEntry.matched.map((h) => h.ip));
-                    onView('components');
-                  }}
-                >
-                  <Package size={14} />
-                  <span>对此分组批量安装组件 / 采集器</span>
-                </button>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={activeEntry.matched.length === 0}
-                    onClick={() => {
-                      setWorkflowTargetIps(activeEntry.matched.map((h) => h.ip));
-                      onView('adhoc');
-                    }}
-                  >
-                    <Play size={13} />
-                    <span>整组跑命令</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={activeEntry.matched.length === 0}
-                    onClick={() => {
-                      setWorkflowTargetIps(activeEntry.matched.map((h) => h.ip));
-                      onView('filedist');
-                    }}
-                  >
-                    <FolderUp size={13} />
-                    <span>整组分发配置</span>
-                  </button>
-                </div>
-              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-wide mt-3"
+                onClick={() =>
+                  onToast(
+                    '已复制分组引用标识 (GroupRef)',
+                    `${activeEntry.group.id} (${activeEntry.group.name})，可供下游子系统通过只读契约按需引用`,
+                  )
+                }
+              >
+                <Copy size={13} />
+                <span>复制只读分组引用 ID ({activeEntry.group.id})</span>
+              </button>
             </SideRailPanel>
           ) : undefined
         }
@@ -279,8 +255,8 @@ const CmdbGroupListPage: React.FC<{
           <SearchToolbar
             query={query}
             onQueryChange={setQuery}
-            placeholder="搜索分组名称、所属业务域或匹配表达式"
-            filterOptions={['全部类型', '发布批次分组', '动态规则分组', '静态人工分组']}
+            placeholder="搜索分组名称或标签过滤条件表达式"
+            filterOptions={['全部类型', '动态规则分组', '静态人工分组']}
             filterValue={kindFilter}
             onFilterChange={setKindFilter}
             onReset={() => {
@@ -293,11 +269,11 @@ const CmdbGroupListPage: React.FC<{
             <thead>
               <tr>
                 <th>分组名称</th>
-                <th>分组类型</th>
-                <th>所属业务域</th>
-                <th>动态匹配规则</th>
-                <th>实时命中主机</th>
-                <th className="text-right">下游联动操作</th>
+                <th>分组模式</th>
+                <th>标签过滤条件</th>
+                <th>实时成员数</th>
+                <th>说明</th>
+                <th className="text-right">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -312,50 +288,41 @@ const CmdbGroupListPage: React.FC<{
                       <span className="record-badge-icon">
                         <Layers size={14} />
                       </span>
-                      <strong>{group.name}</strong>
+                      <div>
+                        <strong>{group.name}</strong>
+                        <small className="block mono text-[11px] text-[var(--text-muted)]">
+                          {group.id}
+                        </small>
+                      </div>
                     </div>
                   </td>
                   <td>
                     <StatusBadge
-                      tone={group.kind === '发布批次分组' ? 'run' : 'ok'}
+                      tone={group.kind === '动态规则分组' ? 'ok' : 'idle'}
                     >
                       {group.kind}
                     </StatusBadge>
                   </td>
-                  <td>{group.domain}</td>
                   <td className="mono text-[12px] text-[var(--text-secondary)]">
                     {group.ruleExpr}
                   </td>
                   <td className="tabular font-semibold text-[var(--primary)]">
                     {matched.length} 台
                   </td>
+                  <td className="text-[12px] text-[var(--text-secondary)] max-w-[240px] truncate">
+                    {group.description}
+                  </td>
                   <td className="text-right">
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        disabled={matched.length === 0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setWorkflowTargetIps(matched.map((h) => h.ip));
-                          onView('components');
-                        }}
-                      >
-                        按组部署组件
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        disabled={matched.length === 0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setWorkflowTargetIps(matched.map((h) => h.ip));
-                          onView('adhoc');
-                        }}
-                      >
-                        跑巡检
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedId(group.id);
+                      }}
+                    >
+                      查看成员
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -367,8 +334,8 @@ const CmdbGroupListPage: React.FC<{
       <AppModal
         visible={createOpen}
         size="md"
-        title="新建主机资产与发布批次分组"
-        subtitle="创建后自动根据规则实时聚合 CMDB 主机，可直接作为组件安装与灰度部署的目标批次"
+        title="新建 CMDB 主机分组"
+        subtitle="持久化标签过滤条件表达式，成员列表根据主机当前标签实时计算"
         onCancel={() => setCreateOpen(false)}
         footer={
           <>
@@ -376,7 +343,7 @@ const CmdbGroupListPage: React.FC<{
               取消
             </button>
             <button type="submit" form="create-cmdb-group-form" className="btn btn-primary">
-              保存分组（预计命中 {previewHosts.length} 台）
+              保存分组（命中 {previewHosts.length} 台）
             </button>
           </>
         }
@@ -388,7 +355,7 @@ const CmdbGroupListPage: React.FC<{
               <input
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="例如：会员中心 · 第 1 批灰度组"
+                placeholder="例如：生产环境 Ubuntu 节点组"
               />
             </label>
             <label className="form-field m-0">
@@ -396,51 +363,49 @@ const CmdbGroupListPage: React.FC<{
               <select
                 value={newKind}
                 onChange={(e) =>
-                  setNewKind(e.target.value as OpsHostGroupRecord['kind'])
+                  setNewKind(e.target.value as '动态规则分组' | '静态人工分组')
                 }
               >
-                <option value="发布批次分组">发布批次分组（按业务域+批次）</option>
-                <option value="动态规则分组">动态规则分组（按业务域+角色）</option>
+                <option value="动态规则分组">动态规则分组（按主机标签表达式）</option>
                 <option value="静态人工分组">静态人工勾选分组</option>
               </select>
             </label>
           </div>
 
-          {newKind !== '静态人工分组' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {newKind === '动态规则分组' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="form-field m-0">
-                <span>所属业务域</span>
-                <select value={newDomain} onChange={(e) => setNewDomain(e.target.value)}>
-                  <option value="订单中心">订单中心</option>
-                  <option value="会员中心">会员中心</option>
-                  <option value="商品中心">商品中心</option>
-                  <option value="全平台">全平台跨域</option>
+                <span>标签 env</span>
+                <select value={newEnvTag} onChange={(e) => setNewEnvTag(e.target.value)}>
+                  <option value="">不限</option>
+                  <option value="prod">prod</option>
+                  <option value="test">test</option>
+                  <option value="common">common</option>
                 </select>
               </label>
-              {newKind === '发布批次分组' ? (
-                <label className="form-field m-0">
-                  <span>匹配发布批次标签</span>
-                  <select value={newBatch} onChange={(e) => setNewBatch(e.target.value)}>
-                    <option value="第 1 批 · 灰度先行">第 1 批 · 灰度先行</option>
-                    <option value="第 2 批 · 生产主力">第 2 批 · 生产主力</option>
-                    <option value="第 3 批 · 灾备保底">第 3 批 · 灾备保底</option>
-                  </select>
-                </label>
-              ) : (
-                <label className="form-field m-0">
-                  <span>匹配角色 (选填)</span>
-                  <select value={newRole} onChange={(e) => setNewRole(e.target.value)}>
-                    <option value="">不限角色</option>
-                    <option value="api">api</option>
-                    <option value="worker">worker</option>
-                    <option value="web">web</option>
-                    <option value="db">db</option>
-                  </select>
-                </label>
-              )}
+              <label className="form-field m-0">
+                <span>标签 os_family</span>
+                <select value={newOsTag} onChange={(e) => setNewOsTag(e.target.value)}>
+                  <option value="">不限</option>
+                  <option value="rocky-9">rocky-9</option>
+                  <option value="ubuntu-24">ubuntu-24</option>
+                  <option value="debian-12">debian-12</option>
+                </select>
+              </label>
+              <label className="form-field m-0">
+                <span>标签 role</span>
+                <select value={newRoleTag} onChange={(e) => setNewRoleTag(e.target.value)}>
+                  <option value="">不限</option>
+                  <option value="gateway">gateway</option>
+                  <option value="api">api</option>
+                  <option value="cache">cache</option>
+                  <option value="db">db</option>
+                  <option value="compute">compute</option>
+                </select>
+              </label>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[180px] overflow-y-auto p-2 rounded-lg border border-[var(--border)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[180px] overflow-y-auto p-2 rounded border border-[var(--border)]">
               {hosts.map((h) => (
                 <label key={h.ip} className="flex items-center gap-2 text-[12px] cursor-pointer">
                   <input
@@ -462,21 +427,20 @@ const CmdbGroupListPage: React.FC<{
           )}
 
           <label className="form-field m-0">
-            <span>分组职责说明</span>
+            <span>分组说明</span>
             <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} />
           </label>
 
-          <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[12px] flex items-center gap-2">
-            <Server size={14} className="text-[var(--primary)]" />
-            <span>
-              实时预览命中主机：
-              <strong className="ml-1">{previewHosts.length} 台</strong>
-              {previewHosts.length > 0 && (
-                <span className="mono ml-1 text-[var(--text-muted)]">
-                  ({previewHosts.slice(0, 4).map((h) => h.name).join(', ')})
-                </span>
-              )}
+          <div className="p-2.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[12px] flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5">
+              <Server size={14} className="text-[var(--primary)]" />
+              <span>
+                实时预览命中：<strong className="ml-0.5">{previewHosts.length} 台</strong>
+              </span>
             </span>
+            <code className="mono text-[11.5px] text-[var(--text-secondary)]">
+              {builtRuleExpr}
+            </code>
           </div>
         </form>
       </AppModal>

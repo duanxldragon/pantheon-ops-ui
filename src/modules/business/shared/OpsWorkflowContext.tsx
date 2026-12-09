@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import type { Tone } from '../../../core/router/types';
 
-export type HostLifecycleStatus = '在线' | '待分配' | '异常' | '维护中';
+export type HostLifecycleStatus = '在线' | '离线' | '异常' | '维护中' | '待分配';
 export type HostMonitoringStatus = '采集中' | '未装采集器' | '采集异常';
 
 export interface OpsHostAsset {
@@ -47,7 +47,7 @@ export interface OpsCredentialRecord {
   kind: CredentialKind;
   username: string;
   scope: string;
-  source: '手动创建' | 'CMDB 批量纳管沉淀';
+  source: '手动创建' | '密钥轮换同步' | 'CMDB 批量纳管沉淀';
   lastVerified: string;
   expiresDays: number;
   status: '可用' | '即将过期' | '验证失败';
@@ -274,11 +274,10 @@ const INITIAL_HOSTS: OpsHostAsset[] = [
     installedComponents: ['otel-obs-agent', 'jdk-21', 'nginx-gateway', 'order-api'],
     monitoringStatus: '采集中',
     labels: {
-      environment: 'prod',
-      biz_domain: 'order',
-      service_role: 'api',
-      deploy_batch: 'batch-1',
-      owner: '订单研发组',
+      env: 'prod',
+      os_family: 'rocky-9',
+      role: 'api',
+      zone: 'sh-az1',
     },
     cpuCores: 8,
     memGb: 32,
@@ -309,11 +308,10 @@ const INITIAL_HOSTS: OpsHostAsset[] = [
     installedComponents: ['otel-obs-agent', 'jdk-21', 'order-api'],
     monitoringStatus: '采集异常',
     labels: {
-      environment: 'prod',
-      biz_domain: 'order',
-      service_role: 'api',
-      deploy_batch: 'batch-2',
-      owner: '订单研发组',
+      env: 'prod',
+      os_family: 'rocky-9',
+      role: 'api',
+      zone: 'sh-az2',
     },
     cpuCores: 8,
     memGb: 32,
@@ -344,11 +342,10 @@ const INITIAL_HOSTS: OpsHostAsset[] = [
     installedComponents: ['otel-obs-agent', 'jdk-21', 'redis-server'],
     monitoringStatus: '采集中',
     labels: {
-      environment: 'prod',
-      biz_domain: 'order',
-      service_role: 'worker',
-      deploy_batch: 'batch-2',
-      owner: '订单研发组',
+      env: 'prod',
+      os_family: 'ubuntu-24',
+      role: 'cache',
+      zone: 'sh-az1',
     },
     cpuCores: 16,
     memGb: 64,
@@ -379,11 +376,10 @@ const INITIAL_HOSTS: OpsHostAsset[] = [
     installedComponents: ['otel-obs-agent', 'mysql-server'],
     monitoringStatus: '采集中',
     labels: {
-      environment: 'prod',
-      biz_domain: 'order',
-      service_role: 'db',
-      deploy_batch: 'stateful',
-      owner: 'DBA 团队',
+      env: 'prod',
+      os_family: 'debian-12',
+      role: 'db',
+      zone: 'sh-az1',
     },
     cpuCores: 16,
     memGb: 128,
@@ -401,48 +397,46 @@ const INITIAL_HOSTS: OpsHostAsset[] = [
     alert: '',
   },
   {
-    id: 'host-idle-pool-01',
-    name: 'pool-node-10-24-9-41',
+    id: 'host-infra-gw-01',
+    name: 'infra-gateway-01',
     ip: '10.24.9.41',
     sshPort: 22,
-    sshUser: 'root',
-    credentialName: 'init-delivery-batch-pass',
-    env: '未分配资源池',
-    domain: '待分配空闲机',
-    role: 'unassigned',
-    batchGroup: '未分批',
-    installedComponents: [],
-    monitoringStatus: '未装采集器',
-    labels: { lifecycle: 'idle-pool' },
+    sshUser: 'ops',
+    credentialName: 'infra-ssh-key',
+    env: '生产环境',
+    domain: '未关联',
+    role: 'gateway',
+    installedComponents: ['otel-obs-agent', 'nginx-gateway'],
+    monitoringStatus: '采集中',
+    labels: { env: 'prod', os_family: 'rocky-9', role: 'gateway', zone: 'sh-az1' },
     cpuCores: 8,
     memGb: 32,
     diskGb: 500,
-    cpuPct: 4,
-    memPct: 11,
-    diskPct: 12,
+    cpuPct: 24,
+    memPct: 38,
+    diskPct: 22,
     os: 'Rocky Linux 9.4',
     kernel: '5.14.0-427.el9',
-    status: '待分配',
-    tone: 'warn',
-    seen: '1 分钟前',
-    owner: '资源池管理员',
-    boundServices: [],
+    status: '在线',
+    tone: 'ok',
+    seen: '10 秒前',
+    owner: '基础架构组',
+    boundServices: ['nginx-gateway'],
     alert: '',
   },
   {
-    id: 'host-idle-pool-02',
-    name: 'pool-node-10-24-9-42',
+    id: 'host-vm-pool-02',
+    name: 'vm-compute-02',
     ip: '10.24.9.42',
     sshPort: 22,
     sshUser: 'root',
-    credentialName: 'init-delivery-batch-pass',
-    env: '未分配资源池',
-    domain: '待分配空闲机',
-    role: 'unassigned',
-    batchGroup: '未分批',
+    credentialName: 'infra-ssh-key',
+    env: '通用环境',
+    domain: '未关联',
+    role: 'compute',
     installedComponents: [],
     monitoringStatus: '未装采集器',
-    labels: { lifecycle: 'idle-pool' },
+    labels: { env: 'common', os_family: 'rocky-9', role: 'compute', zone: 'sh-az2' },
     cpuCores: 8,
     memGb: 32,
     diskGb: 500,
@@ -451,10 +445,10 @@ const INITIAL_HOSTS: OpsHostAsset[] = [
     diskPct: 12,
     os: 'Rocky Linux 9.4',
     kernel: '5.14.0-427.el9',
-    status: '待分配',
-    tone: 'warn',
+    status: '在线',
+    tone: 'ok',
     seen: '1 分钟前',
-    owner: '资源池管理员',
+    owner: '基础设施管理员',
     boundServices: [],
     alert: '',
   },
@@ -472,10 +466,10 @@ const INITIAL_HOSTS: OpsHostAsset[] = [
     installedComponents: ['otel-obs-agent'],
     monitoringStatus: '采集中',
     labels: {
-      environment: 'test',
-      biz_domain: 'member',
-      service_role: 'worker',
-      deploy_batch: 'batch-1',
+      env: 'test',
+      os_family: 'rocky-9',
+      role: 'worker',
+      zone: 'sh-az1',
     },
     cpuCores: 4,
     memGb: 16,
@@ -509,13 +503,13 @@ const INITIAL_CREDENTIALS: OpsCredentialRecord[] = [
   },
   {
     id: 'cred-2',
-    name: 'init-delivery-batch-pass',
-    kind: 'SSH 密码',
-    username: 'root',
-    scope: '资源池新交付主机（初始纳管）',
-    source: 'CMDB 批量纳管沉淀',
+    name: 'infra-ssh-key',
+    kind: 'SSH 私钥',
+    username: 'ops',
+    scope: '通用虚拟机与接入网关节点',
+    source: '密钥轮换同步',
     lastVerified: '1 分钟前',
-    expiresDays: 30,
+    expiresDays: 90,
     status: '可用',
     tone: 'ok',
   },
@@ -545,10 +539,10 @@ const INITIAL_CREDENTIALS: OpsCredentialRecord[] = [
   },
   {
     id: 'cred-5',
-    name: 'harbor-prod-pull',
-    kind: 'Harbor 镜像仓',
-    username: 'robot$pantheon-prod',
-    scope: '全平台生产环境',
+    name: 'vm-agent-bootstrap-token',
+    kind: 'Agent Token',
+    username: 'pantheon-agent',
+    scope: '虚拟机软件组件与采集器接入',
     source: '手动创建',
     lastVerified: '25 分钟前',
     expiresDays: 240,
@@ -558,6 +552,20 @@ const INITIAL_CREDENTIALS: OpsCredentialRecord[] = [
 ];
 
 const INITIAL_SERVICE_INSTANCES: OpsServiceInstanceRecord[] = [
+  {
+    id: 'inst-gw-vm-01',
+    serviceName: 'nginx-gateway',
+    appName: '订单应用',
+    domain: '公共接入层',
+    carrier: '主机进程 (VM)',
+    hostOrPod: 'infra-gateway-01',
+    endpoint: '10.24.9.41:443',
+    env: '生产环境',
+    version: '1.26.2',
+    baselineVersion: '1.26.2',
+    status: '健康',
+    tone: 'ok',
+  },
   {
     id: 'inst-order-vm-01',
     serviceName: 'order-api',
@@ -587,20 +595,6 @@ const INITIAL_SERVICE_INSTANCES: OpsServiceInstanceRecord[] = [
     tone: 'danger',
   },
   {
-    id: 'inst-order-k8s-01',
-    serviceName: 'order-api',
-    appName: '订单应用',
-    domain: '订单中心',
-    carrier: 'Kubernetes Pod',
-    hostOrPod: 'prod-k3s/order-api-6d8f-a12c',
-    endpoint: '10.244.1.18:8080',
-    env: '生产环境',
-    version: 'v4.12.0',
-    baselineVersion: 'v4.12.0',
-    status: '健康',
-    tone: 'ok',
-  },
-  {
     id: 'inst-pay-vm-01',
     serviceName: 'payment-service',
     appName: '支付应用',
@@ -615,18 +609,32 @@ const INITIAL_SERVICE_INSTANCES: OpsServiceInstanceRecord[] = [
     tone: 'warn',
   },
   {
-    id: 'inst-pay-k8s-01',
-    serviceName: 'payment-service',
-    appName: '支付应用',
+    id: 'inst-redis-vm-01',
+    serviceName: 'redis-cache',
+    appName: '订单应用',
     domain: '订单中心',
-    carrier: 'Kubernetes Pod',
-    hostOrPod: 'prod-k3s/payment-service-7d9f-x8p2k',
-    endpoint: '10.244.1.53:8080',
+    carrier: '主机进程 (VM)',
+    hostOrPod: 'ops-prod-03',
+    endpoint: '10.24.6.23:6379',
     env: '生产环境',
-    version: 'v2.7.1',
-    baselineVersion: 'v2.7.1',
-    status: '异常',
-    tone: 'danger',
+    version: '7.4.1',
+    baselineVersion: '7.4.1',
+    status: '健康',
+    tone: 'ok',
+  },
+  {
+    id: 'inst-mysql-vm-01',
+    serviceName: 'mysql-order',
+    appName: '订单应用',
+    domain: '订单中心',
+    carrier: '主机进程 (VM)',
+    hostOrPod: 'mysql-order-01',
+    endpoint: '10.24.8.10:3306',
+    env: '生产环境',
+    version: '8.4.3',
+    baselineVersion: '8.4.3',
+    status: '健康',
+    tone: 'ok',
   },
 ];
 
@@ -752,8 +760,8 @@ const INITIAL_DEPLOY_JOBS: OpsDeployJobRecord[] = [
     targetVer: 'v4.12.0',
     domain: '订单中心',
     env: '生产环境 (prod)',
-    template: '标准分批滚动发布 v4',
-    strategy: '分批滚动 (第1批灰度 → 第2批主力)',
+    template: '主机进程滚动升级模板 v4',
+    strategy: '串行滚动 (每次 1 台主机)',
     credentialName: 'prod-deploy-key',
     targetIps: ['10.24.6.21', '10.24.6.22', '10.24.6.23'],
     status: '部分失败',
@@ -770,14 +778,14 @@ const INITIAL_DEPLOY_JOBS: OpsDeployJobRecord[] = [
     targetVer: 'v2.7.1',
     domain: '订单中心',
     env: '生产环境 (prod)',
-    template: '金丝雀灰度发布 v2',
-    strategy: '第 1 批灰度 10% 先行',
+    template: '单机先行验证模板 v2',
+    strategy: '单机先行验证 (1 台)',
     credentialName: 'prod-deploy-key',
     targetIps: ['10.24.6.21'],
     status: '待审批',
     createdAt: '13:48',
     duration: '等待门禁',
-    note: '对齐 VM 与 K8s 版本漂移，待发布负责人审批后触发执行。',
+    note: '升级 ops-prod-01 上 payment-service systemd 二进制至 v2.7.1，消除主机实例版本漂移。',
   },
   {
     id: '1840',
@@ -801,34 +809,32 @@ const INITIAL_DEPLOY_JOBS: OpsDeployJobRecord[] = [
 
 const INITIAL_HOST_GROUPS: OpsHostGroupRecord[] = [
   {
-    id: 'grp-batch-1',
-    name: '订单中心 · 第 1 批灰度先行组',
-    kind: '发布批次分组',
-    domain: '订单中心',
-    ruleExpr: 'domain="订单中心" AND batch="第 1 批 · 灰度先行"',
-    batchMatch: '第 1 批 · 灰度先行',
+    id: 'grp-rocky-prod',
+    name: '生产环境 Rocky Linux 主机组',
+    kind: '动态规则分组',
+    domain: '全平台',
+    ruleExpr: 'env="prod" AND os_family="rocky-9"',
     manualIps: [],
-    description: '所有新组件升级与服务发版必须先在此分组完成金丝雀浸泡验证。',
-  },
-  {
-    id: 'grp-batch-2',
-    name: '订单中心 · 第 2 批生产主力组',
-    kind: '发布批次分组',
-    domain: '订单中心',
-    ruleExpr: 'domain="订单中心" AND batch="第 2 批 · 生产主力"',
-    batchMatch: '第 2 批 · 生产主力',
-    manualIps: [],
-    description: '承载核心交易大流量，待第 1 批验证无严重告警后按批次滚动部署。',
+    description: '基于主机 OS 与环境标签动态聚合，供基线加固、配置下发与监控采集按需引用。',
   },
   {
     id: 'grp-db-stateful',
-    name: '核心有状态数据库主机组',
+    name: '有状态存储与缓存主机组',
     kind: '动态规则分组',
-    domain: '订单中心',
-    ruleExpr: 'role="db"',
+    domain: '全平台',
+    ruleExpr: 'role IN ("db", "cache")',
     roleMatch: 'db',
     manualIps: [],
-    description: '绑定 DBA Sudo 专有凭据与慢查询/连接池专项监控策略。',
+    description: '聚合 MySQL / Redis 等有状态虚拟机节点，与业务域归属解耦。',
+  },
+  {
+    id: 'grp-az1-gateway',
+    name: '华东 AZ1 接入网关静态集合',
+    kind: '静态人工分组',
+    domain: '全平台',
+    ruleExpr: '静态成员列表 (2 台)',
+    manualIps: ['10.24.9.41', '10.24.6.21'],
+    description: '跨业务域人工固定的边缘与网关主机集合。',
   },
 ];
 
@@ -884,17 +890,15 @@ const INITIAL_DATA_SOURCES: OpsObservabilityDataSource[] = [
 ];
 
 function normalizeHost(h: OpsHostAsset): OpsHostAsset {
-  const isIdle = h.domain === '待分配空闲机' || h.status === '待分配';
+  const isUnbound = !h.domain || h.domain === '未关联' || h.domain === '待分配空闲机';
   return {
     ...h,
-    batchGroup: h.batchGroup ?? (isIdle ? '未分批' : '第 1 批 · 灰度先行'),
+    domain: isUnbound ? '未关联' : h.domain,
     installedComponents: h.installedComponents ?? [],
     monitoringStatus: h.monitoringStatus ?? '未装采集器',
     labels: h.labels ?? {
-      environment: isIdle ? 'pool' : 'prod',
-      biz_domain: h.domain,
-      service_role: h.role,
-      owner: h.owner,
+      env: h.env === '生产环境' ? 'prod' : h.env === '测试环境' ? 'test' : 'common',
+      role: h.role || 'compute',
     },
   };
 }
@@ -1037,7 +1041,6 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
     },
   ) => {
     const ipSet = new Set(ips);
-    const batchLabel = target.batchGroup || '第 1 批 · 灰度先行';
     setHosts((prev) =>
       prev.map((h) =>
         ipSet.has(h.ip)
@@ -1045,24 +1048,8 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
               ...h,
               domain: target.domain,
               env: target.env,
-              role: target.role,
+              role: target.role || h.role,
               owner: target.owner,
-              batchGroup: batchLabel,
-              labels: {
-                ...(h.labels ?? {}),
-                environment:
-                  target.env === '生产环境'
-                    ? 'prod'
-                    : target.env === '预发环境'
-                      ? 'staging'
-                      : 'test',
-                biz_domain: target.domain,
-                service_role: target.role,
-                deploy_batch: batchLabel.includes('2') ? 'batch-2' : 'batch-1',
-                owner: target.owner,
-              },
-              status: h.status === '待分配' ? '在线' : h.status,
-              tone: h.status === '待分配' ? 'ok' : h.tone,
             }
           : h,
       ),
@@ -1083,13 +1070,7 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
         h.ip === ip
           ? {
               ...h,
-              domain: '待分配空闲机',
-              env: '未分配资源池',
-              role: 'unassigned',
-              batchGroup: '未分批',
-              owner: '资源池管理员',
-              status: '待分配',
-              tone: 'warn',
+              domain: '未关联',
             }
           : h,
       ),

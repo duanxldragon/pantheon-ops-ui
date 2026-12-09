@@ -26,10 +26,10 @@ const BizScopeList: React.FC<{
   } = useOpsWorkflow();
 
   const [domainList, setDomainList] = useState([
-    { name: '订单中心', desc: '核心交易域', owner: '王晨', res: 28, svc: 6, risk: 1, health: '95%', note: '生产分 2 批滚动 · 支持按批次部署组件' },
-    { name: '会员中心', desc: '用户与权益', owner: '李明', res: 16, svc: 4, risk: 0, health: '100%', note: '环境版本一致' },
-    { name: '商品中心', desc: '商品与库存', owner: '王晨', res: 21, svc: 5, risk: 0, health: '99%', note: '环境版本一致' },
-    { name: '履约中心', desc: '物流与履约', owner: '李明', res: 19, svc: 4, risk: 1, health: '93%', note: '生产副本容量低于测试环境' },
+    { name: '订单中心', desc: '核心交易域', owner: '王晨', res: 4, svc: 4, risk: 0, health: '启用', note: '责任边界与数据范围正常生效' },
+    { name: '会员中心', desc: '用户与权益', owner: '李明', res: 1, svc: 2, risk: 0, health: '启用', note: '责任边界与数据范围正常生效' },
+    { name: '商品中心', desc: '商品与库存', owner: '王晨', res: 3, svc: 3, risk: 0, health: '启用', note: '责任边界与数据范围正常生效' },
+    { name: '履约中心', desc: '物流与履约', owner: '李明', res: 2, svc: 2, risk: 0, health: '启用', note: '责任边界与数据范围正常生效' },
   ]);
 
   const liveDomainMetrics = useMemo(() => {
@@ -101,9 +101,9 @@ const BizScopeList: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="业务域 / 总览"
-        title="业务域与环境全景"
-        description="从业务边界查看服务、资源、环境差异和交付状态"
+        eyebrow="业务域 / 业务域台账"
+        title="业务域与责任边界"
+        description="维护组织业务域编码、负责人与环境定义；通过松耦合资源引用按需关联 CMDB 主机，作为权限范围与审计信任边界"
         action="创建业务域"
         onAction={() => setCreateOpen(true)}
         onSecondaryAction={(msg) => onToast(msg, '业务域')}
@@ -186,30 +186,22 @@ const BizScopeList: React.FC<{
                   {d.risk > 0 ? `${d.risk} 风险` : '健康'}
                 </StatusBadge>
               </div>
-              <div className="grid grid-cols-4 gap-2 p-3 rounded-lg bg-[#f8fafc] border border-[#edf1f6] mb-3 tabular">
+              <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-[#f8fafc] border border-[#edf1f6] mb-3 tabular">
                 <div>
                   <strong className="block text-[16px]">
                     {liveDomainMetrics[d.name]?.hostIps.length ?? d.res}
                   </strong>
-                  <small className="text-[12px] text-[#667085]">
-                    受管主机 ({liveDomainMetrics[d.name]?.batch1 ?? 0}灰/{liveDomainMetrics[d.name]?.batch2 ?? 0}主)
-                  </small>
+                  <small className="text-[12px] text-[#667085]">已关联主机 (引用)</small>
                 </div>
                 <div>
                   <strong className="block text-[16px]">
                     {liveDomainMetrics[d.name]?.svcs || d.svc}
                   </strong>
-                  <small className="text-[12px] text-[#667085]">运行实例</small>
+                  <small className="text-[12px] text-[#667085]">关联主机实例</small>
                 </div>
                 <div>
-                  <strong className="block text-[16px]">
-                    {liveDomainMetrics[d.name]?.monitored ?? 0} / {liveDomainMetrics[d.name]?.hostIps.length ?? 0}
-                  </strong>
-                  <small className="text-[12px] text-[#667085]">监控采集覆盖</small>
-                </div>
-                <div>
-                  <strong className="block text-[16px]">{d.health}</strong>
-                  <small className="text-[12px] text-[#667085]">SLO 健康</small>
+                  <strong className="block text-[16px]">dev / test / prod</strong>
+                  <small className="text-[12px] text-[#667085]">启用环境</small>
                 </div>
               </div>
               <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[#edf1f6]">
@@ -231,35 +223,7 @@ const BizScopeList: React.FC<{
                     onClick={() => onView('ownership')}
                   >
                     <Layers size={12} />
-                    <span>分批划入主机</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      const ips = liveDomainMetrics[d.name]?.hostIps ?? [];
-                      if (ips.length > 0) setWorkflowTargetIps(ips);
-                      onView('components');
-                    }}
-                  >
-                    <Package size={12} />
-                    <span>部署组件</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      const ips = liveDomainMetrics[d.name]?.hostIps ?? [];
-                      setObservabilityFocus((prev) => ({
-                        ...prev,
-                        domain: d.name,
-                        hostIp: ips[0] || prev.hostIp,
-                      }));
-                      onView('observability');
-                    }}
-                  >
-                    <Activity size={12} />
-                    <span>域监控 ›</span>
+                    <span>资源归属绑定</span>
                   </button>
                 </div>
               </div>

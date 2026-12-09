@@ -357,7 +357,7 @@ const AdhocExecutionPage: React.FC<{
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <strong className="text-[14.5px]">1. 从 CMDB 选择目标主机与托管凭据</strong>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {['全部', '待分配空闲机', '订单中心', '会员中心'].map((dom) => (
+              {['全部', '未关联', '订单中心', '会员中心'].map((dom) => (
                 <button
                   key={dom}
                   type="button"
@@ -412,7 +412,7 @@ const AdhocExecutionPage: React.FC<{
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="form-field m-0">
               <div className="flex items-center justify-between">
-                <span>执行托管凭据（含 CMDB 批量沉淀）</span>
+                <span>选择执行托管凭据</span>
                 <button
                   type="button"
                   className="text-[11.5px] text-[var(--primary)] inline-flex items-center gap-0.5 hover:underline"
@@ -428,8 +428,7 @@ const AdhocExecutionPage: React.FC<{
               >
                 {credentials.map((c) => (
                   <option key={c.id} value={c.name}>
-                    {c.name} ({c.kind} · {c.username}
-                    {c.source === 'CMDB 批量纳管沉淀' ? ' · CMDB沉淀' : ''})
+                    {c.name} ({c.kind} · {c.username})
                   </option>
                 ))}
               </select>

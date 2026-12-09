@@ -150,9 +150,9 @@ const CredentialListPage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="安装部署 / 部署凭据（只写加密托管库）"
-        title="部署与运维凭据托管中心"
-        description="统一托管 CMDB 批量导入自动沉淀的初始 SSH 账号密码、发布私钥、Sudo 提权票据与 Harbor 镜像仓凭证；严格执行 Write-Only 只写不回显策略"
+        eyebrow="安装部署 / 部署凭据（主机 SSH 与 Agent 密钥保险箱）"
+        title="虚拟机部署凭据托管中心"
+        description="独立托管虚拟机部署与快速命令所需的 SSH 私钥、密码、Sudo 提权票据与 Agent Token；严格执行 Write-Only 只写不回显策略，与 CMDB 资产台账解耦"
         action="新建托管凭据"
         onAction={() => {
           setFormErr(null);
@@ -168,24 +168,17 @@ const CredentialListPage: React.FC<{
           {
             label: '托管凭据总数',
             value: `${credentials.length} 组`,
-            note: '全程信封加密，前端与日志零明文',
+            note: '信封加密，前端与日志零明文回显',
             tone: 'ok',
           },
           {
-            label: 'CMDB 批量纳管沉淀',
-            value: `${cmdbDepositedCount} 组`,
-            note: '来自裸机清单导入自动托管，免重复输入',
+            label: 'SSH 密钥 / 提权凭据',
+            value: `${credentials.filter((c) => c.kind.includes('SSH')).length} 组`,
           },
           {
             label: '30 天内待轮换',
             value: `${expiringCount} 组`,
-            note: expiringCount > 0 ? '建议将初始密码轮换为最小权限密钥' : '均在安全有效期内',
             tone: expiringCount > 0 ? 'warn' : 'ok',
-          },
-          {
-            label: '关联受管主机',
-            value: `${hosts.length} 台`,
-            note: '供快速命令、文件分发与 DAG 部署按名引用',
           },
         ]}
       />
@@ -284,8 +277,8 @@ const CredentialListPage: React.FC<{
           <SearchToolbar
             query={query}
             onQueryChange={setQuery}
-            placeholder="搜索凭据名称、账号或授权业务域作用域"
-            filterOptions={['全部来源', 'CMDB 批量纳管沉淀', '手动创建']}
+            placeholder="搜索凭据名称、登录账号或授权范围"
+            filterOptions={['全部来源', '手动创建', '密钥轮换同步']}
             filterValue={sourceFilter}
             onFilterChange={setSourceFilter}
             onReset={() => {

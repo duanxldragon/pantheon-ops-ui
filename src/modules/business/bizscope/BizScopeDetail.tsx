@@ -90,8 +90,8 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
     [hosts, domainName],
   );
 
-  const idleHosts = useMemo(
-    () => hosts.filter((h) => h.domain === '待分配空闲机' || h.status === '待分配'),
+  const unboundHosts = useMemo(
+    () => hosts.filter((h) => !h.domain || h.domain === '未关联' || h.domain === '待分配空闲机'),
     [hosts],
   );
 
@@ -116,27 +116,24 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
         code: 'prod',
         name: '生产环境 (Production)',
         hostsCount: domainHosts.filter((h) => h.env === '生产环境').length,
-        batches: `第 1 批灰度 (${batch1Count} 台) → 第 2 批主力 (${batch2Count} 台)`,
-        gate: '需生产变更审批 + 金丝雀观察 10m',
-        status: '受控运行',
+        gate: '需生产变更审计上下文',
+        status: '启用',
         tone: 'ok' as const,
       },
       {
         code: 'staging',
-        name: '预发联调环境 (Staging)',
-        hostsCount: domainHosts.filter((h) => h.env === '预发环境').length || 2,
-        batches: '单批同步验证',
-        gate: '自动镜像基线校验',
-        status: '基线一致',
+        name: '预发环境 (Staging)',
+        hostsCount: domainHosts.filter((h) => h.env === '预发环境').length,
+        gate: '标准角色鉴权',
+        status: '启用',
         tone: 'ok' as const,
       },
       {
         code: 'test',
-        name: '集成测试环境 (Testing)',
-        hostsCount: domainHosts.filter((h) => h.env === '测试环境').length || 1,
-        batches: 'CI 持续自动触发',
-        gate: '免审批快速迭代',
-        status: '活跃',
+        name: '测试环境 (Testing)',
+        hostsCount: domainHosts.filter((h) => h.env === '测试环境').length,
+        gate: '开发与测试团队可见',
+        status: '启用',
         tone: 'ok' as const,
       },
     ],
@@ -154,11 +151,10 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
       env: targetEnv,
       role: 'api',
       owner: profile.owner,
-      batchGroup: targetBatch,
     });
     onToast(
-      `已划转 ${pickedIdleIps.length} 台主机至「${domainName}」`,
-      `环境：${targetEnv} · 批次：${targetBatch}`,
+      `已关联 ${pickedIdleIps.length} 台主机至「${domainName}」`,
+      `环境：${targetEnv}（仅写入归属引用快照，不修改 CMDB 硬件标签）`,
     );
     setPickedIdleIps([]);
     setBindModalOpen(false);
@@ -169,7 +165,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
       <BusinessPageHeader
         eyebrow="业务域 / 业务域详情"
         title={`业务域详情 · ${domainName}`}
-        description="集中管理业务域环境矩阵、服务目录摘要与受管主机分批绑定或解绑。"
+        description="维护当前业务域的责任人、环境定义与主机关联快照；解绑主机仅释放归属引用，不影响 CMDB 主机独立运行。"
         extra={
           <div className="head-buttons">
             <button type="button" className="btn" onClick={() => onView('bizscope')}>
@@ -190,24 +186,11 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
             </select>
             <button
               type="button"
-              className="btn"
-              onClick={() => {
-                if (domainHosts.length > 0) {
-                  setWorkflowTargetIps(domainHosts.map((h) => h.ip));
-                }
-                onView('components');
-              }}
-            >
-              <Package size={13} />
-              <span>按域部署组件</span>
-            </button>
-            <button
-              type="button"
               className="btn btn-primary"
               onClick={() => setBindModalOpen(true)}
             >
               <Plus size={13} />
-              <span>从空闲池绑定主机 ({idleHosts.length})</span>
+              <span>关联未绑域主机 ({unboundHosts.length})</span>
             </button>
           </div>
         }
@@ -215,19 +198,18 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
 
       <GovernanceSummaryBar
         metrics={[
-          { label: '归属受管主机', value: `${domainHosts.length} 台`, tone: 'ok' },
+          { label: '已关联 CMDB 主机', value: `${domainHosts.length} 台`, tone: 'ok' },
           {
-            label: '生产灰度 / 主力批次',
-            value: `${batch1Count} 灰 / ${batch2Count} 主`,
+            label: '业务域编码',
+            value: profile.code,
           },
           {
-            label: '关联服务实例',
+            label: '域内主机服务实例',
             value: `${domainInstances.length} 个实例`,
           },
           {
-            label: '监控探针覆盖',
-            value: `${monitoredCount} / ${domainHosts.length} 台`,
-            tone: monitoredCount === domainHosts.length ? 'ok' : 'warn',
+            label: '当前可关联独立主机',
+            value: `${unboundHosts.length} 台`,
           },
         ]}
       />
@@ -251,8 +233,8 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
               <span>{profile.owner}</span>
             </div>
             <div>
-              <span className="block text-[11px] text-[var(--text-muted)]">默认部署凭据</span>
-              <span className="mono">{profile.defaultCred}</span>
+              <span className="block text-[11px] text-[var(--text-muted)]">数据范围状态</span>
+              <span>Active (按域隔离)</span>
             </div>
             <div className="col-span-2 md:col-span-3">
               <span className="block text-[11px] text-[var(--text-muted)]">业务职责边界</span>
@@ -322,7 +304,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
 
       <div className="card mb-3">
         <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-2.5">
-          <span className="text-[13px] font-semibold">下辖环境与灰度分批策略</span>
+          <span className="text-[13px] font-semibold">域内环境矩阵</span>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -347,14 +329,9 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
             },
             {
               key: 'hostsCount',
-              title: '纳管主机',
-              width: '100px',
+              title: '关联主机数',
+              width: '120px',
               render: (r) => <span className="mono">{r.hostsCount} 台</span>,
-            },
-            {
-              key: 'batches',
-              title: '分批拓扑',
-              render: (r) => <span className="text-[12px]">{r.batches}</span>,
             },
             {
               key: 'gate',
@@ -412,28 +389,9 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
             },
             {
               key: 'envBatch',
-              title: '环境与发布批次',
-              width: '230px',
-              render: (r) => (
-                <div className="flex items-center gap-1.5">
-                  <span className="badge badge-neutral">{r.env}</span>
-                  <select
-                    className="select h-7 text-[12px]"
-                    value={r.batchGroup ?? '第 1 批 · 灰度先行'}
-                    onChange={(e) => {
-                      updateHost(r.ip, { batchGroup: e.target.value });
-                      onToast(
-                        '主机发布批次已调整',
-                        `${r.name} 已调整为「${e.target.value}」`,
-                      );
-                    }}
-                  >
-                    <option value="第 1 批 · 灰度先行">第 1 批 · 灰度先行</option>
-                    <option value="第 2 批 · 生产主力">第 2 批 · 生产主力</option>
-                    <option value="独立存储批次">独立存储批次</option>
-                  </select>
-                </div>
-              ),
+              title: '关联环境',
+              width: '140px',
+              render: (r) => <span className="badge badge-neutral">{r.env}</span>,
             },
             {
               key: 'spec',
@@ -508,43 +466,30 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
       <AppModal
         visible={bindModalOpen}
         size="lg"
-        title={`从 CMDB 空闲机池划转绑定主机 → ${domainName}`}
+        title={`关联未绑域 CMDB 主机 → ${domainName}`}
         onCancel={() => setBindModalOpen(false)}
       >
         <form onSubmit={handleBindIdleHosts} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-[12px] font-medium">目标运行环境</span>
-              <select
-                className="select w-full"
-                value={targetEnv}
-                onChange={(e) => setTargetEnv(e.target.value)}
-              >
-                <option value="生产环境">生产环境</option>
-                <option value="预发环境">预发环境</option>
-                <option value="测试环境">测试环境</option>
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[12px] font-medium">默认发布批次</span>
-              <select
-                className="select w-full"
-                value={targetBatch}
-                onChange={(e) => setTargetBatch(e.target.value)}
-              >
-                <option value="第 1 批 · 灰度先行">第 1 批 · 灰度先行</option>
-                <option value="第 2 批 · 生产主力">第 2 批 · 生产主力</option>
-              </select>
-            </label>
-          </div>
+          <label className="block space-y-1">
+            <span className="text-[12px] font-medium">归属运行环境</span>
+            <select
+              className="select w-full"
+              value={targetEnv}
+              onChange={(e) => setTargetEnv(e.target.value)}
+            >
+              <option value="生产环境">生产环境</option>
+              <option value="预发环境">预发环境</option>
+              <option value="测试环境">测试环境</option>
+            </select>
+          </label>
 
           <div className="rounded border border-[var(--border)] max-h-60 overflow-y-auto divide-y divide-[var(--border-subtle)]">
-            {idleHosts.length === 0 ? (
+            {unboundHosts.length === 0 ? (
               <div className="p-4 text-center text-[12px] text-[var(--text-muted)]">
-                当前空闲机池暂无待分配主机，可前往 CMDB 批量导入新交付服务器。
+                当前暂无未关联业务域的主机。
               </div>
             ) : (
-              idleHosts.map((h) => {
+              unboundHosts.map((h) => {
                 const checked = pickedIdleIps.includes(h.ip);
                 return (
                   <label
@@ -590,10 +535,10 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={idleHosts.length === 0}
+              disabled={unboundHosts.length === 0}
             >
               <Link2 size={13} />
-              <span>确认划转绑定 ({pickedIdleIps.length})</span>
+              <span>确认关联 ({pickedIdleIps.length})</span>
             </button>
           </div>
         </form>

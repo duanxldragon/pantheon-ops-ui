@@ -80,7 +80,7 @@ const DataSourceListPage: React.FC<{
       version: 'v2.6.0',
       targetIps: ips,
       domain:
-        first && first.domain !== '待分配空闲机' ? first.domain : '订单中心',
+        first && first.domain !== '未关联' ? first.domain : '订单中心',
       env: '生产环境 (prod)',
       strategy: '全量并发快速安装 + Prometheus 自动注册',
       credentialName:
@@ -295,7 +295,7 @@ const DataSourceListPage: React.FC<{
                               setObservabilityFocus({
                                 mode: 'host',
                                 domain:
-                                  h.domain === '待分配空闲机'
+                                  h.domain === '未关联'
                                     ? '订单中心'
                                     : h.domain,
                                 hostIp: h.ip,

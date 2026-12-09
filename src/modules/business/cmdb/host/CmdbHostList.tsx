@@ -141,7 +141,7 @@ const CmdbHostList: React.FC<{
   } = useOpsWorkflow();
 
   const [poolFilter, setPoolFilter] = useState<'全部' | HostLifecycleStatus>('全部');
-  const [domainFilter, setDomainFilter] = useState<string>('全部业务域');
+  const [domainFilter, setDomainFilter] = useState<string>('全部主机');
   const [query, setQuery] = useState('');
   const [selectedIp, setSelectedIp] = useState<string>(hosts[0]?.ip ?? '10.24.6.21');
   const [checkedIps, setCheckedIps] = useState<string[]>([]);
@@ -158,7 +158,7 @@ const CmdbHostList: React.FC<{
   const [defaultSshUser, setDefaultSshUser] = useState('root');
   const [authKind, setAuthKind] = useState<'SSH 密码' | 'SSH 私钥'>('SSH 密码');
   const [defaultSecretInput, setDefaultSecretInput] = useState('InitPass_Masked_Only');
-  const [autoSaveCred, setAutoSaveCred] = useState(true);
+  const [autoSaveCred, setAutoSaveCred] = useState(false);
   const [depositCredName, setDepositCredName] = useState('cmdb-batch-init-ssh');
   const [landingMode, setLandingMode] = useState<'idle' | 'assign'>('idle');
   const [landingDomain, setLandingDomain] = useState('订单中心');
@@ -191,7 +191,7 @@ const CmdbHostList: React.FC<{
   const counts = useMemo(
     () => ({
       all: hosts.length,
-      idle: hosts.filter((h) => h.status === '待分配').length,
+      unbound: hosts.filter((h) => !h.domain || h.domain === '未关联').length,
       online: hosts.filter((h) => h.status === '在线').length,
       abnormal: hosts.filter((h) => h.status === '异常').length,
       maint: hosts.filter((h) => h.status === '维护中').length,
@@ -200,23 +200,30 @@ const CmdbHostList: React.FC<{
   );
 
   const domainOptions = useMemo(() => {
-    const set = new Set<string>(['订单中心', '会员中心', '待分配空闲机']);
-    hosts.forEach((h) => set.add(h.domain));
-    return ['全部业务域', ...Array.from(set)];
+    const set = new Set<string>(['未关联', '订单中心', '会员中心']);
+    hosts.forEach((h) => set.add(h.domain || '未关联'));
+    return ['全部主机', ...Array.from(set)];
   }, [hosts]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return hosts.filter((h) => {
+      const labelStr = Object.entries(h.labels ?? {})
+        .map(([k, v]) => `${k}=${v}`)
+        .join(' ')
+        .toLowerCase();
       const matchQ =
         !q ||
         h.name.toLowerCase().includes(q) ||
         h.ip.includes(q) ||
         h.domain.toLowerCase().includes(q) ||
         h.os.toLowerCase().includes(q) ||
-        h.credentialName.toLowerCase().includes(q);
+        labelStr.includes(q);
       const matchPool = poolFilter === '全部' || h.status === poolFilter;
-      const matchDomain = domainFilter === '全部业务域' || h.domain === domainFilter;
+      const matchDomain =
+        domainFilter === '全部主机' ||
+        domainFilter === '全部业务域' ||
+        h.domain === domainFilter;
       return matchQ && matchPool && matchDomain;
     });
   }, [hosts, query, poolFilter, domainFilter]);
@@ -376,37 +383,21 @@ const CmdbHostList: React.FC<{
       return;
     }
 
-    const credName = autoSaveCred
-      ? depositCredName.trim() || `cmdb-batch-ssh-${Date.now().toString().slice(-4)}`
-      : 'manual-temp-session';
-
-    if (autoSaveCred) {
-      addCredential({
-        name: credName,
-        kind: authKind,
-        username: readyCandidates[0]?.sshUser || defaultSshUser || 'root',
-        scope:
-          landingMode === 'idle'
-            ? '资源池新交付主机（初始纳管）'
-            : `${landingDomain} / ${landingEnv}`,
-        source: 'CMDB 批量纳管沉淀',
-        lastVerified: '刚刚（批量 SSH 握手通过）',
-        expiresDays: 90,
-        status: '可用',
-        tone: 'ok',
-      });
-    }
-
     const newAssets: OpsHostAsset[] = readyCandidates.map((c) => ({
       id: `host-${c.ip.replace(/\./g, '-')}`,
       name: c.discoveredName,
       ip: c.ip,
       sshPort: c.sshPort,
       sshUser: c.sshUser,
-      credentialName: credName,
-      env: landingMode === 'idle' ? '未分配资源池' : landingEnv,
-      domain: landingMode === 'idle' ? '待分配空闲机' : landingDomain,
-      role: landingMode === 'idle' ? 'unassigned' : 'app',
+      credentialName: 'one-time-probe',
+      env: landingMode === 'idle' ? '通用环境' : landingEnv,
+      domain: landingMode === 'idle' ? '未关联' : landingDomain,
+      role: 'compute',
+      labels: {
+        env: landingMode === 'idle' ? 'common' : 'prod',
+        os_family: c.os.toLowerCase().includes('ubuntu') ? 'ubuntu-24' : 'rocky-9',
+        arch: 'amd64',
+      },
       cpuCores: c.cpuCores,
       memGb: c.memGb,
       diskGb: c.diskGb,
@@ -415,10 +406,10 @@ const CmdbHostList: React.FC<{
       diskPct: 14,
       os: c.os,
       kernel: c.kernel,
-      status: landingMode === 'idle' ? '待分配' : '在线',
-      tone: landingMode === 'idle' ? 'warn' : 'ok',
+      status: '在线',
+      tone: 'ok',
       seen: '刚刚',
-      owner: landingMode === 'idle' ? '资源池管理员' : '应用运维组',
+      owner: '基础设施台账',
       boundServices: [],
       alert: '',
     }));
@@ -426,17 +417,14 @@ const CmdbHostList: React.FC<{
     upsertHostsBatch(newAssets, importConflictMode);
     const importedIps = newAssets.map((h) => h.ip);
     setLastImportedIps(importedIps);
-    setLastDepositedCred(credName);
+    setLastDepositedCred('');
     setSelectedIp(importedIps[0]);
     setCheckedIps(importedIps);
-    // Clear raw password input buffer after encrypted deposit
     setDefaultSecretInput('');
     setBatchStep(3);
     onToast(
-      `已批量纳管 ${newAssets.length} 台主机`,
-      autoSaveCred
-        ? `硬件配置已自动采集 · 初始凭据已加密沉淀为「${credName}」`
-        : '硬件配置已自动采集入库',
+      `已批量录入 ${newAssets.length} 台主机至 CMDB`,
+      '一次性 SSH 硬件规格采集完成，探测口令已从内存销毁',
     );
   };
 
@@ -461,14 +449,14 @@ const CmdbHostList: React.FC<{
 
   const runSshProbe = (host: OpsHostAsset) => {
     updateHost(host.ip, {
-      status: host.domain === '待分配空闲机' ? '待分配' : '在线',
-      tone: host.domain === '待分配空闲机' ? 'warn' : 'ok',
+      status: '在线',
+      tone: 'ok',
       seen: '刚刚',
       alert: '',
     });
     onToast(
-      `${host.name} (${host.ip}:${host.sshPort}) 探活通过`,
-      `使用托管凭据 ${host.credentialName} (${host.sshUser}) 握手 9ms，硬件 Facts 已同步`,
+      `${host.name} (${host.ip}:${host.sshPort}) 硬件事实刷新完成`,
+      '一次性 SSH 探测 9ms，OS 内核与 CPU/内存/磁盘规格已同步',
     );
   };
 
@@ -477,14 +465,14 @@ const CmdbHostList: React.FC<{
       const target = hosts.find((h) => h.ip === ip);
       if (target) {
         updateHost(ip, {
-          status: target.domain === '待分配空闲机' ? '待分配' : '在线',
-          tone: target.domain === '待分配空闲机' ? 'warn' : 'ok',
+          status: '在线',
+          tone: 'ok',
           seen: '刚刚',
           alert: '',
         });
       }
     });
-    onToast(`已完成 ${checkedIps.length} 台主机并发 SSH 探活`, '主机存活状态与系统内核规格已刷新');
+    onToast(`已完成 ${checkedIps.length} 台主机硬件配置重采`, '主机存活状态与系统内核规格已刷新');
   };
 
   const openWebTerminal = (host: OpsHostAsset) => {
@@ -540,9 +528,9 @@ const CmdbHostList: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="CMDB / 主机资产台账（Day-0 纳管起点）"
-        title="主机资源纳管与生命周期"
-        description="支持裸机清单（IP + 账号密码 / CSV / 网段）并发 SSH 免 Agent 冷启动批量导入，自动采集 CPU/内存/OS 规格并沉淀托管凭据，向业务域、部署与巡检顺滑流转"
+        eyebrow="CMDB / 主机资产台账"
+        title="主机资源台账"
+        description="维护物理机与虚拟机的客观硬件规格、系统信息及正交标签；与业务域及下游部署保持松耦合，主机可无业务域独立纳管"
         extra={
           <div className="head-buttons">
             <button
@@ -555,48 +543,34 @@ const CmdbHostList: React.FC<{
             </button>
             <button
               type="button"
-              className="btn"
-              onClick={() => onView('ownership')}
-            >
-              <Layers size={14} />
-              <span>空闲机划转 ({counts.idle})</span>
-            </button>
-            <button
-              type="button"
               className="btn btn-primary"
               onClick={openBatchWizard}
             >
               <Upload size={14} />
-              <span>批量导入 / SSH 自动纳管</span>
+              <span>批量录入 / SSH 采集规格</span>
             </button>
           </div>
         }
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
-            label: '受管主机总数',
+            label: '主机资产总数',
             value: `${counts.all} 台`,
-            note: `生产及业务在线 ${counts.online} 台`,
+            note: `在线 ${counts.online} 台 · 维护 ${counts.maint} 台`,
             tone: 'ok',
           },
           {
-            label: '待分配空闲机池',
-            value: `${counts.idle} 台`,
-            note: '新导入主机默认进空闲池待业务认领',
-            tone: counts.idle > 0 ? 'warn' : 'ok',
+            label: '独立/未绑域主机',
+            value: `${counts.unbound} 台`,
+            note: '支持独立存在，无需强绑业务域',
           },
           {
-            label: '采集 / 水位异常',
+            label: '状态异常主机',
             value: `${counts.abnormal} 台`,
-            note: '支持一键 SSH 重探活或 Web 终端排查',
             tone: counts.abnormal > 0 ? 'danger' : 'ok',
-          },
-          {
-            label: '已沉淀部署凭据',
-            value: `${credentials.length} 组`,
-            note: '密码全程脱敏托管，供快速命令与部署复用',
           },
         ]}
       />
@@ -606,14 +580,13 @@ const CmdbHostList: React.FC<{
         leftRail={
           <aside className="col-left p-3">
             <div className="panel-heading px-1">
-              <span>生命周期资源池</span>
+              <span>资产运行状态</span>
             </div>
             {[
-              { key: '全部' as const, label: '全部受管主机', count: counts.all },
-              { key: '待分配' as const, label: '待分配空闲机池', count: counts.idle },
-              { key: '在线' as const, label: '业务在线主机', count: counts.online },
-              { key: '异常' as const, label: '异常 / 告警主机', count: counts.abnormal },
-              { key: '维护中' as const, label: '维护静默主机', count: counts.maint },
+              { key: '全部' as const, label: '全部主机资产', count: counts.all },
+              { key: '在线' as const, label: '在线主机', count: counts.online },
+              { key: '异常' as const, label: '异常主机', count: counts.abnormal },
+              { key: '维护中' as const, label: '维护态主机', count: counts.maint },
             ].map((item) => (
               <button
                 type="button"
@@ -630,12 +603,12 @@ const CmdbHostList: React.FC<{
               </button>
             ))}
 
-            <span className="section-micro-label px-2 mt-2">按业务域过滤</span>
+            <span className="section-micro-label px-2 mt-2">业务域引用过滤 (可选)</span>
             {domainOptions.map((dom) => {
               const cnt =
-                dom === '全部业务域'
+                dom === '全部主机'
                   ? hosts.length
-                  : hosts.filter((h) => h.domain === dom).length;
+                  : hosts.filter((h) => (h.domain || '未关联') === dom).length;
               return (
                 <button
                   type="button"
@@ -660,7 +633,7 @@ const CmdbHostList: React.FC<{
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
               <dl className="kv-dl">
-                <dt>SSH 地址</dt>
+                <dt>IP : SSH 端口</dt>
                 <dd className="mono">
                   {active.ip}:{active.sshPort}
                 </dd>
@@ -671,61 +644,37 @@ const CmdbHostList: React.FC<{
                     {active.kernel}
                   </small>
                 </dd>
-                <dt>自动采集规格</dt>
+                <dt>硬件规格事实</dt>
                 <dd className="mono">
                   {active.cpuCores} vCPU / {active.memGb} GiB / {active.diskGb} GiB
                 </dd>
-                <dt>业务归属 / 批次</dt>
+                <dt>业务域快照 (可选)</dt>
                 <dd>
-                  {active.domain} · {active.env}
-                  <small className="block text-[11.5px] text-[var(--text-muted)]">
-                    {active.batchGroup ?? '未分批'} · 监控：{active.monitoringStatus ?? '未装采集器'}
-                  </small>
+                  {!active.domain || active.domain === '未关联'
+                    ? '未关联（独立资源）'
+                    : `${active.domain} · ${active.env}`}
                 </dd>
-                <dt>绑定托管凭据</dt>
-                <dd>
-                  <button
-                    type="button"
-                    className="text-[var(--primary)] font-medium hover:underline inline-flex items-center gap-1 mono text-[12px]"
-                    onClick={() => onView('credentials')}
-                  >
-                    <KeyRound size={12} />
-                    <span>
-                      {active.credentialName} ({active.sshUser})
-                    </span>
-                  </button>
-                </dd>
-                <dt>责任团队</dt>
+                <dt>资产维护方</dt>
                 <dd>{active.owner}</dd>
               </dl>
 
-              <span className="section-micro-label">实时资源水位</span>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {[
-                  { label: 'CPU', val: active.cpuPct },
-                  { label: '内存', val: active.memPct },
-                  { label: '数据盘', val: active.diskPct },
-                ].map((m) => (
-                  <div
-                    key={m.label}
-                    className="p-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)]"
-                  >
-                    <small className="block text-[11px] text-[var(--text-muted)]">{m.label}</small>
-                    <strong
-                      className={`text-[14px] mono ${
-                        m.val >= 85 ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {m.val}%
-                    </strong>
-                  </div>
-                ))}
+              <span className="section-micro-label">资源标签 (Host Labels)</span>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(active.labels ?? {}).length === 0 ? (
+                  <span className="text-[12px] text-[var(--text-muted)]">暂无标签</span>
+                ) : (
+                  Object.entries(active.labels ?? {}).map(([k, v]) => (
+                    <span key={k} className="badge badge-neutral mono">
+                      {k}={v}
+                    </span>
+                  ))
+                )}
               </div>
 
-              <span className="section-micro-label">承载服务实例 ({active.boundServices.length})</span>
+              <span className="section-micro-label">外部服务实例引用 ({active.boundServices.length})</span>
               {active.boundServices.length === 0 ? (
-                <div className="p-2.5 rounded-lg border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
-                  暂未绑定业务服务实例，可随时划转业务域或回收至空闲池。
+                <div className="p-2.5 rounded border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
+                  当前无外部服务实例引用此主机。
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
@@ -746,7 +695,7 @@ const CmdbHostList: React.FC<{
                 <div className="insight-box danger mt-2">
                   <div className="flex items-center gap-2 mb-1">
                     <AlertTriangle size={15} />
-                    <strong>节点采集告警</strong>
+                    <strong>硬件/磁盘备注</strong>
                   </div>
                   <p>{active.alert}</p>
                 </div>
@@ -757,74 +706,21 @@ const CmdbHostList: React.FC<{
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => openWebTerminal(active)}
-                  >
-                    <Terminal size={14} />
-                    <span>Web SSH 终端</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
                     onClick={() => {
                       setActiveHostId(active.id);
                       onView('cmdbHostDetail');
                     }}
                   >
                     <ArrowRight size={14} />
-                    <span>主机详情页</span>
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setWorkflowTargetIps([active.ip]);
-                      onView('components');
-                    }}
-                  >
-                    <Package size={13} />
-                    <span>安装组件/采集器</span>
+                    <span>主机详情</span>
                   </button>
                   <button
                     type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setObservabilityFocus({
-                        mode: 'host',
-                        domain: active.domain === '待分配空闲机' ? '订单中心' : active.domain,
-                        hostIp: active.ip,
-                        serviceName: active.boundServices[0] || 'order-api',
-                      });
-                      onView('observability');
-                    }}
+                    className="btn"
+                    onClick={() => openWebTerminal(active)}
                   >
-                    <Activity size={13} />
-                    <span>查看主机监控</span>
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setWorkflowTargetIps([active.ip]);
-                      onView('adhoc');
-                    }}
-                  >
-                    <Play size={13} />
-                    <span>跑快速脚本</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setWorkflowTargetIps([active.ip]);
-                      onView('filedist');
-                    }}
-                  >
-                    <FolderUp size={13} />
-                    <span>分发文件</span>
+                    <Terminal size={14} />
+                    <span>SSH 终端</span>
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -833,8 +729,8 @@ const CmdbHostList: React.FC<{
                     className="btn btn-sm"
                     onClick={() => runSshProbe(active)}
                   >
-                    <Activity size={13} />
-                    <span>SSH 重探活</span>
+                    <RefreshCw size={13} />
+                    <span>重采硬件事实</span>
                   </button>
                   <button
                     type="button"
@@ -842,7 +738,7 @@ const CmdbHostList: React.FC<{
                     onClick={() => setMaintConfirmTarget(active)}
                   >
                     <ShieldAlert size={13} />
-                    <span>{active.status === '维护中' ? '恢复上线' : '切换维护'}</span>
+                    <span>{active.status === '维护中' ? '恢复在线' : '切换维护'}</span>
                   </button>
                 </div>
               </div>
@@ -854,14 +750,14 @@ const CmdbHostList: React.FC<{
           <SearchToolbar
             query={query}
             onQueryChange={setQuery}
-            placeholder="搜索主机名、IP、操作系统或绑定凭据名"
-            filterOptions={['全部', '待分配', '在线', '异常', '维护中']}
+            placeholder="搜索主机名、IP、操作系统或标签键值 (如 env=prod)"
+            filterOptions={['全部', '在线', '异常', '维护中']}
             filterValue={poolFilter}
             onFilterChange={(v) => setPoolFilter(v as '全部' | HostLifecycleStatus)}
             onReset={() => {
               setQuery('');
               setPoolFilter('全部');
-              setDomainFilter('全部业务域');
+              setDomainFilter('全部主机');
             }}
             extra={
               <button
@@ -876,55 +772,22 @@ const CmdbHostList: React.FC<{
           />
 
           {checkedIps.length > 0 && (
-            <div className="mx-3 mb-2.5 px-3.5 py-2.5 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)] flex items-center justify-between gap-3 flex-wrap">
+            <div className="mx-3 mb-2.5 px-3.5 py-2 rounded bg-[var(--primary-soft)] border border-[var(--primary)] flex items-center justify-between gap-3 flex-wrap">
               <div className="text-[12.5px] font-medium text-[var(--text-primary)]">
-                已选 <strong className="text-[var(--primary)]">{checkedIps.length}</strong> 台
+                已勾选 <strong className="text-[var(--primary)]">{checkedIps.length}</strong> 台主机
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => setAllocateModalOpen(true)}
-                >
-                  <Layers size={13} />
-                  <span>批量划转业务域</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setWorkflowTargetIps(checkedIps);
-                    onView('components');
-                  }}
-                >
-                  <Package size={13} />
-                  <span>带入安装组件/采集器</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setWorkflowTargetIps(checkedIps);
-                    onView('adhoc');
-                  }}
-                >
-                  <Play size={13} />
-                  <span>带入快速命令执行</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setWorkflowTargetIps(checkedIps);
-                    onView('filedist');
-                  }}
-                >
-                  <FolderUp size={13} />
-                  <span>带入文件分发</span>
-                </button>
-                <button type="button" className="btn btn-sm" onClick={runBatchProbe}>
+                <button type="button" className="btn btn-sm btn-primary" onClick={runBatchProbe}>
                   <RefreshCw size={13} />
-                  <span>批量探活</span>
+                  <span>批量重采硬件规格</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setExportOpen(true)}
+                >
+                  <Download size={13} />
+                  <span>导出选中台账</span>
                 </button>
                 <button
                   type="button"
@@ -977,11 +840,11 @@ const CmdbHostList: React.FC<{
                       className="w-4 h-4 accent-[var(--primary)]"
                     />
                   </th>
-                  <th>主机名 / 系统规格</th>
-                  <th>SSH 地址</th>
-                  <th>配置与水位</th>
-                  <th>业务归属 / 环境</th>
-                  <th>托管凭据 / 实例</th>
+                  <th>主机名 / 操作系统</th>
+                  <th>IP : SSH 端口</th>
+                  <th>硬件规格</th>
+                  <th>资源标签 (Labels)</th>
+                  <th>业务域引用 (可选)</th>
                   <th>状态</th>
                   <th className="text-right">操作</th>
                 </tr>
@@ -1033,37 +896,38 @@ const CmdbHostList: React.FC<{
                       </td>
                       <td className="tabular">
                         <span className="block text-[12.5px] font-medium mono">
-                          {r.cpuCores}C / {r.memGb}G / {r.diskGb}G
+                          {r.cpuCores} vCPU / {r.memGb} GiB
                         </span>
-                        <small
-                          className={`text-[11.5px] mono ${
-                            r.diskPct >= 85 || r.cpuPct >= 85
-                              ? 'text-[var(--danger)] font-semibold'
-                              : 'text-[var(--text-muted)]'
-                          }`}
-                        >
-                          CPU {r.cpuPct}% · 内存 {r.memPct}% · 盘 {r.diskPct}%
+                        <small className="text-[11.5px] mono text-[var(--text-muted)]">
+                          磁盘 {r.diskGb} GiB · {r.kernel}
                         </small>
                       </td>
                       <td>
-                        <span
-                          className={`block text-[12.5px] font-medium ${
-                            r.domain === '待分配空闲机' ? 'text-[#b54708]' : ''
-                          }`}
-                        >
-                          {r.domain}
-                        </span>
-                        <small className="text-[11.5px] text-[var(--text-muted)]">
-                          {r.env} · {r.batchGroup ?? '未分批'}
-                        </small>
+                        <div className="flex flex-wrap gap-1 max-w-[230px]">
+                          {Object.entries(r.labels ?? {})
+                            .slice(0, 3)
+                            .map(([k, v]) => (
+                              <span key={k} className="badge badge-neutral mono">
+                                {k}={v}
+                              </span>
+                            ))}
+                        </div>
                       </td>
                       <td>
-                        <span className="block mono text-[12px] text-[var(--text-primary)]">
-                          {r.credentialName}
-                        </span>
-                        <small className="text-[11.5px] text-[var(--text-muted)]">
-                          组件 {(r.installedComponents ?? []).length} · {r.monitoringStatus ?? '未装采集器'}
-                        </small>
+                        {!r.domain || r.domain === '未关联' ? (
+                          <span className="text-[12px] text-[var(--text-muted)]">
+                            未关联
+                          </span>
+                        ) : (
+                          <div>
+                            <span className="block text-[12.5px] font-medium">
+                              {r.domain}
+                            </span>
+                            <small className="text-[11.5px] text-[var(--text-muted)]">
+                              {r.env}
+                            </small>
+                          </div>
+                        )}
                       </td>
                       <td>
                         <StatusBadge tone={r.tone}>{r.status}</StatusBadge>
@@ -1101,18 +965,7 @@ const CmdbHostList: React.FC<{
                               runSshProbe(r);
                             }}
                           >
-                            探测
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCheckedIps([r.ip]);
-                              setAllocateModalOpen(true);
-                            }}
-                          >
-                            划转
+                            采集
                           </button>
                         </div>
                       </td>
@@ -1136,8 +989,8 @@ const CmdbHostList: React.FC<{
       <AppModal
         visible={batchOpen}
         size="xl"
-        title="批量导入主机与 SSH 自动探活纳管"
-        subtitle="无需预先安装 Agent 或手填 CPU/内存规格：仅需录入 IP 与初始账号密码，系统并发 SSH 握手采集配置并将密文自动托管至部署凭据库"
+        title="批量录入主机与一次性 SSH 硬件采集"
+        subtitle="通过临时 SSH 握手即采即弃获取 CPU/内存/磁盘/OS 规格，不持久化存储 SSH 密码，也不强制绑定业务域"
         onCancel={() => setBatchOpen(false)}
         footer={
           batchStep === 1 ? (
@@ -1184,9 +1037,9 @@ const CmdbHostList: React.FC<{
         {/* Wizard step bar */}
         <div className="grid grid-cols-3 gap-2 mb-4">
           {[
-            { step: 1 as const, title: '1. 录入服务器清单与初始密码' },
-            { step: 2 as const, title: '2. 并发 SSH 探活与硬件自动采集' },
-            { step: 3 as const, title: '3. 入库完成与下游工作流直通' },
+            { step: 1 as const, title: '1. 录入主机清单与一次性探测口令' },
+            { step: 2 as const, title: '2. 并发 SSH 采集硬件与系统规格' },
+            { step: 3 as const, title: '3. 写入 CMDB 资源台账' },
           ].map((s) => (
             <div
               key={s.step}
@@ -1366,29 +1219,8 @@ const CmdbHostList: React.FC<{
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[var(--border-subtle)]">
-                <label className="flex items-center gap-2 text-[12.5px] cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={autoSaveCred}
-                    onChange={(e) => setAutoSaveCred(e.target.checked)}
-                    className="w-4 h-4 accent-[var(--primary)]"
-                  />
-                  <span>
-                    自动加密托管到「部署凭据库」（后续执行命令/部署免输密码）
-                  </span>
-                </label>
-                {autoSaveCred && (
-                  <label className="form-field m-0">
-                    <span>沉淀凭据标识名</span>
-                    <input
-                      className="mono"
-                      value={depositCredName}
-                      onChange={(e) => setDepositCredName(e.target.value)}
-                      placeholder="例如：cmdb-batch-init-ssh"
-                    />
-                  </label>
-                )}
+              <div className="pt-1 border-t border-[var(--border-subtle)] text-[12px] text-[var(--text-muted)]">
+                遵循低耦合契约：CMDB 仅执行即采即弃的一次性硬件探测，探测完成后口令即刻销毁；长期部署凭据请在「安装部署 → 部署凭据」独立维护。
               </div>
             </div>
 
@@ -1399,8 +1231,8 @@ const CmdbHostList: React.FC<{
                   value={landingMode}
                   onChange={(e) => setLandingMode(e.target.value as 'idle' | 'assign')}
                 >
-                  <option value="idle">先进入「待分配空闲机池」（推荐）</option>
-                  <option value="assign">直接划归指定业务域与环境</option>
+                  <option value="idle">不绑定业务域（作为独立资源录入，推荐）</option>
+                  <option value="assign">可选关联指定业务域快照</option>
                 </select>
               </label>
               {landingMode === 'assign' ? (
@@ -1562,101 +1394,21 @@ const CmdbHostList: React.FC<{
         )}
 
         {batchStep === 3 && (
-          <div className="flex flex-col gap-4 py-2">
-            <div className="p-4 rounded-xl border border-[#abefc6] bg-[#ecfdf3]">
+          <div className="flex flex-col gap-3 py-2">
+            <div className="p-4 rounded border border-[#abefc6] bg-[#ecfdf3]">
               <div className="flex items-center gap-2 text-[#067647] mb-1">
                 <CheckCircle2 size={18} />
                 <strong className="text-[15px]">
-                  成功批量纳管 {lastImportedIps.length} 台主机，冷启动资产与凭据已就绪！
+                  成功录入 {lastImportedIps.length} 台主机至 CMDB 资源台账
                 </strong>
               </div>
               <p className="m-0 text-[13px] text-[#067647]">
-                主机 IP：{lastImportedIps.join(', ')} · 初始归属：
+                主机 IP：{lastImportedIps.join(', ')} · 业务域引用：
                 {landingMode === 'idle'
-                  ? '待分配空闲机池'
+                  ? '未关联（独立资源）'
                   : `${landingDomain} / ${landingEnv}`}
-                {autoSaveCred ? ` · 托管凭据：${lastDepositedCred}（已加密只写落库）` : ''}
+                · 一次性探测口令已从内存清除。
               </p>
-            </div>
-
-            <div>
-              <strong className="block text-[13.5px] mb-2.5">
-                按真实运维流程继续推进下一步：
-              </strong>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <button
-                  type="button"
-                  className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)] text-left flex flex-col justify-between gap-2 cursor-pointer"
-                  onClick={() => {
-                    setBatchOpen(false);
-                    onView('ownership');
-                  }}
-                >
-                  <div>
-                    <span className="text-[11.5px] font-semibold text-[var(--primary)]">
-                      STEP A · 资源上架归属
-                    </span>
-                    <strong className="block text-[14px] mt-0.5">
-                      去「业务域 → 资源归属」分配机器
-                    </strong>
-                    <p className="text-[12px] text-[var(--text-secondary)] m-0 mt-1">
-                      将空闲池新机器划转到订单/支付等业务域、生产环境与责任团队。
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[12.5px] text-[var(--primary)] font-semibold">
-                    前往划转上架 <ArrowRight size={13} />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)] text-left flex flex-col justify-between gap-2 cursor-pointer"
-                  onClick={() => {
-                    setWorkflowTargetIps(lastImportedIps);
-                    setBatchOpen(false);
-                    onView('adhoc');
-                  }}
-                >
-                  <div>
-                    <span className="text-[11.5px] font-semibold text-[var(--primary)]">
-                      STEP B · 基线初始化执行
-                    </span>
-                    <strong className="block text-[14px] mt-0.5">
-                      带入「快速命令执行」跑初始化
-                    </strong>
-                    <p className="text-[12px] text-[var(--text-secondary)] m-0 mt-1">
-                      自动勾选这 {lastImportedIps.length} 台新主机并复用凭据 `{lastDepositedCred}` 执行内核参数或目录初始化。
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[12.5px] text-[var(--primary)] font-semibold">
-                    带入执行脚本 <ArrowRight size={13} />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)] text-left flex flex-col justify-between gap-2 cursor-pointer"
-                  onClick={() => {
-                    setBatchOpen(false);
-                    onView('credentials');
-                  }}
-                >
-                  <div>
-                    <span className="text-[11.5px] font-semibold text-[var(--primary)]">
-                      STEP C · 凭据安全治理
-                    </span>
-                    <strong className="block text-[14px] mt-0.5">
-                      去「部署凭据」核验或轮换密钥
-                    </strong>
-                    <p className="text-[12px] text-[var(--text-secondary)] m-0 mt-1">
-                      查看刚刚自动沉淀的初始凭据，或将初始 root 密码轮换为最小权限发布密钥。
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[12.5px] text-[var(--primary)] font-semibold">
-                    查看托管凭据 <ArrowRight size={13} />
-                  </span>
-                </button>
-              </div>
             </div>
           </div>
         )}
@@ -1665,61 +1417,64 @@ const CmdbHostList: React.FC<{
       {/* Single Host Quick Registration */}
       <ResourceFormModal
         visible={singleOpen}
-        title="单台主机快速接入"
-        subtitle="适合零星补录单台服务器，批量交付请使用「批量导入 / SSH 自动纳管」"
-        submitLabel="探活并入库"
+        title="单台主机资产登记"
+        subtitle="登记单台物理机或虚拟机客观资源事实，业务域为可选关联项"
+        submitLabel="登记入库"
         fields={[
           { name: 'ip', label: '主机 IP 地址', required: true, placeholder: '例如：10.24.6.29' },
-          { name: 'name', label: '主机名称（选填，留空自动按 IP 生成）', placeholder: '例如：order-api-05' },
+          { name: 'name', label: '主机名（选填）', placeholder: '例如：vm-node-05' },
           {
-            name: 'credentialName',
-            label: '复用已托管凭据',
+            name: 'os',
+            label: '操作系统',
             type: 'select',
-            options: credentials.map((c) => c.name),
+            options: ['Rocky Linux 9.4', 'Ubuntu 24.04 LTS', 'Debian 12.7'],
             required: true,
           },
           {
             name: 'domain',
-            label: '初始业务归属',
+            label: '关联业务域 (可选)',
             type: 'select',
-            options: ['待分配空闲机', '订单中心', '会员中心', '商品中心'],
+            options: ['未关联', '订单中心', '会员中心', '商品中心'],
             required: true,
           },
         ]}
         onCancel={() => setSingleOpen(false)}
         onSubmit={(vals) => {
           const ip = vals.ip.trim();
-          const isIdle = vals.domain === '待分配空闲机';
-          const matchedCred = credentials.find((c) => c.name === vals.credentialName);
+          const isUnbound = vals.domain === '未关联';
           const created: OpsHostAsset = {
             id: `host-${ip.replace(/\./g, '-')}`,
             name: vals.name?.trim() || `node-${ip.replace(/\./g, '-')}`,
             ip,
             sshPort: 22,
-            sshUser: matchedCred?.username || 'root',
-            credentialName: vals.credentialName,
-            env: isIdle ? '未分配资源池' : '生产环境',
+            sshUser: 'root',
+            credentialName: 'one-time-probe',
+            env: isUnbound ? '通用环境' : '生产环境',
             domain: vals.domain,
-            role: isIdle ? 'unassigned' : 'api',
+            role: 'compute',
+            labels: {
+              env: isUnbound ? 'common' : 'prod',
+              os_family: vals.os.toLowerCase().includes('ubuntu') ? 'ubuntu-24' : 'rocky-9',
+            },
             cpuCores: 8,
             memGb: 32,
             diskGb: 500,
             cpuPct: 8,
             memPct: 19,
             diskPct: 16,
-            os: 'Rocky Linux 9.4',
+            os: vals.os || 'Rocky Linux 9.4',
             kernel: '5.14.0-427.el9',
-            status: isIdle ? '待分配' : '在线',
-            tone: isIdle ? 'warn' : 'ok',
+            status: '在线',
+            tone: 'ok',
             seen: '刚刚',
-            owner: isIdle ? '资源池管理员' : '应用运维组',
+            owner: '基础设施台账',
             boundServices: [],
             alert: '',
           };
           upsertHostsBatch([created], 'upsert');
           setSelectedIp(created.ip);
           setSingleOpen(false);
-          onToast(`已接入主机 ${created.name}`, `${created.ip} · 绑定凭据 ${created.credentialName}`);
+          onToast(`已登记主机 ${created.name}`, `${created.ip} · ${created.os}`);
         }}
       />
 

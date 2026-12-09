@@ -10,21 +10,21 @@ interface TopoNodeDef {
   y: number;
   title: string;
   meta: string;
-  layer: 'service' | 'deploy' | 'k8s' | 'infra';
+  layer: 'service' | 'deploy' | 'vmhost' | 'infra';
   state: 'ok' | 'warn' | 'bad';
   cause: string;
 }
 
 const topoNodes: TopoNodeDef[] = [
-  { id: 'traffic', x: 36, y: 50, title: '用户流量', meta: '2.4k rpm', layer: 'service', state: 'ok', cause: '入口流量平稳，无突发异常峰值' },
-  { id: 'order-api', x: 252, y: 50, title: 'order-api', meta: 'v4.12.0 · 99.96%', layer: 'service', state: 'ok', cause: '订单网关健康，等待支付服务响应' },
-  { id: 'payment-service', x: 468, y: 158, title: 'payment-service', meta: 'v2.7.1 · 错误 18.4%', layer: 'deploy', state: 'bad', cause: 'v2.7.1 发布后支付接口 5xx 升至 18.4%' },
-  { id: 'inventory-service', x: 468, y: 242, title: 'inventory-service', meta: 'v3.2.5 · 99.99%', layer: 'service', state: 'ok', cause: '库存服务延迟与可用性正常' },
-  { id: 'payment-db', x: 700, y: 158, title: 'payment-db', meta: '连接池 100%', layer: 'infra', state: 'bad', cause: 'MySQL 活跃连接打满，acquire 超时 2.4s' },
-  { id: 'inventory-db', x: 700, y: 242, title: 'inventory-db', meta: '延迟 12ms', layer: 'infra', state: 'ok', cause: '主从复制与连接池使用率正常' },
-  { id: 'payment-deploy', x: 468, y: 342, title: 'payment-deploy', meta: '2 / 3 Pods 就绪', layer: 'k8s', state: 'warn', cause: '滚动更新中 1 个新副本未就绪' },
-  { id: 'pod-7d9f', x: 340, y: 422, title: 'pod-7d9f', meta: '重启 4 次', layer: 'k8s', state: 'bad', cause: 'Readiness probe 返回 503，连续重启 4 次' },
-  { id: 'pod-a81c', x: 596, y: 422, title: 'pod-a81c', meta: '运行正常', layer: 'k8s', state: 'ok', cause: '旧版本副本稳定承载流量' },
+  { id: 'traffic', x: 36, y: 50, title: 'nginx-gateway', meta: '10.24.9.41:443 · 2.4k rpm', layer: 'service', state: 'ok', cause: '接入层 Nginx 反向代理平稳，无连接堆积' },
+  { id: 'order-api', x: 252, y: 50, title: 'order-api', meta: 'systemd · v4.12.0', layer: 'service', state: 'ok', cause: '订单主进程健康，等待下游支付服务响应' },
+  { id: 'payment-service', x: 468, y: 158, title: 'payment-service', meta: 'systemd · 错误 18.4%', layer: 'deploy', state: 'bad', cause: 'v2.7.1 二进制升级后支付接口 5xx 升至 18.4%' },
+  { id: 'redis-cache', x: 468, y: 242, title: 'redis-cache', meta: '10.24.6.23:6379 · 3ms', layer: 'infra', state: 'ok', cause: 'Redis 7 缓存节点命中率与延迟正常' },
+  { id: 'mysql-order', x: 700, y: 158, title: 'mysql-order', meta: '10.24.8.10:3306 · 满载', layer: 'infra', state: 'bad', cause: 'MySQL 活跃连接打满，acquire 超时 2.4s' },
+  { id: 'inventory-db', x: 700, y: 242, title: 'mysql-replica', meta: '只读从库 · 12ms', layer: 'infra', state: 'ok', cause: '主从复制与连接池使用率正常' },
+  { id: 'payment-unit', x: 468, y: 342, title: 'payment.service', meta: '2 台虚拟机实例', layer: 'vmhost', state: 'warn', cause: '1 台宿主机实例处于版本漂移与探针告警态' },
+  { id: 'vm-prod-02', x: 340, y: 422, title: 'ops-prod-02', meta: '10.24.6.22 · 重启 4 次', layer: 'vmhost', state: 'bad', cause: 'systemd Watchdog 检测到端口 8090 503，连续拉起 4 次' },
+  { id: 'vm-prod-01', x: 596, y: 422, title: 'ops-prod-01', meta: '10.24.6.21 · 稳定', layer: 'vmhost', state: 'ok', cause: 'v2.7.0 旧版二进制进程稳定承载流量' },
 ];
 
 const ServiceTopologyCanvas: React.FC<{
@@ -42,15 +42,15 @@ const ServiceTopologyCanvas: React.FC<{
   const [layers, setLayers] = useState<Record<string, boolean>>({
     service: true,
     deploy: true,
-    k8s: true,
+    vmhost: true,
     infra: true,
   });
 
   const layerItems = [
-    { key: 'service', label: '服务依赖', count: 6 },
-    { key: 'deploy', label: '部署与版本', count: 4 },
-    { key: 'k8s', label: 'Kubernetes 资源', count: 8 },
-    { key: 'infra', label: '主机与数据库', count: 3 },
+    { key: 'service', label: '网关与业务服务', count: 2 },
+    { key: 'deploy', label: '变更进程单元', count: 1 },
+    { key: 'infra', label: '缓存与数据库组件', count: 3 },
+    { key: 'vmhost', label: '承载虚拟机节点', count: 3 },
   ];
 
   const activeNode = topoNodes.find((n) => n.id === selectedTopoId) ?? topoNodes[2];
@@ -71,12 +71,12 @@ const ServiceTopologyCanvas: React.FC<{
     <PageContainer>
       <div className="page-head">
         <div>
-          <div className="eyebrow">服务管理 / 订单中心</div>
+          <div className="eyebrow">服务管理 / 服务依赖图（虚拟机组件组装视图）</div>
           <h1>
-            <span>生产环境运行拓扑</span>
-            <StatusBadge tone="danger">严重</StatusBadge>
+            <span>主机服务与中间件依赖拓扑</span>
+            <StatusBadge tone="danger">告警</StatusBadge>
           </h1>
-          <p>从服务、部署、资源与观测信号定位影响范围和故障因果</p>
+          <p>按调用与承载关系串联虚拟机上的 Nginx 网关、业务进程、Redis/MySQL 组件与底层宿主机</p>
         </div>
         <div className="head-buttons">
           <select
@@ -261,7 +261,7 @@ const ServiceTopologyCanvas: React.FC<{
                   />
                 </>
               )}
-              {layers.k8s && (
+              {layers.vmhost && (
                 <>
                   <path d="M548 222 L548 338" markerEnd="url(#topo-arrow)" />
                   <path d="M548 406 L420 422" className="bad" markerEnd="url(#topo-arrow-bad)" />
@@ -321,9 +321,9 @@ const ServiceTopologyCanvas: React.FC<{
 
           <div className="causal-chain">
             {[
-              { title: '发布 v2.7.1', desc: '14:20 · 12 分钟前', danger: false },
-              { title: 'Pod 连续重启', desc: '14:23 · 新版本启动异常', danger: false },
-              { title: '连接池达到 100%', desc: '14:25 · 等待连接超时', danger: true },
+              { title: '下发主机软件包 v2.7.1', desc: '14:20 · 12 分钟前', danger: false },
+              { title: 'systemd 进程连续重启', desc: '14:23 · ops-prod-02 探针失败', danger: false },
+              { title: 'MySQL 连接池达到 100%', desc: '14:25 · 等待连接超时', danger: true },
               { title: '支付错误率升高', desc: '14:26 · 影响 18.4% 请求', danger: true },
             ].map((step) => (
               <div className="causal-step" key={step.title}>
@@ -340,7 +340,7 @@ const ServiceTopologyCanvas: React.FC<{
           {[
             { tag: 'Trace', title: 'DB acquire 2.4s', desc: '较基线上升 19 倍', view: 'traces' as View },
             { tag: 'Logs', title: 'connection timeout', desc: '最近 5 分钟 284 次', view: 'logs' as View },
-            { tag: 'Event', title: 'BackOff restarting', desc: 'payment-deploy', view: 'k8s' as View },
+            { tag: 'Host', title: 'systemd unit restarting', desc: 'ops-prod-02 (10.24.6.22)', view: 'cmdbHostDetail' as View },
           ].map((ev) => (
             <button
               type="button"
@@ -380,8 +380,8 @@ const ServiceTopologyCanvas: React.FC<{
         <strong className="text-[13px] shrink-0">事件时间线</strong>
         <div className="timeline-track">
           {[
-            { label: '14:20 发布 v2.7.1', danger: false },
-            { label: '14:23 Pod 重启', danger: false },
+            { label: '14:20 下发 v2.7.1', danger: false },
+            { label: '14:23 进程重启', danger: false },
             { label: '14:25 指标突增', danger: true },
             { label: '14:26 告警触发', danger: true },
             { label: '14:32 当前诊断中', danger: false },
@@ -421,7 +421,7 @@ const ServiceTopologyCanvas: React.FC<{
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
           <div className="insight-box danger m-0">
             <strong>核心止血原则</strong>
-            <p className="mt-1">当前 5xx 错误率超过 15% 且连接池持续满载，优先回滚镜像至稳定版本 v2.7.0，再排查慢 SQL 或参数变更。</p>
+            <p className="mt-1">当前 5xx 错误率超过 15% 且连接池持续满载，优先回滚主机软件包至稳定版本 v2.7.0，再排查慢 SQL 或参数变更。</p>
           </div>
 
           <div className="panel p-3.5">
@@ -429,8 +429,8 @@ const ServiceTopologyCanvas: React.FC<{
             <div className="flex flex-col gap-2">
               {[
                 '已确认 v2.7.1 发布变更时间与错误拐点吻合',
-                '已检查 payment-db 活跃线程及长事务锁等待',
-                '已保留异常 Pod (payment-7d9f) 现场堆栈日志',
+                '已检查 mysql-order (10.24.8.10) 活跃线程及长事务锁等待',
+                '已保留异常主机 (ops-prod-02) journalctl 现场堆栈日志',
               ].map((step) => (
                 <label key={step} className="flex items-start gap-2.5 text-[12.5px] cursor-pointer">
                   <input
@@ -453,8 +453,8 @@ const ServiceTopologyCanvas: React.FC<{
             <strong className="block text-[13px] mb-2">标准诊断命令</strong>
             <div className="flex flex-col gap-2">
               {[
-                { label: '查看崩溃 Pod 日志', cmd: 'kubectl logs -n prod pod/payment-7d9f --previous --tail=120' },
-                { label: '检查连接池活跃会话', cmd: "mysql -h 10.24.8.12 -e 'SHOW FULL PROCESSLIST;'" },
+                { label: '查看 systemd 服务崩溃日志', cmd: 'journalctl -u payment-service.service -n 120 --no-pager' },
+                { label: '检查 MySQL 连接池活跃会话', cmd: "mysql -h 10.24.8.10 -e 'SHOW FULL PROCESSLIST;'" },
               ].map((item) => (
                 <div key={item.label} className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e6ebf2]">
                   <div className="flex items-center justify-between mb-1">
