@@ -16,13 +16,13 @@ interface TopoNodeDef {
 }
 
 const topoNodes: TopoNodeDef[] = [
-  { id: 'traffic', x: 36, y: 50, title: 'nginx-gateway', meta: '10.24.9.41:443 · 2.4k rpm', layer: 'service', state: 'ok', cause: '接入层 Nginx 反向代理平稳，无连接堆积' },
-  { id: 'order-api', x: 252, y: 50, title: 'order-api', meta: 'systemd · v4.12.0', layer: 'service', state: 'ok', cause: '订单主进程健康，等待下游支付服务响应' },
-  { id: 'payment-service', x: 468, y: 158, title: 'payment-service', meta: 'systemd · 错误 18.4%', layer: 'deploy', state: 'bad', cause: 'v2.7.1 二进制升级后支付接口 5xx 升至 18.4%' },
-  { id: 'redis-cache', x: 468, y: 242, title: 'redis-cache', meta: '10.24.6.23:6379 · 3ms', layer: 'infra', state: 'ok', cause: 'Redis 7 缓存节点命中率与延迟正常' },
-  { id: 'mysql-order', x: 700, y: 158, title: 'mysql-order', meta: '10.24.8.10:3306 · 满载', layer: 'infra', state: 'bad', cause: 'MySQL 活跃连接打满，acquire 超时 2.4s' },
-  { id: 'inventory-db', x: 700, y: 242, title: 'mysql-replica', meta: '只读从库 · 12ms', layer: 'infra', state: 'ok', cause: '主从复制与连接池使用率正常' },
-  { id: 'payment-unit', x: 468, y: 342, title: 'payment.service', meta: '2 台虚拟机实例', layer: 'vmhost', state: 'warn', cause: '1 台宿主机实例处于版本漂移与探针告警态' },
+  { id: 'traffic', x: 36, y: 50, title: 'nginx-edge-gw-01', meta: '独立网关 · 10.24.9.41:443', layer: 'service', state: 'ok', cause: '独立 Nginx 接入层平稳，上游转发正常' },
+  { id: 'order-api', x: 252, y: 50, title: 'order-api', meta: '应用进程 · v4.12.0', layer: 'service', state: 'ok', cause: '订单应用主进程健康，等待支付响应' },
+  { id: 'payment-service', x: 468, y: 158, title: 'payment-service', meta: '应用进程 · 错误 18.4%', layer: 'deploy', state: 'bad', cause: 'v2.7.1 二进制升级后支付接口 5xx 升至 18.4%' },
+  { id: 'redis-cache', x: 468, y: 242, title: 'redis-trade-sentinel-m', meta: '独立 Redis · 10.24.6.23:6379', layer: 'infra', state: 'ok', cause: '独立 Redis 哨兵主节点命中率 99.4%' },
+  { id: 'mysql-order', x: 700, y: 158, title: 'mysql-trade-primary', meta: '独立 MySQL · 连接池 96%', layer: 'infra', state: 'bad', cause: '独立 MySQL 主库活跃连接 482/500 接近满载' },
+  { id: 'inventory-db', x: 700, y: 242, title: 'kafka-trade-broker-02', meta: '独立 Kafka · Lag 16.4k', layer: 'infra', state: 'warn', cause: 'order.paid 消费组存在短暂积压' },
+  { id: 'payment-unit', x: 468, y: 342, title: 'payment.service', meta: '2 台承载虚拟机', layer: 'vmhost', state: 'warn', cause: '1 台宿主机实例处于版本漂移与探针告警态' },
   { id: 'vm-prod-02', x: 340, y: 422, title: 'ops-prod-02', meta: '10.24.6.22 · 重启 4 次', layer: 'vmhost', state: 'bad', cause: 'systemd Watchdog 检测到端口 8090 503，连续拉起 4 次' },
   { id: 'vm-prod-01', x: 596, y: 422, title: 'ops-prod-01', meta: '10.24.6.21 · 稳定', layer: 'vmhost', state: 'ok', cause: 'v2.7.0 旧版二进制进程稳定承载流量' },
 ];
@@ -47,9 +47,9 @@ const ServiceTopologyCanvas: React.FC<{
   });
 
   const layerItems = [
-    { key: 'service', label: '网关与业务服务', count: 2 },
-    { key: 'deploy', label: '变更进程单元', count: 1 },
-    { key: 'infra', label: '缓存与数据库组件', count: 3 },
+    { key: 'service', label: '网关与应用进程', count: 2 },
+    { key: 'deploy', label: '变更业务进程', count: 1 },
+    { key: 'infra', label: '引用的独立 DB/Redis/MQ', count: 3 },
     { key: 'vmhost', label: '承载虚拟机节点', count: 3 },
   ];
 
@@ -71,12 +71,12 @@ const ServiceTopologyCanvas: React.FC<{
     <PageContainer>
       <div className="page-head">
         <div>
-          <div className="eyebrow">服务管理 / 服务依赖图（虚拟机组件组装视图）</div>
+          <div className="eyebrow">应用管理 / 服务依赖图（应用层组装拓扑）</div>
           <h1>
-            <span>主机服务与中间件依赖拓扑</span>
+            <span>应用服务与底层组件依赖图</span>
             <StatusBadge tone="danger">告警</StatusBadge>
           </h1>
-          <p>按调用与承载关系串联虚拟机上的 Nginx 网关、业务进程、Redis/MySQL 组件与底层宿主机</p>
+          <p>站在应用层视角串联业务进程及其按需引用的独立 MySQL、Redis、MQ 与网关实例</p>
         </div>
         <div className="head-buttons">
           <select
@@ -338,8 +338,8 @@ const ServiceTopologyCanvas: React.FC<{
 
           <span className="section-micro-label">关键证据</span>
           {[
-            { tag: 'Trace', title: 'DB acquire 2.4s', desc: '较基线上升 19 倍', view: 'traces' as View },
-            { tag: 'Logs', title: 'connection timeout', desc: '最近 5 分钟 284 次', view: 'logs' as View },
+            { tag: 'MySQL', title: 'mysql-trade-primary 482/500', desc: '跳转独立数据库服务控制台', view: 'dbMysql' as View },
+            { tag: 'Kafka', title: 'kafka-trade-broker-02 Lag', desc: '跳转独立 MQ 消息队列控制台', view: 'mwMq' as View },
             { tag: 'Host', title: 'systemd unit restarting', desc: 'ops-prod-02 (10.24.6.22)', view: 'cmdbHostDetail' as View },
           ].map((ev) => (
             <button

@@ -78,7 +78,7 @@ const FileStoragePage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="文件分发 / 存储配置"
+        eyebrow="部署与分发 / 存储配置"
         title="制品存储后端与生命周期"
         description="配置受控文件库与组件离线包依赖的 S3 / MinIO 对象存储端点及保留周期；对象存储 AccessKey/SecretKey 全程只写脱敏托管"
         action="接入存储后端"

@@ -124,7 +124,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="文件分发 / 分发任务详情"
+        eyebrow="部署与分发 / 分发任务详情"
         title={`分发任务详情 · #${job.id} ${job.name}`}
         badge={<StatusBadge tone={job.tone}>{job.status}</StatusBadge>}
         description="核验受控文件 SHA-256 落盘权限契约、逐主机传输校验明细与分发事件时间线。"

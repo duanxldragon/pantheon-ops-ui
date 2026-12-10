@@ -64,6 +64,7 @@ import {
   FiledistList,
   FileLibraryPage,
   FileStoragePage,
+  GatewayInstancePage,
   HelmPanel,
   HostBinding,
   IngressList,
@@ -74,8 +75,12 @@ import {
   LogExplorer,
   MonitoringCenter,
   MonitoringOverview,
+  MqInstancePage,
+  MysqlInstancePage,
   OpsWorkflowProvider,
   PodList,
+  PostgresInstancePage,
+  RedisInstancePage,
   ServiceCatalog,
   ServiceList,
   ServiceTopologyCanvas,
@@ -296,6 +301,15 @@ export default function App() {
     bizscopeDetail: <BizScopeDetail onView={setView} onToast={showToast} />,
     environments: <EnvironmentList onView={setView} onToast={showToast} />,
     ownership: <HostBinding onView={setView} onToast={showToast} />,
+
+    // Ops Business Overlay: Independent Stateful Database & Middleware Services
+    dbMysql: <MysqlInstancePage onView={setView} onToast={showToast} />,
+    dbPostgres: <PostgresInstancePage onView={setView} onToast={showToast} />,
+    mwRedis: <RedisInstancePage onView={setView} onToast={showToast} />,
+    mwMq: <MqInstancePage onView={setView} onToast={showToast} />,
+    mwGateway: <GatewayInstancePage onView={setView} onToast={showToast} />,
+
+    // Ops Business Overlay: Upper-Layer Application Management
     applications: <ApplicationListPage onView={setView} onToast={showToast} />,
     services: (
       <ServiceCatalog onView={setView} onOverlay={setOverlay} onToast={showToast} />

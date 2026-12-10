@@ -3,7 +3,8 @@ import {
   Activity,
   Box,
   Boxes,
-  FolderSync,
+  Cpu,
+  Database,
   GitBranch,
   Layers,
   Network,
@@ -32,9 +33,10 @@ import type { NavItem, ShellRouterContract, View } from './types';
 export const opsSectionIcons: Record<string, React.ReactNode> = {
   cmdb: <Server size={15} />,
   bizscope: <Layers size={15} />,
+  database: <Database size={15} />,
+  middleware: <Cpu size={15} />,
   services: <Network size={15} />,
   deploy: <Rocket size={15} />,
-  filedist: <FolderSync size={15} />,
   k8s: <Boxes size={15} />,
   argocd: <GitBranch size={15} />,
   observability: <Activity size={15} />,
@@ -130,8 +132,8 @@ export const opsShellRouterContract: ShellRouterContract = {
   quickActionLabel: '运维操作',
   topViewSwitches: [
     {
-      views: ['services', 'topology'],
-      labels: ['主机服务', '服务依赖图'],
+      views: ['instances', 'topology'],
+      labels: ['组件与实例', '服务依赖图'],
     },
   ],
   quickActions: sharedQuickActions,

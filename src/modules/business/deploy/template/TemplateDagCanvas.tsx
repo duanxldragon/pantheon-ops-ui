@@ -130,7 +130,7 @@ const TemplateDagCanvas: React.FC<{
     <PageContainer>
       <div className="page-head">
         <div>
-          <div className="eyebrow">安装部署 / 任务模板</div>
+          <div className="eyebrow">部署与分发 / 任务模板</div>
           <h1>订单服务标准发布</h1>
           <p>用可视化步骤定义部署顺序、并行分支、质量门禁与失败策略</p>
         </div>

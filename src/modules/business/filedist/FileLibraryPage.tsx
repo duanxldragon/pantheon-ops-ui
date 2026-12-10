@@ -109,7 +109,7 @@ const FileLibraryPage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="文件分发 / 受控文件库"
+        eyebrow="部署与分发 / 文件库"
         title="受控配置文件与离线制品库"
         description="统一托管需下发至 CMDB 主机的配置文件、采集器离线包与基线脚本，强制记录版本快照与 SHA-256 完整性指纹"
         action="上传受控文件"

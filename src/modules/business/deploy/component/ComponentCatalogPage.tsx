@@ -168,7 +168,7 @@ const ComponentCatalogPage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="安装部署 / 软件组件（虚拟机安装包 · 中间件 · 进程制品库）"
+        eyebrow="部署与分发 / 软件组件"
         title="虚拟机软件组件与安装目录"
         description="维护面向虚拟机与物理机的离线安装包、中间件组件（Nginx/Redis/MySQL/JDK）与业务进程制品；可按任意主机或 CMDB 标签分组灵活下发，不强依赖前置业务域流转"
         extra={

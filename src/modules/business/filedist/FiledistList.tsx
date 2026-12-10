@@ -142,7 +142,7 @@ const FiledistList: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="文件分发 / 任务"
+        eyebrow="部署与分发 / 分发任务"
         title="配置文件批量分发"
         description="以目标矩阵跟踪连接、传输、校验和失败重试"
         action="新建分发任务"

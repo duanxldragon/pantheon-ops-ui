@@ -150,7 +150,7 @@ const CredentialListPage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="安装部署 / 部署凭据（主机 SSH 与 Agent 密钥保险箱）"
+        eyebrow="部署与分发 / 部署凭据"
         title="虚拟机部署凭据托管中心"
         description="独立托管虚拟机部署与快速命令所需的 SSH 私钥、密码、Sudo 提权票据与 Agent Token；严格执行 Write-Only 只写不回显策略，与 CMDB 资产台账解耦"
         action="新建托管凭据"

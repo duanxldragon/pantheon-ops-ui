@@ -14,7 +14,13 @@ const Dashboard: React.FC<{
   onOverlay: (v: Overlay) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onOverlay, onToast }) => {
-  const { hosts, deployJobs, serviceInstances } = useOpsWorkflow();
+  const {
+    hosts,
+    deployJobs,
+    serviceInstances,
+    databaseInstances,
+    middlewareInstances,
+  } = useOpsWorkflow();
   const unboundCount = hosts.filter((h) => !h.domain || h.domain === '未关联').length;
   const monitoredCount = hosts.filter((h) => h.monitoringStatus === '采集中').length;
   const [envFilter, setEnvFilter] = useState<'prod' | 'staging'>('prod');
@@ -63,29 +69,29 @@ const Dashboard: React.FC<{
         <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
           {[
             {
-              step: 'CMDB 资源底账',
+              step: 'CMDB 与业务域',
               meta: `主机 ${hosts.length} 台 · 独立未绑域 ${unboundCount} 台`,
               view: 'cmdb' as View,
             },
             {
-              step: '业务域归属边界',
-              meta: `按需关联 ${hosts.length - unboundCount} 台主机`,
-              view: 'bizscope' as View,
+              step: '数据库与中间件',
+              meta: `DB ${databaseInstances.length} · 中间件 ${middlewareInstances.length} 独立实例`,
+              view: 'dbMysql' as View,
             },
             {
-              step: '虚拟机服务与组件',
-              meta: `主机实例 ${serviceInstances.length} 个 · 任务 ${deployJobs.length}`,
-              view: 'services' as View,
+              step: '应用组装与拓扑',
+              meta: `应用进程 ${serviceInstances.length} 个 · 按需引用组件`,
+              view: 'applications' as View,
             },
             {
-              step: '容器云原生 (K8s)',
-              meta: `3 集群 · Helm & ArgoCD 自闭环`,
+              step: '部署与文件分发',
+              meta: `主机交付任务 ${deployJobs.length} 个 · 统一通道`,
+              view: 'execution' as View,
+            },
+            {
+              step: 'K8s 与全局可观测',
+              meta: `3 集群 · 遥测接入 ${monitoredCount}/${hosts.length} 台`,
               view: 'k8s' as View,
-            },
-            {
-              step: '全局可观测中心',
-              meta: `遥测接入 ${monitoredCount}/${hosts.length} 台 + 多集群`,
-              view: 'observability' as View,
             },
           ].map((item) => (
             <button

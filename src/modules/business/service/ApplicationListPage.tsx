@@ -106,8 +106,13 @@ const ApplicationListPage: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
-  const { hosts, serviceInstances, setObservabilityFocus, setWorkflowTargetIps } =
-    useOpsWorkflow();
+  const {
+    hosts,
+    serviceInstances,
+    appInfraRefs,
+    setObservabilityFocus,
+    setWorkflowTargetIps,
+  } = useOpsWorkflow();
 
   const [apps, setApps] = useState<BusinessAppRecord[]>(INITIAL_APPS);
   const [query, setQuery] = useState('');
@@ -149,34 +154,33 @@ const ApplicationListPage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="服务管理 / 应用管理（虚拟机应用与组件整合目录）"
-        title="虚拟机业务应用台账"
-        description="面向虚拟机与物理机环境，将散落的网关、业务进程与中间件组件按应用视角轻量聚合；容器工作负载由 Kubernetes / ArgoCD 独立自治"
+        eyebrow="应用管理 / 应用列表（应用层抽象）"
+        title="业务应用台账"
+        description="作为上层应用抽象，定义应用的业务进程单元，并通过轻量引用按需关联已独立纳管的数据库、Redis、MQ 与网关实例"
         action="登记新应用"
         onAction={() => setCreateOpen(true)}
-        onSecondaryAction={(msg) => onToast(msg, '应用管理')}
+        onSecondaryAction={(msg) => onToast(msg, '应用列表')}
       />
 
       <MetricCardGrid
         variant="strip"
         items={[
           {
-            label: '虚拟机业务应用',
+            label: '业务应用总数',
             value: `${apps.length} 个`,
-            note: `T0 核心应用 ${apps.filter((a) => a.tier === 'T0 核心交易').length} 个`,
           },
           {
-            label: '聚合主机服务与组件',
-            value: `${apps.reduce((acc, a) => acc + a.services.length, 0)} 项`,
+            label: '应用业务进程实例',
+            value: `${serviceInstances.length} 个`,
             tone: 'ok',
           },
           {
-            label: '主机进程实例',
-            value: `${serviceInstances.length} 个`,
-            note: '仅统计 VM 宿主机 systemd / 二进制实例',
+            label: '引用独立数据/中间件',
+            value: `${appInfraRefs.length} 处`,
+            note: '仅保留外键依赖引用，不侵入底层组件独立性',
           },
           {
-            label: '版本漂移 / 告警应用',
+            label: '告警 / 漂移应用',
             value: `${apps.filter((a) => a.tone !== 'ok').length} 个`,
             tone: apps.some((a) => a.tone !== 'ok') ? 'danger' : 'ok',
           },
@@ -212,19 +216,51 @@ const ApplicationListPage: React.FC<{
               </dl>
 
               <span className="section-micro-label">
-                包含微服务 ({active.services.length}) & 实时实例 ({activeInstances.length})
+                应用业务进程单元 ({active.services.length}) · 实例 ({activeInstances.length})
               </span>
-              <div className="flex flex-wrap gap-1.5 mb-3">
+              <div className="flex flex-wrap gap-1.5 mb-2.5">
                 {active.services.map((svc) => (
                   <button
                     key={svc}
                     type="button"
                     className="btn btn-sm mono"
-                    onClick={() => onView('services')}
+                    onClick={() => onView('instances')}
                   >
                     {svc}
                   </button>
                 ))}
+              </div>
+
+              <span className="section-micro-label">
+                引用的独立数据库与中间件 ({appInfraRefs.filter((r) => r.appName === active.name).length})
+              </span>
+              <div className="flex flex-col gap-1.5 mb-3">
+                {appInfraRefs.filter((r) => r.appName === active.name).length === 0 ? (
+                  <div className="p-2 rounded border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
+                    暂未关联独立基础组件，可在「组件与实例」按需挂载引用。
+                  </div>
+                ) : (
+                  appInfraRefs
+                    .filter((r) => r.appName === active.name)
+                    .map((ref) => (
+                      <button
+                        key={ref.id}
+                        type="button"
+                        onClick={() => onView(ref.targetView)}
+                        className="px-2.5 py-1.5 rounded border border-[var(--border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--primary)] flex items-center justify-between text-left text-[12px] transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <span className="badge badge-neutral mr-1.5">{ref.category}</span>
+                          <strong className="mono text-[var(--text-primary)]">
+                            {ref.targetName}
+                          </strong>
+                        </div>
+                        <span className="mono text-[11px] text-[var(--primary)] shrink-0">
+                          独立控制台 ›
+                        </span>
+                      </button>
+                    ))
+                )}
               </div>
 
               <div className="flex flex-col gap-2 mt-2">

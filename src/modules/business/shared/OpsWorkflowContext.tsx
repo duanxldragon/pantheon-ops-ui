@@ -69,6 +69,64 @@ export interface OpsServiceInstanceRecord {
   tone: Tone;
 }
 
+export type DatabaseEngineKind = 'MySQL' | 'PostgreSQL';
+
+export interface OpsDatabaseInstanceRecord {
+  id: string;
+  name: string;
+  engine: DatabaseEngineKind;
+  version: string;
+  clusterName: string;
+  role: 'Primary 主库' | 'Replica 只读从库' | 'Standalone 单机';
+  hostName: string;
+  hostIp: string;
+  port: number;
+  connections: string;
+  replicationLag: string;
+  qps: string;
+  slowQueries24h: number;
+  storageUsed: string;
+  backupPolicy: string;
+  exporterEndpoint: string;
+  owner: string;
+  status: '健康' | '连接池高负载' | '主从延迟';
+  tone: Tone;
+}
+
+export type MiddlewareEngineKind = 'Redis' | 'MQ' | 'Nginx';
+
+export interface OpsMiddlewareInstanceRecord {
+  id: string;
+  name: string;
+  kind: MiddlewareEngineKind;
+  engineLabel: string;
+  version: string;
+  modeRole: string;
+  hostName: string;
+  hostIp: string;
+  port: number;
+  primaryMetricLabel: string;
+  primaryMetricValue: string;
+  secondaryMetricLabel: string;
+  secondaryMetricValue: string;
+  configPath: string;
+  exporterEndpoint: string;
+  owner: string;
+  status: '健康' | '消费堆积' | '内存高水位' | '异常';
+  tone: Tone;
+}
+
+export interface OpsAppInfraRefRecord {
+  id: string;
+  appName: string;
+  category: '数据库' | 'Redis 缓存' | 'MQ 消息队列' | 'Nginx 网关';
+  targetId: string;
+  targetName: string;
+  endpoint: string;
+  purpose: string;
+  targetView: 'dbMysql' | 'dbPostgres' | 'mwRedis' | 'mwMq' | 'mwGateway';
+}
+
 export type SoftwareComponentCategory =
   | '监控与可观测采集'
   | '基础运行时与中间件'
@@ -553,20 +611,6 @@ const INITIAL_CREDENTIALS: OpsCredentialRecord[] = [
 
 const INITIAL_SERVICE_INSTANCES: OpsServiceInstanceRecord[] = [
   {
-    id: 'inst-gw-vm-01',
-    serviceName: 'nginx-gateway',
-    appName: '订单应用',
-    domain: '公共接入层',
-    carrier: '主机进程 (VM)',
-    hostOrPod: 'infra-gateway-01',
-    endpoint: '10.24.9.41:443',
-    env: '生产环境',
-    version: '1.26.2',
-    baselineVersion: '1.26.2',
-    status: '健康',
-    tone: 'ok',
-  },
-  {
     id: 'inst-order-vm-01',
     serviceName: 'order-api',
     appName: '订单应用',
@@ -595,6 +639,20 @@ const INITIAL_SERVICE_INSTANCES: OpsServiceInstanceRecord[] = [
     tone: 'danger',
   },
   {
+    id: 'inst-worker-vm-01',
+    serviceName: 'order-worker',
+    appName: '订单应用',
+    domain: '订单中心',
+    carrier: '主机进程 (VM)',
+    hostOrPod: 'ops-prod-03',
+    endpoint: '10.24.6.23:8088',
+    env: '生产环境',
+    version: 'v4.12.0',
+    baselineVersion: 'v4.12.0',
+    status: '健康',
+    tone: 'ok',
+  },
+  {
     id: 'inst-pay-vm-01',
     serviceName: 'payment-service',
     appName: '支付应用',
@@ -608,33 +666,329 @@ const INITIAL_SERVICE_INSTANCES: OpsServiceInstanceRecord[] = [
     status: '版本漂移',
     tone: 'warn',
   },
+];
+
+const INITIAL_DATABASE_INSTANCES: OpsDatabaseInstanceRecord[] = [
   {
-    id: 'inst-redis-vm-01',
-    serviceName: 'redis-cache',
-    appName: '订单应用',
-    domain: '订单中心',
-    carrier: '主机进程 (VM)',
-    hostOrPod: 'ops-prod-03',
-    endpoint: '10.24.6.23:6379',
-    env: '生产环境',
-    version: '7.4.1',
-    baselineVersion: '7.4.1',
+    id: 'db-mysql-trade-m',
+    name: 'mysql-trade-primary',
+    engine: 'MySQL',
+    version: '8.4.3',
+    clusterName: 'mysql-trade-ha',
+    role: 'Primary 主库',
+    hostName: 'mysql-order-01',
+    hostIp: '10.24.8.10',
+    port: 3306,
+    connections: '482 / 500 (96%)',
+    replicationLag: '0ms (GTID 半同步)',
+    qps: '4,260 QPS',
+    slowQueries24h: 34,
+    storageUsed: '1.18 / 2.0 TiB',
+    backupPolicy: '每日 02:30 XtraBackup 全量 + Binlog 归档',
+    exporterEndpoint: '10.24.8.10:9104/metrics',
+    owner: 'DBA 团队',
+    status: '连接池高负载',
+    tone: 'warn',
+  },
+  {
+    id: 'db-mysql-trade-r1',
+    name: 'mysql-trade-replica-01',
+    engine: 'MySQL',
+    version: '8.4.3',
+    clusterName: 'mysql-trade-ha',
+    role: 'Replica 只读从库',
+    hostName: 'ops-prod-03',
+    hostIp: '10.24.6.23',
+    port: 3307,
+    connections: '164 / 500 (33%)',
+    replicationLag: '8ms',
+    qps: '2,890 QPS',
+    slowQueries24h: 2,
+    storageUsed: '1.18 / 1.6 TiB',
+    backupPolicy: '从库冷备快照',
+    exporterEndpoint: '10.24.6.23:9104/metrics',
+    owner: 'DBA 团队',
     status: '健康',
     tone: 'ok',
   },
   {
-    id: 'inst-mysql-vm-01',
-    serviceName: 'mysql-order',
-    appName: '订单应用',
-    domain: '订单中心',
-    carrier: '主机进程 (VM)',
-    hostOrPod: 'mysql-order-01',
-    endpoint: '10.24.8.10:3306',
-    env: '生产环境',
-    version: '8.4.3',
-    baselineVersion: '8.4.3',
+    id: 'db-mysql-member-01',
+    name: 'mysql-member-standalone',
+    engine: 'MySQL',
+    version: '8.0.39',
+    clusterName: 'mysql-member',
+    role: 'Standalone 单机',
+    hostName: 'vm-compute-02',
+    hostIp: '10.24.9.42',
+    port: 3306,
+    connections: '58 / 300 (19%)',
+    replicationLag: '单机无从库',
+    qps: '740 QPS',
+    slowQueries24h: 0,
+    storageUsed: '186 / 500 GiB',
+    backupPolicy: '每日 03:00 逻辑备份',
+    exporterEndpoint: '10.24.9.42:9104/metrics',
+    owner: 'DBA 团队',
     status: '健康',
     tone: 'ok',
+  },
+  {
+    id: 'db-pg-analytics-m',
+    name: 'pg-billing-primary',
+    engine: 'PostgreSQL',
+    version: '16.4',
+    clusterName: 'pg-billing-patroni',
+    role: 'Primary 主库',
+    hostName: 'ops-prod-01',
+    hostIp: '10.24.6.21',
+    port: 5432,
+    connections: '112 / 400 (28%)',
+    replicationLag: '0B (WAL Streaming)',
+    qps: '1,950 TPS',
+    slowQueries24h: 3,
+    storageUsed: '240 / 500 GiB',
+    backupPolicy: 'pgBackRest 增量 + WAL 连续归档',
+    exporterEndpoint: '10.24.6.21:9187/metrics',
+    owner: 'DBA 团队',
+    status: '健康',
+    tone: 'ok',
+  },
+  {
+    id: 'db-pg-analytics-r1',
+    name: 'pg-billing-standby-01',
+    engine: 'PostgreSQL',
+    version: '16.4',
+    clusterName: 'pg-billing-patroni',
+    role: 'Replica 只读从库',
+    hostName: 'ops-prod-02',
+    hostIp: '10.24.6.22',
+    port: 5432,
+    connections: '74 / 400 (18%)',
+    replicationLag: '14ms (WAL Replay)',
+    qps: '1,120 QPS',
+    slowQueries24h: 1,
+    storageUsed: '240 / 500 GiB',
+    backupPolicy: 'Patroni 自动故障切换候选节点',
+    exporterEndpoint: '10.24.6.22:9187/metrics',
+    owner: 'DBA 团队',
+    status: '健康',
+    tone: 'ok',
+  },
+];
+
+const INITIAL_MIDDLEWARE_INSTANCES: OpsMiddlewareInstanceRecord[] = [
+  {
+    id: 'mw-redis-trade-m',
+    name: 'redis-trade-sentinel-m',
+    kind: 'Redis',
+    engineLabel: 'Redis 7',
+    version: '7.4.1',
+    modeRole: 'Sentinel 哨兵主节点',
+    hostName: 'ops-prod-03',
+    hostIp: '10.24.6.23',
+    port: 6379,
+    primaryMetricLabel: '内存水位 / 淘汰',
+    primaryMetricValue: '18.4 / 32 GiB (volatile-lru)',
+    secondaryMetricLabel: '命中率 / 吞吐',
+    secondaryMetricValue: '99.4% · 26.8k ops/s',
+    configPath: '/etc/redis/redis.conf',
+    exporterEndpoint: '10.24.6.23:9121/metrics',
+    owner: '中间件平台组',
+    status: '健康',
+    tone: 'ok',
+  },
+  {
+    id: 'mw-redis-trade-r1',
+    name: 'redis-trade-sentinel-r1',
+    kind: 'Redis',
+    engineLabel: 'Redis 7',
+    version: '7.4.1',
+    modeRole: 'Sentinel 哨兵从节点',
+    hostName: 'ops-prod-01',
+    hostIp: '10.24.6.21',
+    port: 6379,
+    primaryMetricLabel: '内存水位 / 同步',
+    primaryMetricValue: '18.4 / 32 GiB (offset 0B)',
+    secondaryMetricLabel: '命中率 / 吞吐',
+    secondaryMetricValue: '99.2% · 14.1k ops/s',
+    configPath: '/etc/redis/redis.conf',
+    exporterEndpoint: '10.24.6.21:9121/metrics',
+    owner: '中间件平台组',
+    status: '健康',
+    tone: 'ok',
+  },
+  {
+    id: 'mw-redis-session',
+    name: 'redis-session-standalone',
+    kind: 'Redis',
+    engineLabel: 'Redis 7',
+    version: '7.2.6',
+    modeRole: 'Standalone 独立缓存',
+    hostName: 'vm-compute-02',
+    hostIp: '10.24.9.42',
+    port: 6380,
+    primaryMetricLabel: '内存水位 / 淘汰',
+    primaryMetricValue: '14.9 / 16 GiB (allkeys-lru)',
+    secondaryMetricLabel: '命中率 / 吞吐',
+    secondaryMetricValue: '97.8% · 9.4k ops/s',
+    configPath: '/etc/redis/redis-6380.conf',
+    exporterEndpoint: '10.24.9.42:9121/metrics',
+    owner: '中间件平台组',
+    status: '内存高水位',
+    tone: 'warn',
+  },
+  {
+    id: 'mw-mq-kafka-01',
+    name: 'kafka-trade-broker-01',
+    kind: 'MQ',
+    engineLabel: 'Apache Kafka (KRaft)',
+    version: '3.8.0',
+    modeRole: 'Controller + Broker #1',
+    hostName: 'ops-prod-01',
+    hostIp: '10.24.6.21',
+    port: 9092,
+    primaryMetricLabel: 'Topic / 分区数',
+    primaryMetricValue: '24 Topics · 72 Partitions',
+    secondaryMetricLabel: '消费积压 / 吞吐',
+    secondaryMetricValue: 'Lag 128 msg · 21.4 MB/s',
+    configPath: '/etc/kafka/kraft/server.properties',
+    exporterEndpoint: '10.24.6.21:9308/metrics',
+    owner: '中间件平台组',
+    status: '健康',
+    tone: 'ok',
+  },
+  {
+    id: 'mw-mq-kafka-02',
+    name: 'kafka-trade-broker-02',
+    kind: 'MQ',
+    engineLabel: 'Apache Kafka (KRaft)',
+    version: '3.8.0',
+    modeRole: 'Broker #2',
+    hostName: 'ops-prod-03',
+    hostIp: '10.24.6.23',
+    port: 9092,
+    primaryMetricLabel: 'Topic / 分区数',
+    primaryMetricValue: '24 Topics · 72 Partitions',
+    secondaryMetricLabel: '消费积压 / 吞吐',
+    secondaryMetricValue: 'Lag 16,420 msg (order.paid)',
+    configPath: '/etc/kafka/kraft/server.properties',
+    exporterEndpoint: '10.24.6.23:9308/metrics',
+    owner: '中间件平台组',
+    status: '消费堆积',
+    tone: 'warn',
+  },
+  {
+    id: 'mw-mq-rabbit-01',
+    name: 'rabbitmq-notify-01',
+    kind: 'MQ',
+    engineLabel: 'RabbitMQ',
+    version: '3.13.6',
+    modeRole: 'Quorum 队列节点',
+    hostName: 'qa-runner-02',
+    hostIp: '10.25.2.18',
+    port: 5672,
+    primaryMetricLabel: '队列 / 交换机',
+    primaryMetricValue: '18 Queues · 6 Exchanges',
+    secondaryMetricLabel: '未确认消息 / 速率',
+    secondaryMetricValue: 'Unacked 14 · 640 msg/s',
+    configPath: '/etc/rabbitmq/rabbitmq.conf',
+    exporterEndpoint: '10.25.2.18:15692/metrics',
+    owner: '中间件平台组',
+    status: '健康',
+    tone: 'ok',
+  },
+  {
+    id: 'mw-gw-edge-01',
+    name: 'nginx-edge-gw-01',
+    kind: 'Nginx',
+    engineLabel: 'Nginx Enterprise',
+    version: '1.26.2',
+    modeRole: '南北向 TLS 接入网关',
+    hostName: 'infra-gateway-01',
+    hostIp: '10.24.9.41',
+    port: 443,
+    primaryMetricLabel: '活跃连接 / QPS',
+    primaryMetricValue: '1,840 conns · 2,420 rps',
+    secondaryMetricLabel: 'Upstream / TLS 证书',
+    secondaryMetricValue: '上游 3/3 健康 · 证书剩 68 天',
+    configPath: '/etc/nginx/nginx.conf',
+    exporterEndpoint: '10.24.9.41:9113/metrics',
+    owner: '基础架构组',
+    status: '健康',
+    tone: 'ok',
+  },
+  {
+    id: 'mw-gw-internal-01',
+    name: 'openresty-internal-gw',
+    kind: 'Nginx',
+    engineLabel: 'OpenResty',
+    version: '1.25.3',
+    modeRole: '内网 API 路由网关',
+    hostName: 'ops-prod-01',
+    hostIp: '10.24.6.21',
+    port: 80,
+    primaryMetricLabel: '活跃连接 / QPS',
+    primaryMetricValue: '620 conns · 980 rps',
+    secondaryMetricLabel: 'Upstream / 状态',
+    secondaryMetricValue: '上游 2/2 健康 · HTTP 内网',
+    configPath: '/usr/local/openresty/nginx/conf/nginx.conf',
+    exporterEndpoint: '10.24.6.21:9113/metrics',
+    owner: '基础架构组',
+    status: '健康',
+    tone: 'ok',
+  },
+];
+
+const INITIAL_APP_INFRA_REFS: OpsAppInfraRefRecord[] = [
+  {
+    id: 'ref-1',
+    appName: '订单应用',
+    category: 'Nginx 网关',
+    targetId: 'mw-gw-edge-01',
+    targetName: 'nginx-edge-gw-01',
+    endpoint: '10.24.9.41:443',
+    purpose: '南北向 HTTPS 入口反向代理',
+    targetView: 'mwGateway',
+  },
+  {
+    id: 'ref-2',
+    appName: '订单应用',
+    category: '数据库',
+    targetId: 'db-mysql-trade-m',
+    targetName: 'mysql-trade-primary',
+    endpoint: '10.24.8.10:3306',
+    purpose: '核心订单主库读写事务',
+    targetView: 'dbMysql',
+  },
+  {
+    id: 'ref-3',
+    appName: '订单应用',
+    category: 'Redis 缓存',
+    targetId: 'mw-redis-trade-m',
+    targetName: 'redis-trade-sentinel-m',
+    endpoint: '10.24.6.23:6379',
+    purpose: '分布式库存锁与订单热点缓存',
+    targetView: 'mwRedis',
+  },
+  {
+    id: 'ref-4',
+    appName: '订单应用',
+    category: 'MQ 消息队列',
+    targetId: 'mw-mq-kafka-01',
+    targetName: 'kafka-trade-broker-01',
+    endpoint: '10.24.6.21:9092',
+    purpose: '下单成功与履约解耦事件总线 (order.paid)',
+    targetView: 'mwMq',
+  },
+  {
+    id: 'ref-5',
+    appName: '支付应用',
+    category: '数据库',
+    targetId: 'db-pg-analytics-m',
+    targetName: 'pg-billing-primary',
+    endpoint: '10.24.6.21:5432',
+    purpose: '清结算账务流水主库',
+    targetView: 'dbPostgres',
   },
 ];
 
@@ -906,6 +1260,21 @@ function normalizeHost(h: OpsHostAsset): OpsHostAsset {
 interface OpsWorkflowContextValue {
   hosts: OpsHostAsset[];
   credentials: OpsCredentialRecord[];
+  databaseInstances: OpsDatabaseInstanceRecord[];
+  middlewareInstances: OpsMiddlewareInstanceRecord[];
+  appInfraRefs: OpsAppInfraRefRecord[];
+  registerDatabaseInstance: (
+    inst: Omit<OpsDatabaseInstanceRecord, 'id'>,
+  ) => OpsDatabaseInstanceRecord;
+  removeDatabaseInstance: (id: string) => void;
+  registerMiddlewareInstance: (
+    inst: Omit<OpsMiddlewareInstanceRecord, 'id'>,
+  ) => OpsMiddlewareInstanceRecord;
+  removeMiddlewareInstance: (id: string) => void;
+  bindAppInfraRef: (
+    ref: Omit<OpsAppInfraRefRecord, 'id'>,
+  ) => OpsAppInfraRefRecord;
+  unbindAppInfraRef: (id: string) => void;
   serviceInstances: OpsServiceInstanceRecord[];
   softwareComponents: OpsSoftwareComponent[];
   deployJobs: OpsDeployJobRecord[];
@@ -977,6 +1346,15 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
   const [hosts, setHosts] = useState<OpsHostAsset[]>(INITIAL_HOSTS);
   const [credentials, setCredentials] =
     useState<OpsCredentialRecord[]>(INITIAL_CREDENTIALS);
+  const [databaseInstances, setDatabaseInstances] = useState<
+    OpsDatabaseInstanceRecord[]
+  >(INITIAL_DATABASE_INSTANCES);
+  const [middlewareInstances, setMiddlewareInstances] = useState<
+    OpsMiddlewareInstanceRecord[]
+  >(INITIAL_MIDDLEWARE_INSTANCES);
+  const [appInfraRefs, setAppInfraRefs] = useState<OpsAppInfraRefRecord[]>(
+    INITIAL_APP_INFRA_REFS,
+  );
   const [serviceInstances, setServiceInstances] = useState<OpsServiceInstanceRecord[]>(
     INITIAL_SERVICE_INSTANCES,
   );
@@ -1377,10 +1755,64 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   };
 
+  const registerDatabaseInstance = (
+    inst: Omit<OpsDatabaseInstanceRecord, 'id'>,
+  ): OpsDatabaseInstanceRecord => {
+    const created: OpsDatabaseInstanceRecord = {
+      ...inst,
+      id: `db-${Date.now().toString().slice(-5)}`,
+    };
+    setDatabaseInstances((prev) => [created, ...prev]);
+    return created;
+  };
+
+  const removeDatabaseInstance = (id: string) => {
+    setDatabaseInstances((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const registerMiddlewareInstance = (
+    inst: Omit<OpsMiddlewareInstanceRecord, 'id'>,
+  ): OpsMiddlewareInstanceRecord => {
+    const created: OpsMiddlewareInstanceRecord = {
+      ...inst,
+      id: `mw-${Date.now().toString().slice(-5)}`,
+    };
+    setMiddlewareInstances((prev) => [created, ...prev]);
+    return created;
+  };
+
+  const removeMiddlewareInstance = (id: string) => {
+    setMiddlewareInstances((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const bindAppInfraRef = (
+    ref: Omit<OpsAppInfraRefRecord, 'id'>,
+  ): OpsAppInfraRefRecord => {
+    const created: OpsAppInfraRefRecord = {
+      ...ref,
+      id: `ref-${Date.now().toString().slice(-5)}`,
+    };
+    setAppInfraRefs((prev) => [created, ...prev]);
+    return created;
+  };
+
+  const unbindAppInfraRef = (id: string) => {
+    setAppInfraRefs((prev) => prev.filter((r) => r.id !== id));
+  };
+
   const value = useMemo<OpsWorkflowContextValue>(
     () => ({
       hosts,
       credentials,
+      databaseInstances,
+      middlewareInstances,
+      appInfraRefs,
+      registerDatabaseInstance,
+      removeDatabaseInstance,
+      registerMiddlewareInstance,
+      removeMiddlewareInstance,
+      bindAppInfraRef,
+      unbindAppInfraRef,
       serviceInstances,
       softwareComponents,
       deployJobs,
@@ -1422,6 +1854,9 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       hosts,
       credentials,
+      databaseInstances,
+      middlewareInstances,
+      appInfraRefs,
       serviceInstances,
       softwareComponents,
       deployJobs,
