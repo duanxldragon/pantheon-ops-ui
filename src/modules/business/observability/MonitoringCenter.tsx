@@ -10,10 +10,10 @@ import {
   Server,
 } from 'lucide-react';
 import {
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SideRailPanel,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -76,7 +76,7 @@ export const MonitoringOverview: React.FC<{
   const effectiveMode = fixedMode;
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={
           effectiveMode === 'host'
@@ -381,7 +381,7 @@ export const MonitoringOverview: React.FC<{
                   该主机尚未部署任何软件组件，请点击右上角「追加部署组件」下发。
                 </div>
               ) : (
-                <AppTable>
+                <LegacyAppTable>
                   <thead>
                     <tr>
                       <th>已装组件 / 进程</th>
@@ -413,7 +413,7 @@ export const MonitoringOverview: React.FC<{
                       </tr>
                     ))}
                   </tbody>
-                </AppTable>
+                </LegacyAppTable>
               )}
               <div className="p-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-[12px]">
                 <span className="text-[var(--text-muted)]">
@@ -637,7 +637,7 @@ export const MonitoringOverview: React.FC<{
           onToast(`已固定至「${vals.dashboard}」`, `${vals.panelTitle} · 刷新周期 ${vals.refresh}`);
         }}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 
@@ -680,7 +680,7 @@ export const MonitoringCenter: React.FC<{
   const [saveQueryOpen, setSaveQueryOpen] = useState(false);
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="可观测中心 / 指标查询 (PromQL)"
         title="基础设施主机与微服务指标探索"
@@ -739,9 +739,9 @@ export const MonitoringCenter: React.FC<{
         </button>
       </div>
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
-          <SideRailPanel title="时间序列样本">
+          <LegacySideRailPanel title="时间序列样本">
             <div className="flex flex-col gap-2">
               {[
                 {
@@ -787,7 +787,7 @@ export const MonitoringCenter: React.FC<{
                 </button>
               ))}
             </div>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main p-4">
@@ -845,7 +845,7 @@ export const MonitoringCenter: React.FC<{
             )}
           </svg>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={saveQueryOpen}
@@ -881,6 +881,6 @@ export const MonitoringCenter: React.FC<{
           onToast(`已保存 PromQL 查询「${vals.name}」`, `归属：${vals.group}`);
         }}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };

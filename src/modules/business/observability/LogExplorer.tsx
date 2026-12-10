@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AppDrawer, PageContainer } from '../../../components';
+import { LegacyAppDrawer, LegacyPageContainer } from '../../../components';
 import type { View } from '../../../core/router/types';
 import { BusinessPageHeader, ResourceFormModal, StatusBadge, useOpsWorkflow } from '../shared';
 
@@ -50,7 +50,7 @@ const LogExplorer: React.FC<{
   });
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="可观测中心 / 日志"
         title="日志检索与模式分析"
@@ -198,7 +198,7 @@ const LogExplorer: React.FC<{
         }}
       />
 
-      <AppDrawer
+      <LegacyAppDrawer
         visible={!!activeLog}
         title="结构化日志上下文"
         subtitle={activeLog ? `${activeLog.time} · ${activeLog.pod}` : ''}
@@ -264,8 +264,8 @@ const LogExplorer: React.FC<{
             </div>
           </div>
         )}
-      </AppDrawer>
-    </PageContainer>
+      </LegacyAppDrawer>
+    </LegacyPageContainer>
   );
 };
 

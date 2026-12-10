@@ -14,13 +14,13 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -722,7 +722,7 @@ spec:
     paths.map((p) => `${p.path} (${p.pathType}) -> ${p.serviceName}:${p.servicePort}`).join(' ; ');
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 应用路由`}
         title="七层应用路由与证书治理"
@@ -787,10 +787,10 @@ spec:
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           activeIng ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="七层转发规则与证书链路"
               extra={<StatusBadge tone={activeIng.tone}>{activeIng.state}</StatusBadge>}
             >
@@ -951,12 +951,12 @@ spec:
                   查看变更审计记录
                 </button>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索路由名称、域名 Host、路径前缀或后端 Service"
@@ -1002,7 +1002,7 @@ spec:
           />
 
           {visibleIngresses.length === 0 ? (
-            <PageEmpty
+            <LegacyPageEmpty
               title="没有匹配的 Ingress 应用路由"
               description="当前筛选条件下未找到对应的七层转发规则，可重置筛选或新建路由。"
               action={
@@ -1020,7 +1020,7 @@ spec:
               }
             />
           ) : (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>路由名称 / 命名空间</th>
@@ -1162,12 +1162,12 @@ spec:
                   );
                 })}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={modalOpen}
         size="lg"
         title={
@@ -1421,10 +1421,10 @@ spec:
             </label>
           )}
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
       {yamlPreviewTarget && (
-        <AppModal
+        <LegacyAppModal
           visible
           size="lg"
           title={`Manifest YAML · Ingress/${yamlPreviewTarget.name}`}
@@ -1469,7 +1469,7 @@ spec:
           <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0">
             {buildIngressYaml(activeCluster.name, activeCluster.endpoint, yamlPreviewTarget)}
           </pre>
-        </AppModal>
+        </LegacyAppModal>
       )}
 
       {drawerState && (
@@ -1665,7 +1665,7 @@ spec:
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

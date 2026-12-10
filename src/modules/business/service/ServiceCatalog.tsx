@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Download, Edit3, Plus, Search, Trash2, Upload } from 'lucide-react';
-import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
+import { LegacyAppModal, LegacyAppTable, LegacyPageContainer, LegacyPageSplitLayout, LegacySideRailPanel } from '../../../components';
 import type { Overlay, Tone, View } from '../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -85,7 +85,7 @@ const ServiceCatalog: React.FC<{
   const instanceColumns = ['实例 ID', '载体类型', '运行位置', '版本', '状态'];
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="服务管理 / 主机服务"
         title="虚拟机服务与中间件目录"
@@ -104,7 +104,7 @@ const ServiceCatalog: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         variant="3-wide"
         leftRail={
           <aside className="col-left p-3">
@@ -142,7 +142,7 @@ const ServiceCatalog: React.FC<{
           </aside>
         }
         rightRail={
-          <SideRailPanel
+          <LegacySideRailPanel
             title="服务动态"
             extra={
               <button type="button" className="btn btn-sm" onClick={() => onView('observability')}>
@@ -173,7 +173,7 @@ const ServiceCatalog: React.FC<{
             >
               查看完整故障时间线
             </button>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main p-4 gap-4">
@@ -267,7 +267,7 @@ const ServiceCatalog: React.FC<{
                 </button>
               </div>
             </div>
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>实例 ID</th>
@@ -321,10 +321,10 @@ const ServiceCatalog: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </div>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={registerOpen}
@@ -468,7 +468,7 @@ const ServiceCatalog: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteServiceTarget !== null}
         size="sm"
         title="确认删除主机服务"
@@ -502,8 +502,8 @@ const ServiceCatalog: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除服务目录项不会终止宿主机上正在运行的进程。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

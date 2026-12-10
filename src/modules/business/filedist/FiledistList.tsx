@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, Download, Edit3, FolderUp, Server, ShieldAlert, Trash2, Upload } from 'lucide-react';
-import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
+import { LegacyAppModal, LegacyAppTable, LegacyPageContainer, LegacyPageSplitLayout, LegacySideRailPanel } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -142,7 +142,7 @@ const FiledistList: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 分发任务"
         title="配置文件批量分发"
@@ -184,7 +184,7 @@ const FiledistList: React.FC<{
             点击任意分发单号进入独立二级详情页核验逐机 SHA-256 与审计时间线
           </span>
         </div>
-        <AppTable
+        <LegacyAppTable
           data={filedistJobs}
           rowKey={(r) => r.id}
           columns={[
@@ -323,9 +323,9 @@ const FiledistList: React.FC<{
         </div>
       </div>
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
-          <SideRailPanel title="任务摘要">
+          <LegacySideRailPanel title="任务摘要">
             <dl className="kv-dl">
               <dt>分发策略</dt>
               <dd>{taskMeta.batch}</dd>
@@ -361,7 +361,7 @@ const FiledistList: React.FC<{
                 '全部失败目标已复核通过'
               )}
             </button>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main">
@@ -407,7 +407,7 @@ const FiledistList: React.FC<{
               </button>
             </div>
           </div>
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>目标主机</th>
@@ -489,9 +489,9 @@ const FiledistList: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <DataImportModal
         visible={importOpen}
@@ -565,7 +565,7 @@ const FiledistList: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={fingerprintOpen}
         size="md"
         title="SSH 主机指纹安全复核"
@@ -619,9 +619,9 @@ const FiledistList: React.FC<{
           />
           <span>我已向系统团队核实 web-prod-03 重建工单，确认信任新公钥并重新分发配置</span>
         </label>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={cmdbPickOpen}
         size="md"
         title="从 CMDB 主机台账选取分发目标"
@@ -699,9 +699,9 @@ const FiledistList: React.FC<{
             );
           })}
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={!!detailTarget}
         size="sm"
         title={`节点分发校验明细 · ${detailTarget?.host ?? ''}`}
@@ -727,7 +727,7 @@ const FiledistList: React.FC<{
             <dd className="tabular">1.42s</dd>
           </dl>
         )}
-      </AppModal>
+      </LegacyAppModal>
       <ResourceFormModal
         visible={editTaskOpen}
         title="编辑并重发文件分发参数"
@@ -751,7 +751,7 @@ const FiledistList: React.FC<{
           onToast('已更新分发任务配置', `${vals.name} → ${vals.remotePath}`);
         }}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

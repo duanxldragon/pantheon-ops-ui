@@ -18,11 +18,11 @@ import {
   X,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
   ScaledDagStage,
-  SearchToolbar,
+  LegacySearchToolbar,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import { BusinessPageHeader, MetricCardGrid, ResourceFormModal, StatusBadge } from '../../shared';
@@ -235,7 +235,7 @@ const TemplateDagCanvas: React.FC<{
 
   if (mode === 'list') {
     return (
-      <PageContainer>
+      <LegacyPageContainer>
         <BusinessPageHeader
           eyebrow="部署与分发 / DAG 部署编排"
           title="部署任务编排模板台账"
@@ -264,7 +264,7 @@ const TemplateDagCanvas: React.FC<{
         />
 
         <div className="panel">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={tplQuery}
             onQueryChange={setTplQuery}
             placeholder="搜索模板名称、模板编码、适用范围或维护人"
@@ -277,7 +277,7 @@ const TemplateDagCanvas: React.FC<{
             }}
           />
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>模板名称 / 编码</th>
@@ -361,7 +361,7 @@ const TemplateDagCanvas: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </div>
 
         <ResourceFormModal
@@ -445,7 +445,7 @@ const TemplateDagCanvas: React.FC<{
           }}
         />
 
-        <AppModal
+        <LegacyAppModal
           visible={deleteTplTarget !== null}
           size="sm"
           title="确认删除部署编排模板"
@@ -474,13 +474,13 @@ const TemplateDagCanvas: React.FC<{
           <p className="text-[14px] text-[var(--text-secondary)] m-0">
             删除模板后不再允许基于此模板新建部署任务，已完成的历史部署任务快照仍保留审计记录。
           </p>
-        </AppModal>
-      </PageContainer>
+        </LegacyAppModal>
+      </LegacyPageContainer>
     );
   }
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <div className="page-head">
         <div>
           <div className="eyebrow">部署与分发 / DAG 部署编排 / 画布编辑器</div>
@@ -892,7 +892,7 @@ const TemplateDagCanvas: React.FC<{
         </aside>
       </div>
 
-      <AppModal
+      <LegacyAppModal
         visible={validateModalOpen}
         size="md"
         title="编排静态校验报告"
@@ -935,7 +935,7 @@ const TemplateDagCanvas: React.FC<{
             </div>
           ))}
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
       <ResourceFormModal
         visible={publishModalOpen}
@@ -986,7 +986,7 @@ const TemplateDagCanvas: React.FC<{
           onToast(`已添加步骤「${newNode.title}」`, '可在右侧配置面板进一步调整条件与失败策略');
         }}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

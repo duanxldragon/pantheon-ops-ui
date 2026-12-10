@@ -10,10 +10,10 @@ import {
   Unlink,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  GovernanceSummaryBar,
-  PageContainer,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyGovernanceSummaryBar,
+  LegacyPageContainer,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -161,7 +161,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="业务域 / 业务域详情"
         title={`业务域详情 · ${domainName}`}
@@ -196,7 +196,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
         }
       />
 
-      <GovernanceSummaryBar
+      <LegacyGovernanceSummaryBar
         metrics={[
           { label: '已关联 CMDB 主机', value: `${domainHosts.length} 台`, tone: 'ok' },
           {
@@ -313,7 +313,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
             管理环境矩阵
           </button>
         </div>
-        <AppTable
+        <LegacyAppTable
           data={envSummaryRows}
           rowKey={(r) => r.code}
           columns={[
@@ -361,7 +361,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
             未挂载服务实例的主机支持一键解绑退回 CMDB 空闲机池
           </span>
         </div>
-        <AppTable
+        <LegacyAppTable
           data={domainHosts}
           rowKey={(r) => r.id}
           emptyText="当前业务域暂未绑定主机，点击右上角「从空闲池绑定主机」即可划入。"
@@ -463,7 +463,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
         />
       </div>
 
-      <AppModal
+      <LegacyAppModal
         visible={bindModalOpen}
         size="lg"
         title={`关联未绑域 CMDB 主机 → ${domainName}`}
@@ -542,8 +542,8 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
             </button>
           </div>
         </form>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

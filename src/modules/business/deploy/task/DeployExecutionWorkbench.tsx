@@ -19,12 +19,12 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
+  LegacyAppModal,
+  LegacyAppTable,
   ExecutionStepRail,
-  PageContainer,
+  LegacyPageContainer,
   ScaledDagStage,
-  SearchToolbar,
+  LegacySearchToolbar,
   TaskLogViewer,
   type ExecutionTargetHost,
   type LogDockTab,
@@ -528,7 +528,7 @@ const DeployExecutionWorkbench: React.FC<{
   const taskColumns = ['任务编号', '任务名称', '组件', '版本变更', '目标环境', '执行模板', '状态'];
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="安装部署 / 部署任务"
         title={
@@ -707,7 +707,7 @@ const DeployExecutionWorkbench: React.FC<{
               </div>
             </div>
 
-            <SearchToolbar
+            <LegacySearchToolbar
               query={query}
               onQueryChange={setQuery}
               placeholder="搜索任务编号、任务名称、部署组件、环境或模板"
@@ -730,7 +730,7 @@ const DeployExecutionWorkbench: React.FC<{
               }
             />
 
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>任务编号</th>
@@ -849,7 +849,7 @@ const DeployExecutionWorkbench: React.FC<{
                   </tr>
                 )}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </div>
         </>
       )}
@@ -1234,7 +1234,7 @@ const DeployExecutionWorkbench: React.FC<{
         </div>
       )}
 
-      <AppModal
+      <LegacyAppModal
         visible={taskModalMode !== null}
         size="lg"
         title={
@@ -1413,7 +1413,7 @@ const DeployExecutionWorkbench: React.FC<{
             />
           </label>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
       {deleteTarget && (
         <ConfirmActionModal
@@ -1490,7 +1490,7 @@ const DeployExecutionWorkbench: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={terminalOpen}
         size="lg"
         title={`受控堡垒终端 · ${selectedNode === 'health' ? 'host-02' : selectedNode}`}
@@ -1547,7 +1547,7 @@ const DeployExecutionWorkbench: React.FC<{
             执行
           </button>
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
       <DataImportModal
         visible={importOpen}
@@ -1627,7 +1627,7 @@ const DeployExecutionWorkbench: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

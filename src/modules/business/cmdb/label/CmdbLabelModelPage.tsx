@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Edit3, Plus, RefreshCw, Tag, Trash2 } from 'lucide-react';
 import {
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SideRailPanel,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -121,7 +121,7 @@ const CmdbLabelModelPage: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="CMDB / 标签模型"
         title="标签规范治理 (LabelSchema)"
@@ -171,10 +171,10 @@ const CmdbLabelModelPage: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           active ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="标签规范详情"
               extra={
                 <StatusBadge
@@ -223,12 +223,12 @@ const CmdbLabelModelPage: React.FC<{
                   。
                 </div>
               )}
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>标签键 (Key)</th>
@@ -300,9 +300,9 @@ const CmdbLabelModelPage: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={createOpen}
@@ -396,7 +396,7 @@ const CmdbLabelModelPage: React.FC<{
           setEditSchema(null);
         }}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

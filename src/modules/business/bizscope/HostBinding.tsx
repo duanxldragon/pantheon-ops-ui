@@ -11,12 +11,12 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -154,7 +154,7 @@ const HostBinding: React.FC<{
   ).length;
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={
           tab === 'idle'
@@ -233,10 +233,10 @@ const HostBinding: React.FC<{
         </div>
       )}
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           focusedHost ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="主机归属与引用审查"
               extra={<StatusBadge tone={focusedHost.tone}>{focusedHost.status}</StatusBadge>}
             >
@@ -298,7 +298,7 @@ const HostBinding: React.FC<{
                   </button>
                 </div>
               )}
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
@@ -380,7 +380,7 @@ const HostBinding: React.FC<{
               </div>
 
               {idleHosts.length === 0 ? (
-                <PageEmpty
+                <LegacyPageEmpty
                   title="空闲机池暂无待分配主机"
                   description="CMDB 中所有主机均已分配到具体业务域；如有新服务器交付，请先在 CMDB 批量导入"
                   action={
@@ -396,7 +396,7 @@ const HostBinding: React.FC<{
                   }
                 />
               ) : (
-                <AppTable>
+                <LegacyAppTable>
                   <thead>
                     <tr>
                       <th className="w-9">
@@ -488,11 +488,11 @@ const HostBinding: React.FC<{
                       );
                     })}
                   </tbody>
-                </AppTable>
+                </LegacyAppTable>
               )}
             </>
           ) : (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>业务主机</th>
@@ -573,12 +573,12 @@ const HostBinding: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={!!transferTarget}
         size="sm"
         title={`跨业务域调拨 · ${transferTarget?.name ?? ''}`}
@@ -635,8 +635,8 @@ const HostBinding: React.FC<{
             <input value={targetOwner} onChange={(e) => setTargetOwner(e.target.value)} />
           </label>
         </div>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Activity, Download, Edit3, Layers, Package, Search, Trash2, Upload } from 'lucide-react';
-import { AppModal, AppTable, PageContainer } from '../../../components';
+import { LegacyAppModal, LegacyAppTable, LegacyPageContainer } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -101,7 +101,7 @@ const BizScopeList: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="业务域 / 业务域台账"
         title="业务域与责任边界"
@@ -250,7 +250,7 @@ const BizScopeList: React.FC<{
         </div>
       ) : (
         <div className="panel mb-4">
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>业务域</th>
@@ -331,7 +331,7 @@ const BizScopeList: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </div>
       )}
 
@@ -429,7 +429,7 @@ const BizScopeList: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={diffModalOpen}
         size="lg"
         title="环境漂移对比 · 订单中心"
@@ -463,9 +463,9 @@ const BizScopeList: React.FC<{
           <div className="diff-line add"><span>+</span><span>PAYMENT_TIMEOUT_MS: "5000"</span></div>
           <div className="diff-line ctx"><span></span><span>TRACE_SAMPLING_RATE: "0.25"</span></div>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={capacityModalOpen}
         size="md"
         title="容量比对 · 履约中心"
@@ -496,7 +496,7 @@ const BizScopeList: React.FC<{
           </>
         }
       >
-        <AppTable>
+        <LegacyAppTable>
           <thead>
             <tr>
               <th>指标</th>
@@ -525,8 +525,8 @@ const BizScopeList: React.FC<{
               <td><StatusBadge tone="warn">余量偏紧</StatusBadge></td>
             </tr>
           </tbody>
-        </AppTable>
-      </AppModal>
+        </LegacyAppTable>
+      </LegacyAppModal>
       <ResourceFormModal
         visible={editDomain !== null}
         title={`编辑业务域 · ${editDomain?.name ?? ''}`}
@@ -571,7 +571,7 @@ const BizScopeList: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteDomain !== null}
         size="sm"
         title="确认删除业务域"
@@ -600,8 +600,8 @@ const BizScopeList: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           业务域与 CMDB 资产为松耦合关系，删除该业务域不会删除底层主机，仅解除主机归属标签。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

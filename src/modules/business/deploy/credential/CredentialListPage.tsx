@@ -12,12 +12,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -151,7 +151,7 @@ const CredentialListPage: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 部署凭据"
         title="虚拟机部署凭据托管中心"
@@ -186,10 +186,10 @@ const CredentialListPage: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           active ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="凭据作用域与主机引用"
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
@@ -272,12 +272,12 @@ const CredentialListPage: React.FC<{
                   </button>
                 )}
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索凭据名称、登录账号或授权范围"
@@ -290,7 +290,7 @@ const CredentialListPage: React.FC<{
             }}
           />
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>凭据标识</th>
@@ -403,12 +403,12 @@ const CredentialListPage: React.FC<{
                 );
               })}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       {/* Create Write-Only Credential Modal */}
-      <AppModal
+      <LegacyAppModal
         visible={createOpen}
         size="md"
         title="新建只写加密托管凭据"
@@ -486,10 +486,10 @@ const CredentialListPage: React.FC<{
             />
           </label>
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
       {/* Rotate Credential Modal */}
-      <AppModal
+      <LegacyAppModal
         visible={!!rotateTarget}
         size="sm"
         title={`轮换凭据密钥 · ${rotateTarget?.name ?? ''}`}
@@ -535,9 +535,9 @@ const CredentialListPage: React.FC<{
             />
           </label>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={editCredTarget !== null}
         size="sm"
         title={`编辑凭据元信息 · ${editCredTarget?.name ?? ''}`}
@@ -601,8 +601,8 @@ const CredentialListPage: React.FC<{
             </label>
           </div>
         )}
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

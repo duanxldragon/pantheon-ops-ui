@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Edit3, Eye, FileCode, FolderUp, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { Tone, View } from '../../../core/router/types';
 import {
@@ -109,7 +109,7 @@ const FileLibraryPage: React.FC<{
     filtered.find((f) => f.id === selectedId) ?? filtered[0] ?? files[0];
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 文件库"
         title="受控配置文件与离线制品库"
@@ -129,10 +129,10 @@ const FileLibraryPage: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           active ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="文件版本与指纹校验"
               extra={<StatusBadge tone={active.tone}>{active.version}</StatusBadge>}
             >
@@ -168,12 +168,12 @@ const FileLibraryPage: React.FC<{
                   <span>预览文件基线内容</span>
                 </button>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索文件名或引用场景"
@@ -186,7 +186,7 @@ const FileLibraryPage: React.FC<{
             }}
           />
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>文件名称</th>
@@ -271,11 +271,11 @@ const FileLibraryPage: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={previewOpen}
         size="md"
         title={`受控文件基线预览 · ${active?.name ?? ''}`}
@@ -297,7 +297,7 @@ const FileLibraryPage: React.FC<{
         <pre className="p-3.5 rounded-lg bg-[#0b1220] text-[#d6e0ee] mono text-[12px] leading-relaxed overflow-x-auto m-0">
           {active?.previewContent}
         </pre>
-      </AppModal>
+      </LegacyAppModal>
 
       <ResourceFormModal
         visible={uploadOpen}
@@ -378,7 +378,7 @@ const FileLibraryPage: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteFileTarget !== null}
         size="sm"
         title="确认删除受控文件"
@@ -407,8 +407,8 @@ const FileLibraryPage: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除后该文件将从 prod-artifacts 分发候选库移除，已下发到远端主机的文件不受影响。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

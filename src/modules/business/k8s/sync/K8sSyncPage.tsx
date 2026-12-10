@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Edit3, RefreshCw, Trash2 } from 'lucide-react';
-import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
+import { LegacyAppModal, LegacyAppTable, LegacyPageContainer, LegacyPageSplitLayout, LegacySideRailPanel } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import { BusinessPageHeader, MetricCardGrid, ResourceFormModal, StatusBadge } from '../../shared';
 import { ClusterContextBar } from '../shared/ClusterContextBar';
@@ -119,7 +119,7 @@ const K8sSyncPage: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 资源同步`}
         title="统一资源同步中心"
@@ -149,9 +149,9 @@ const K8sSyncPage: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
-          <SideRailPanel title={`${activeCluster.name} 同步冲突`}>
+          <LegacySideRailPanel title={`${activeCluster.name} 同步冲突`}>
             <div className="flex flex-col gap-2.5">
               {clusterConflicts.length > 0 ? (
                 clusterConflicts.map((c) => (
@@ -178,7 +178,7 @@ const K8sSyncPage: React.FC<{
                 </div>
               )}
             </div>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main p-4 gap-4">
@@ -228,7 +228,7 @@ const K8sSyncPage: React.FC<{
                 <small>定时拉取集群与云资源元数据并对齐 CMDB 资产标签</small>
               </div>
             </div>
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>同步源名称</th>
@@ -282,10 +282,10 @@ const K8sSyncPage: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </div>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={createSourceOpen}
@@ -348,7 +348,7 @@ const K8sSyncPage: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={!!conflictTarget}
         size="md"
         title={`同步冲突比对与裁决 · ${conflictTarget?.name ?? ''}`}
@@ -388,8 +388,8 @@ const K8sSyncPage: React.FC<{
             </div>
           </div>
         )}
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

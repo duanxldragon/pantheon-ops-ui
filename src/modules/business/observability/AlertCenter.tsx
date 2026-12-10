@@ -12,11 +12,11 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { Tone, View } from '../../../core/router/types';
 import {
@@ -331,7 +331,7 @@ const AlertCenter: React.FC<{
             };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={headerMeta.eyebrow}
         title={headerMeta.title}
@@ -365,9 +365,9 @@ const AlertCenter: React.FC<{
       />
 
       {tab === 'events' && activeAlert && (
-        <PageSplitLayout
+        <LegacyPageSplitLayout
           rightRail={
-            <SideRailPanel
+            <LegacySideRailPanel
               title="事件影响与联动止损"
               extra={
                 <StatusBadge tone={isAcked ? 'run' : activeAlert.tone}>
@@ -425,7 +425,7 @@ const AlertCenter: React.FC<{
                   打开指标/日志/链路联合诊断
                 </button>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           }
         >
           <section className="col-main">
@@ -452,7 +452,7 @@ const AlertCenter: React.FC<{
                 </button>
               </div>
             </div>
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>告警事件</th>
@@ -536,9 +536,9 @@ const AlertCenter: React.FC<{
                   );
                 })}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </section>
-        </PageSplitLayout>
+        </LegacyPageSplitLayout>
       )}
 
       {tab === 'rules' && (
@@ -559,7 +559,7 @@ const AlertCenter: React.FC<{
               </button>
             </div>
           </div>
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>规则名称 / ID</th>
@@ -633,7 +633,7 @@ const AlertCenter: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
       )}
 
@@ -645,7 +645,7 @@ const AlertCenter: React.FC<{
               <small>CMDB 切换为「维护中」的主机自动在此生成抑制规则，避免变更期误报风暴</small>
             </div>
           </div>
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>静默对象 / 标签匹配</th>
@@ -711,7 +711,7 @@ const AlertCenter: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
       )}
 
@@ -723,7 +723,7 @@ const AlertCenter: React.FC<{
               <small>支持按告警等级路由至飞书、钉钉、企微或值班电话，并支持一键连通性测试</small>
             </div>
           </div>
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>渠道名称</th>
@@ -785,7 +785,7 @@ const AlertCenter: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
       )}
 
@@ -950,7 +950,7 @@ const AlertCenter: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={!!ackTarget}
         size="sm"
         title={`告警认领与处置 · ${ackTarget?.name ?? ''}`}
@@ -987,7 +987,7 @@ const AlertCenter: React.FC<{
             />
           </label>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
       <DataImportModal
         visible={importOpen}
@@ -1166,7 +1166,7 @@ const AlertCenter: React.FC<{
           setEditChannelTarget(null);
         }}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

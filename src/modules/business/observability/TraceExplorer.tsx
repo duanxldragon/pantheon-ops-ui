@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AppModal, PageContainer } from '../../../components';
+import { LegacyAppModal, LegacyPageContainer } from '../../../components';
 import type { Tone, View } from '../../../core/router/types';
 import { BusinessPageHeader, StatusBadge } from '../shared';
 
@@ -76,7 +76,7 @@ const TraceExplorer: React.FC<{
   const activeT = filteredTraces.find((t) => t.id === selectedTrace) ?? filteredTraces[0] ?? traces[0];
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="可观测中心 / 链路"
         title="分布式链路追踪"
@@ -151,7 +151,7 @@ const TraceExplorer: React.FC<{
         </section>
       </div>
 
-      <AppModal
+      <LegacyAppModal
         visible={searchModalOpen}
         size="md"
         title="新建 Trace 链路检索"
@@ -217,8 +217,8 @@ const TraceExplorer: React.FC<{
             />
           </label>
         </div>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

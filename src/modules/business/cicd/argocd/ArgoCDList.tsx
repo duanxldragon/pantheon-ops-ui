@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Download, Edit3, GitBranch, Trash2 } from 'lucide-react';
-import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
+import { LegacyAppModal, LegacyAppTable, LegacyPageContainer, LegacyPageSplitLayout, LegacySideRailPanel } from '../../../../components';
 import {
   BusinessPageHeader,
   DataExportModal,
@@ -89,7 +89,7 @@ const ArgoCDList: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="ArgoCD / 应用交付"
         title="GitOps 应用交付"
@@ -108,7 +108,7 @@ const ArgoCDList: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         variant="3-wide"
         leftRail={
           <aside className="col-left p-3">
@@ -147,7 +147,7 @@ const ArgoCDList: React.FC<{
           </aside>
         }
         rightRail={
-          <SideRailPanel title="同步计划">
+          <LegacySideRailPanel title="同步计划">
             <div className="p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center gap-3 mb-3">
               <span className="text-[24px] font-bold text-[#b54708] tabular">
                 {isSynced ? 0 : active.diffs}
@@ -178,7 +178,7 @@ const ArgoCDList: React.FC<{
             >
               审阅并同步
             </button>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main p-4 gap-4">
@@ -255,7 +255,7 @@ const ArgoCDList: React.FC<{
                 </button>
               </div>
             </div>
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>资源对象</th>
@@ -299,10 +299,10 @@ const ArgoCDList: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </div>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={registerOpen}
@@ -331,7 +331,7 @@ const ArgoCDList: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={syncModalOpen}
         size="md"
         title={`确认同步 ArgoCD 应用 · ${active.name}`}
@@ -378,9 +378,9 @@ const ArgoCDList: React.FC<{
             <span>Prune（自动清理 Git 清单中已删除的集群资源）</span>
           </label>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={diffModalOpen}
         size="lg"
         title={`Manifest YAML Diff · ${active.name}`}
@@ -417,7 +417,7 @@ const ArgoCDList: React.FC<{
           <div className="diff-line del"><span>-</span><span>  maxReplicas: 6</span></div>
           <div className="diff-line add"><span>+</span><span>  maxReplicas: 10</span></div>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
       <DataExportModal
         visible={exportOpen}
@@ -452,7 +452,7 @@ const ArgoCDList: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteAppTarget !== null}
         size="sm"
         title="确认删除 ArgoCD 应用"
@@ -487,8 +487,8 @@ const ArgoCDList: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           默认以非级联（Non-Cascading）安全模式解除 ArgoCD 应用跟踪，不会直接销毁生产集群中运行的工作负载。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

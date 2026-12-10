@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Edit3, Plus, Trash2 } from 'lucide-react';
-import { AppModal, PageContainer } from '../../../components';
+import { LegacyAppModal, LegacyPageContainer } from '../../../components';
 import type { View } from '../../../core/router/types';
 import { BusinessPageHeader, ResourceFormModal, StatusBadge, useOpsWorkflow } from '../shared';
 
@@ -46,7 +46,7 @@ const EnvironmentList: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="业务域 / 环境管理"
         title="环境定义与准入约束"
@@ -263,7 +263,7 @@ const EnvironmentList: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={ruleModalOpen}
         size="md"
         title={`编辑环境准入规则 · ${domain}`}
@@ -331,9 +331,9 @@ const EnvironmentList: React.FC<{
             </select>
           </label>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={diffModalOpen}
         size="lg"
         title={`环境差异对比报告 · ${domain}`}
@@ -354,7 +354,7 @@ const EnvironmentList: React.FC<{
           <div className="diff-line del"><span>-</span><span>RETRY_BACKOFF_MS: "200"</span></div>
           <div className="diff-line add"><span>+</span><span>RETRY_BACKOFF_MS: "350"</span></div>
         </div>
-      </AppModal>
+      </LegacyAppModal>
       <ResourceFormModal
         visible={editStage !== null}
         title={`编辑环境阶段 · ${editStage?.label ?? ''}`}
@@ -385,7 +385,7 @@ const EnvironmentList: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteStage !== null}
         size="sm"
         title="确认删除环境阶段"
@@ -414,7 +414,7 @@ const EnvironmentList: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除环境阶段仅调整业务域晋级链路定义，不会销毁该环境下运行的底层资源。
         </p>
-      </AppModal>
+      </LegacyAppModal>
 
       <ResourceFormModal
         visible={addGateOpen}
@@ -440,7 +440,7 @@ const EnvironmentList: React.FC<{
           onToast('已新增准入规则', vals.path);
         }}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

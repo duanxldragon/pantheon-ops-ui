@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
-import { AppDrawer, PageContainer } from '../../../../components';
+import { LegacyAppDrawer, LegacyPageContainer } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -279,7 +279,7 @@ const AdhocExecutionPage: React.FC<{
   const failCount = results.filter((r) => r.exitCode !== 0).length;
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="安装部署 / 快速命令执行（联动 CMDB 主机池与托管凭据）"
         title="快速脚本与 Ansible 模块执行"
@@ -631,7 +631,7 @@ const AdhocExecutionPage: React.FC<{
         </section>
       </div>
 
-      <AppDrawer
+      <LegacyAppDrawer
         visible={historyOpen}
         title="快速命令执行审计记录"
         subtitle="所有 Ad-hoc 快速脚本与模块下发均绑定操作员身份与主机清单留痕"
@@ -656,8 +656,8 @@ const AdhocExecutionPage: React.FC<{
             </div>
           ))}
         </div>
-      </AppDrawer>
-    </PageContainer>
+      </LegacyAppDrawer>
+    </LegacyPageContainer>
   );
 };
 

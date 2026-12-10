@@ -13,12 +13,12 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -251,7 +251,7 @@ const ClusterList: React.FC<{
     mode === 'kubeconfig' ? 'Kubeconfig' : mode === 'token' ? 'Token' : 'Agent';
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="Kubernetes / 集群与节点"
         title="集群接入、节点池与命名空间"
@@ -273,9 +273,9 @@ const ClusterList: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
-          <SideRailPanel
+          <LegacySideRailPanel
             title="当前集群上下文"
             extra={<StatusBadge tone={activeCluster.tone}>{activeCluster.status}</StatusBadge>}
           >
@@ -376,7 +376,7 @@ const ClusterList: React.FC<{
                 <span>查看集群访问控制 (RBAC)</span>
               </button>
             </div>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main">
@@ -406,7 +406,7 @@ const ClusterList: React.FC<{
 
           {clusterTab === 'clusters' && (
             <>
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索集群名称、APIServer Endpoint、版本或业务范围"
@@ -431,7 +431,7 @@ const ClusterList: React.FC<{
             }
           />
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>集群名称 / Endpoint</th>
@@ -590,12 +590,12 @@ const ClusterList: React.FC<{
                 );
               })}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
             </>
           )}
 
           {clusterTab === 'nodes' && (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>节点名称 / 内网 IP</th>
@@ -684,7 +684,7 @@ const ClusterList: React.FC<{
                   );
                 })}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
 
           {clusterTab === 'namespaces' && (
@@ -716,7 +716,7 @@ const ClusterList: React.FC<{
                   <span>创建命名空间</span>
                 </button>
               </div>
-              <AppTable>
+              <LegacyAppTable>
                 <thead>
                   <tr>
                     <th>命名空间 (Namespace)</th>
@@ -768,13 +768,13 @@ const ClusterList: React.FC<{
                     </tr>
                   ))}
                 </tbody>
-              </AppTable>
+              </LegacyAppTable>
             </>
           )}
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={onboardOpen}
         size="lg"
         title="接入 Kubernetes 集群"
@@ -993,10 +993,10 @@ const ClusterList: React.FC<{
             </div>
           )}
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
       {editTarget && (
-        <AppModal
+        <LegacyAppModal
           visible={true}
           size="md"
           title={`编辑集群配置 · ${editTarget.name}`}
@@ -1054,7 +1054,7 @@ const ClusterList: React.FC<{
               <input value={editEndpoint} onChange={(e) => setEditEndpoint(e.target.value)} />
             </label>
           </div>
-        </AppModal>
+        </LegacyAppModal>
       )}
 
       {removeTarget && (
@@ -1152,7 +1152,7 @@ const ClusterList: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

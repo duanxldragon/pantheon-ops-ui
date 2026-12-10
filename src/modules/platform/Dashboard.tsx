@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { PageContainer, Sparkline } from '../../components';
+import { LegacyPageContainer, LegacySparkline } from '../../components';
 import type { Overlay, View } from '../../core/router/types';
 import {
   BusinessPageHeader,
@@ -40,7 +40,7 @@ const Dashboard: React.FC<{
   );
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="今日运维态势 · 2026-12-08 14:32"
         title="运维工作台"
@@ -200,7 +200,7 @@ const Dashboard: React.FC<{
               </div>
             </div>
           </div>
-          <Sparkline
+          <LegacySparkline
             values={[42, 56, 48, 63, 58, 70, 66, 73, 61, 78, 72, 83, 79, 68, 74, 65, 57, 71, 69, 62]}
             ariaLabel="最近 20 个时间段错误波动"
           />
@@ -277,7 +277,7 @@ const Dashboard: React.FC<{
           </div>
         </section>
       </div>
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

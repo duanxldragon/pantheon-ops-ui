@@ -9,17 +9,17 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  DateTimeMeta,
-  GovernanceRailPanel,
-  GovernanceRailToggleButton,
-  GovernanceSummaryBar,
-  PageContainer,
-  PageSplitLayout,
-  PasswordInput,
-  SearchToolbar,
-  SensitiveText,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyDateTimeMeta,
+  LegacyGovernanceRailPanel,
+  LegacyGovernanceRailToggleButton,
+  LegacyGovernanceSummaryBar,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacyPasswordInput,
+  LegacySearchToolbar,
+  LegacySensitiveText,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import { useGovernanceRail } from '../../../../hooks/usePermission';
@@ -222,7 +222,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
   };
 
   return (
-    <PageContainer
+    <LegacyPageContainer
       eyebrow="ArgoCD / 服务端控制面"
       title="ArgoCD 服务端与 CA 证书信任"
       description="纳管多套 ArgoCD 控制面连接端点、只写访问令牌与私有 CA 证书束。"
@@ -242,7 +242,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
           >
             返回应用交付
           </button>
-          <GovernanceRailToggleButton
+          <LegacyGovernanceRailToggleButton
             expanded={rail.expanded}
             onToggle={rail.toggle}
             label="TLS 诊断栏"
@@ -254,7 +254,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
         </>
       }
     >
-      <GovernanceSummaryBar
+      <LegacyGovernanceSummaryBar
         metrics={[
           { label: '受管控制面', value: servers.length, hint: '绑定 K8s 宿主集群' },
           {
@@ -278,12 +278,12 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         railWidth={340}
         railCollapsed={!rail.expanded}
         rail={
           activeServer && (
-            <GovernanceRailPanel
+            <LegacyGovernanceRailPanel
               title={`控制面检视 · ${activeServer.name}`}
               onClose={rail.close}
               noteTitle="三态 CA 证书契约 (keep / clear / replace)"
@@ -304,7 +304,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                 </div>
                 <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex justify-between">
                   <span className="text-[var(--text-muted)]">控制面凭据</span>
-                  <SensitiveText value="" writeOnly label="Bearer Token 已加密" />
+                  <LegacySensitiveText value="" writeOnly label="Bearer Token 已加密" />
                 </div>
                 {activeServer.status !== 'healthy' && (
                   <div className="insight-box m-0 flex items-start gap-2">
@@ -333,17 +333,17 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                   </button>
                 </div>
               </div>
-            </GovernanceRailPanel>
+            </LegacyGovernanceRailPanel>
           )
         }
       >
         <section className="panel">
-          <SearchToolbar
+          <LegacySearchToolbar
             value={query}
             onChange={setQuery}
             placeholder="搜索服务端名称、绑定集群 ID 或 Endpoint 地址…"
           />
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>服务端名称</th>
@@ -394,7 +394,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                   </td>
                   <td className="tabular font-semibold">{srv.managedApps} 个</td>
                   <td>
-                    <DateTimeMeta value={srv.lastChecked} secondary={`by ${srv.createdBy}`} />
+                    <LegacyDateTimeMeta value={srv.lastChecked} secondary={`by ${srv.createdBy}`} />
                   </td>
                   <td>
                     {srv.status === 'healthy' ? (
@@ -436,11 +436,11 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={modalOpen}
         title={editing ? `编辑 ArgoCD 服务端 · ${editing.name}` : '登记 ArgoCD 服务端控制面'}
         subtitle="访问令牌与私有 CA 证书均加密保存，不回显明文"
@@ -497,7 +497,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
             <span>
               控制面访问令牌 (authToken · Write-Only) {editing ? '(留空保持原密文)' : '*'}
             </span>
-            <PasswordInput
+            <LegacyPasswordInput
               value={formToken}
               onChange={setFormToken}
               autoComplete="new-password"
@@ -559,8 +559,8 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
             </label>
           )}
         </div>
-      </AppModal>
-      <AppModal
+      </LegacyAppModal>
+      <LegacyAppModal
         visible={deleteServerTarget !== null}
         size="sm"
         title="确认解绑并删除 ArgoCD 服务端"
@@ -589,8 +589,8 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           解绑仅从平台注销该 ArgoCD 控制面连接及托管令牌，不会卸载宿主集群中的 ArgoCD 组件。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

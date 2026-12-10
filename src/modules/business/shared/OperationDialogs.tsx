@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, Clock, Copy, Download, FileSpreadsheet, ShieldCheck, Trash2, Upload } from 'lucide-react';
-import { AppDrawer, AppModal, AppTable } from '../../../components';
+import { LegacyAppDrawer, LegacyAppModal, LegacyAppTable } from '../../../components';
 import StatusBadge from './StatusBadge';
 
 export interface FormFieldDef {
@@ -57,7 +57,7 @@ export const ResourceFormModal: React.FC<{
   };
 
   return (
-    <AppModal
+    <LegacyAppModal
       visible={visible}
       size="md"
       title={title}
@@ -125,7 +125,7 @@ export const ResourceFormModal: React.FC<{
           </label>
         ))}
       </form>
-    </AppModal>
+    </LegacyAppModal>
   );
 };
 
@@ -161,7 +161,7 @@ export const ConfirmActionModal: React.FC<{
   }, [visible]);
 
   return (
-    <AppModal
+    <LegacyAppModal
       visible={visible}
       size="sm"
       onCancel={onCancel}
@@ -225,7 +225,7 @@ export const ConfirmActionModal: React.FC<{
           <span>{ackLabel}</span>
         </label>
       )}
-    </AppModal>
+    </LegacyAppModal>
   );
 };
 
@@ -262,7 +262,7 @@ export const DetailAuditDrawer: React.FC<{
   onClose,
   onEdit,
 }) => (
-  <AppDrawer
+  <LegacyAppDrawer
     visible={visible}
     title={title}
     subtitle={subtitle}
@@ -348,7 +348,7 @@ export const DetailAuditDrawer: React.FC<{
         </div>
       )}
     </div>
-  </AppDrawer>
+  </LegacyAppDrawer>
 );
 
 export const DataImportModal: React.FC<{
@@ -438,7 +438,7 @@ export const DataImportModal: React.FC<{
   };
 
   return (
-    <AppModal
+    <LegacyAppModal
       visible={visible}
       size="xl"
       title={`批量导入 · ${title}`}
@@ -529,7 +529,7 @@ export const DataImportModal: React.FC<{
             </span>
           </div>
           <div className="panel max-h-56 overflow-y-auto">
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   {columns.map((col) => (
@@ -578,11 +578,11 @@ export const DataImportModal: React.FC<{
                   </tr>
                 )}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </div>
         </div>
       </div>
-    </AppModal>
+    </LegacyAppModal>
   );
 };
 
@@ -654,7 +654,7 @@ export const DataExportModal: React.FC<{
   };
 
   return (
-    <AppModal
+    <LegacyAppModal
       visible={visible}
       size="xl"
       title={`导出数据 · ${title}`}
@@ -744,7 +744,7 @@ export const DataExportModal: React.FC<{
             </span>
           </div>
           <div className="panel max-h-56 overflow-y-auto">
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   {activeCols.map((c) => (
@@ -763,11 +763,11 @@ export const DataExportModal: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </div>
         </div>
       </div>
-    </AppModal>
+    </LegacyAppModal>
   );
 };
 

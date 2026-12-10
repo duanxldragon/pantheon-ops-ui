@@ -10,12 +10,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -101,7 +101,7 @@ const DataSourceListPage: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={
           tab === 'targets'
@@ -204,7 +204,7 @@ const DataSourceListPage: React.FC<{
 
       {tab === 'targets' ? (
         <section className="panel">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索 CMDB 主机名、IP 或所属业务域"
@@ -232,7 +232,7 @@ const DataSourceListPage: React.FC<{
             }
           />
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>CMDB 主机 / IP</th>
@@ -340,13 +340,13 @@ const DataSourceListPage: React.FC<{
                 );
               })}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
       ) : (
-        <PageSplitLayout
+        <LegacyPageSplitLayout
           rightRail={
             activeDs ? (
-              <SideRailPanel
+              <LegacySideRailPanel
                 title="数据源连接与查询探针"
                 extra={<StatusBadge tone={activeDs.tone}>{activeDs.status}</StatusBadge>}
               >
@@ -400,12 +400,12 @@ const DataSourceListPage: React.FC<{
                     <span>打开对应查询工作台</span>
                   </button>
                 </div>
-              </SideRailPanel>
+              </LegacySideRailPanel>
             ) : undefined
           }
         >
           <section className="col-main">
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>数据源名称</th>
@@ -464,9 +464,9 @@ const DataSourceListPage: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </section>
-        </PageSplitLayout>
+        </LegacyPageSplitLayout>
       )}
 
       <ResourceFormModal
@@ -551,7 +551,7 @@ const DataSourceListPage: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteDsTarget !== null}
         size="sm"
         title="确认删除观测数据源"
@@ -580,8 +580,8 @@ const DataSourceListPage: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除数据源连接仅解除查询与仪表盘路由，不会清理远端时序库中的历史监控数据。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

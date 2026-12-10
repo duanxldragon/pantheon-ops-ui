@@ -12,13 +12,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -176,7 +176,7 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
     : '';
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={`数据库服务 / ${engine} 实例（独立有状态数据服务）`}
         title={`${engine} 数据库实例台账`}
@@ -232,10 +232,10 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           active ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title={`${engine} 实例运维面板`}
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
@@ -376,12 +376,12 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
                   </button>
                 </div>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder={`搜索 ${engine} 实例名、高可用集群名或宿主机 IP`}
@@ -400,7 +400,7 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
           />
 
           {filtered.length === 0 ? (
-            <PageEmpty
+            <LegacyPageEmpty
               title={`暂无匹配的 ${engine} 实例`}
               description="数据库实例独立于业务应用存在，可随时绑定任意 CMDB 主机登记纳管"
               action={
@@ -414,7 +414,7 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
               }
             />
           ) : (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>实例名称 / 所属集群</th>
@@ -529,12 +529,12 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={createOpen}
         size="md"
         title={`登记独立 ${engine} 数据库实例`}
@@ -622,9 +622,9 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
             </label>
           </div>
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={editDbTarget !== null}
         size="md"
         title={`编辑 ${engine} 实例 · ${editDbTarget?.name ?? ''}`}
@@ -729,8 +729,8 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
             </label>
           </div>
         )}
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

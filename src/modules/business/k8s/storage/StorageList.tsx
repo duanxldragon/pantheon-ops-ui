@@ -13,13 +13,13 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -933,7 +933,7 @@ allowVolumeExpansion: true`);
   ];
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={
           tab === 'pvc'
@@ -1013,9 +1013,9 @@ allowVolumeExpansion: true`);
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
-          <SideRailPanel
+          <LegacySideRailPanel
             title="存储绑定链路与容量诊断"
             extra={
               tab === 'pvc' && activePvc ? (
@@ -1272,11 +1272,11 @@ allowVolumeExpansion: true`);
                 </div>
               </>
             )}
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder={
@@ -1332,7 +1332,7 @@ allowVolumeExpansion: true`);
 
           {tab === 'pvc' &&
             (visiblePvcs.length === 0 ? (
-              <PageEmpty
+              <LegacyPageEmpty
                 title="没有匹配的 PVC 存储声明"
                 description="请尝试调整命名空间或状态筛选条件，或创建新的持久卷声明。"
                 action={
@@ -1350,7 +1350,7 @@ allowVolumeExpansion: true`);
                 }
               />
             ) : (
-              <AppTable>
+              <LegacyAppTable>
                 <thead>
                   <tr>
                     <th>PVC 声明 / 命名空间</th>
@@ -1484,17 +1484,17 @@ allowVolumeExpansion: true`);
                     );
                   })}
                 </tbody>
-              </AppTable>
+              </LegacyAppTable>
             ))}
 
           {tab === 'pv' &&
             (visiblePvs.length === 0 ? (
-              <PageEmpty
+              <LegacyPageEmpty
                 title="没有匹配的持久卷 (PV)"
                 description="请调整搜索关键字或状态筛选条件。"
               />
             ) : (
-              <AppTable>
+              <LegacyAppTable>
                 <thead>
                   <tr>
                     <th>持久卷 (PV) / 后端位置</th>
@@ -1588,17 +1588,17 @@ allowVolumeExpansion: true`);
                     );
                   })}
                 </tbody>
-              </AppTable>
+              </LegacyAppTable>
             ))}
 
           {tab === 'sc' &&
             (visibleScs.length === 0 ? (
-              <PageEmpty
+              <LegacyPageEmpty
                 title="没有匹配的 StorageClass"
                 description="请清空搜索条件或新建存储类。"
               />
             ) : (
-              <AppTable>
+              <LegacyAppTable>
                 <thead>
                   <tr>
                     <th>存储类名称</th>
@@ -1699,12 +1699,12 @@ allowVolumeExpansion: true`);
                     );
                   })}
                 </tbody>
-              </AppTable>
+              </LegacyAppTable>
             ))}
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={createOpen}
         size="lg"
         title={`${createModalLabel} · ${activeCluster.name}`}
@@ -1933,10 +1933,10 @@ allowVolumeExpansion: true`);
             </label>
           )}
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
       {expandTarget && (
-        <AppModal
+        <LegacyAppModal
           visible
           size="sm"
           title={`在线扩容 PVC · ${expandTarget.name}`}
@@ -2003,11 +2003,11 @@ allowVolumeExpansion: true`);
               当前 StorageClass 支持 CSI NodeExpandVolume 在线扩容，底层块设备与文件系统将在不中断容器进程的前提下自动完成扩展。
             </p>
           </div>
-        </AppModal>
+        </LegacyAppModal>
       )}
 
       {yamlPreview && (
-        <AppModal
+        <LegacyAppModal
           visible
           size="lg"
           title={`Manifest YAML · ${yamlPreview.kind}/${yamlPreview.row.name}`}
@@ -2052,7 +2052,7 @@ allowVolumeExpansion: true`);
           <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0">
             {buildStorageYaml(activeCluster.name, activeCluster.endpoint, yamlPreview)}
           </pre>
-        </AppModal>
+        </LegacyAppModal>
       )}
 
       {drawerTarget && (
@@ -2304,7 +2304,7 @@ allowVolumeExpansion: true`);
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Edit3, Trash2 } from 'lucide-react';
-import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
+import { LegacyAppModal, LegacyAppTable, LegacyPageContainer, LegacyPageSplitLayout, LegacySideRailPanel } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -111,7 +111,7 @@ const BackupList: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 备份与恢复`}
         title="备份与恢复工作台"
@@ -142,7 +142,7 @@ const BackupList: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         variant="3-wide"
         leftRail={
           <aside className="col-left">
@@ -214,7 +214,7 @@ const BackupList: React.FC<{
           </aside>
         }
         rightRail={
-          <SideRailPanel title="恢复风险">
+          <LegacySideRailPanel title="恢复风险">
             <div className={`insight-box ${isCurrentVerified ? 'info' : ''}`}>
               <strong>
                 {isCurrentVerified ? '最近恢复点已演练通过' : '最新恢复点未演练'}
@@ -239,7 +239,7 @@ const BackupList: React.FC<{
             >
               立即恢复演练
             </button>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main p-4 gap-4">
@@ -285,7 +285,7 @@ const BackupList: React.FC<{
                 <span>导出快照</span>
               </button>
             </div>
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>备份时间</th>
@@ -338,10 +338,10 @@ const BackupList: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </div>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={createPlanOpen}
@@ -375,7 +375,7 @@ const BackupList: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={drillModalOpen}
         size="md"
         title={`隔离恢复演练向导 · ${activeCluster.name} / ${selectedPlan}`}
@@ -412,7 +412,7 @@ const BackupList: React.FC<{
             <input value={drillNamespace} onChange={(e) => setDrillNamespace(e.target.value)} />
           </label>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
       {inspectSnap && (
         <DetailAuditDrawer
@@ -486,7 +486,7 @@ const BackupList: React.FC<{
           setEditPlanTarget(null);
         }}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

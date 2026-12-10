@@ -12,12 +12,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -172,7 +172,7 @@ const ComponentCatalogPage: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 软件组件"
         title="虚拟机软件组件与安装目录"
@@ -250,10 +250,10 @@ const ComponentCatalogPage: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           active ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="组件规格与覆盖主机"
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
@@ -304,12 +304,12 @@ const ComponentCatalogPage: React.FC<{
                   </button>
                 )}
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索组件标识、组件名称或 Harbor/S3 制品源"
@@ -327,7 +327,7 @@ const ComponentCatalogPage: React.FC<{
             }}
           />
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>组件名称 / 制品源</th>
@@ -425,12 +425,12 @@ const ComponentCatalogPage: React.FC<{
                 );
               })}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       {/* Staged Component Rollout Wizard Modal */}
-      <AppModal
+      <LegacyAppModal
         visible={!!deployTargetComp}
         size="lg"
         title={`创建主机组件安装任务 · ${deployTargetComp?.displayName ?? ''}`}
@@ -609,7 +609,7 @@ const ComponentCatalogPage: React.FC<{
             </div>
           </div>
         )}
-      </AppModal>
+      </LegacyAppModal>
 
       <ResourceFormModal
         visible={createOpen}
@@ -717,7 +717,7 @@ const ComponentCatalogPage: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteCompTarget !== null}
         size="sm"
         title="确认删除软件组件"
@@ -746,8 +746,8 @@ const ComponentCatalogPage: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除软件组件目录项仅下架新部署任务入口，不影响已在宿主机上安装运行的既有进程。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

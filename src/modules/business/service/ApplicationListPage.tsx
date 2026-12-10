@@ -10,12 +10,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { Tone, View } from '../../../core/router/types';
 import {
@@ -157,7 +157,7 @@ const ApplicationListPage: React.FC<{
   const activeInstances = active ? instancesByApp[active.name] ?? [] : [];
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="应用管理 / 应用列表（应用层抽象）"
         title="业务应用台账"
@@ -192,10 +192,10 @@ const ApplicationListPage: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           active ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="应用架构与交付联动"
               extra={<StatusBadge tone={active.tone}>{active.tier}</StatusBadge>}
             >
@@ -319,12 +319,12 @@ const ApplicationListPage: React.FC<{
                   </button>
                 </div>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索应用名称、应用编码或负责研发团队"
@@ -337,7 +337,7 @@ const ApplicationListPage: React.FC<{
             }}
           />
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>应用名称 / 编码</th>
@@ -437,9 +437,9 @@ const ApplicationListPage: React.FC<{
                 );
               })}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={createOpen}
@@ -537,7 +537,7 @@ const ApplicationListPage: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteAppTarget !== null}
         size="sm"
         title="确认删除业务应用"
@@ -566,8 +566,8 @@ const ApplicationListPage: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除上层应用仅解除应用台账与依赖引用关系，不会影响已独立纳管的数据库、Redis 或 MQ 实例。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

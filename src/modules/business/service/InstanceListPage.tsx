@@ -15,13 +15,13 @@ import {
   Unlink,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -213,7 +213,7 @@ const InstanceListPage: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={
           tab === 'process'
@@ -272,10 +272,10 @@ const InstanceListPage: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           tab === 'process' && active ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="业务进程实例详情"
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
@@ -340,9 +340,9 @@ const InstanceListPage: React.FC<{
                   <span>移除业务实例登记</span>
                 </button>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : (
-            <SideRailPanel title="基础组件独立性约束">
+            <LegacySideRailPanel title="基础组件独立性约束">
               <p className="text-[13px] text-[var(--text-secondary)] mt-0 mb-3 leading-relaxed">
                 数据库（MySQL/PG）、缓存（Redis）、消息队列（MQ）与接入网关作为<strong>独立基础服务</strong>在各自模块中自治维护；应用层仅保存轻量外键引用以组装依赖拓扑。
               </p>
@@ -381,12 +381,12 @@ const InstanceListPage: React.FC<{
                   <ExternalLink size={12} />
                 </button>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           )
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder={
@@ -405,7 +405,7 @@ const InstanceListPage: React.FC<{
 
           {tab === 'process' ? (
             filteredProcesses.length === 0 ? (
-              <PageEmpty
+              <LegacyPageEmpty
                 title="暂无匹配的业务进程实例"
                 description="登记应用自身的业务进程（如 order-api / payment-service）"
                 action={
@@ -419,7 +419,7 @@ const InstanceListPage: React.FC<{
                 }
               />
             ) : (
-              <AppTable>
+              <LegacyAppTable>
                 <thead>
                   <tr>
                     <th>业务进程单元</th>
@@ -516,10 +516,10 @@ const InstanceListPage: React.FC<{
                     </tr>
                   ))}
                 </tbody>
-              </AppTable>
+              </LegacyAppTable>
             )
           ) : filteredDeps.length === 0 ? (
-            <PageEmpty
+            <LegacyPageEmpty
               title="当前应用暂未引用独立基础组件"
               description="可按需引用已在「数据库服务」或「中间件服务」独立纳管的实例"
               action={
@@ -533,7 +533,7 @@ const InstanceListPage: React.FC<{
               }
             />
           ) : (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>消费方应用</th>
@@ -594,13 +594,13 @@ const InstanceListPage: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       {/* Modal 1: Register Application's Own Stateless Business Process Instance */}
-      <AppModal
+      <LegacyAppModal
         visible={bindOpen}
         size="md"
         title="登记应用自身业务进程实例"
@@ -686,10 +686,10 @@ const InstanceListPage: React.FC<{
             </label>
           </div>
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
       {/* Modal 2: Reference Existing Independent Database / Middleware Instance */}
-      <AppModal
+      <LegacyAppModal
         visible={refModalOpen}
         size="md"
         title="关联已独立纳管的数据库 / 中间件实例"
@@ -762,9 +762,9 @@ const InstanceListPage: React.FC<{
             />
           </label>
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={editProcTarget !== null}
         size="md"
         title={`编辑业务进程实例 · ${editProcTarget?.serviceName ?? ''}`}
@@ -840,9 +840,9 @@ const InstanceListPage: React.FC<{
             </label>
           </div>
         )}
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={editRefTarget !== null}
         size="sm"
         title={`编辑组件依赖用途 · ${editRefTarget?.targetName ?? ''}`}
@@ -890,8 +890,8 @@ const InstanceListPage: React.FC<{
             </label>
           </div>
         )}
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

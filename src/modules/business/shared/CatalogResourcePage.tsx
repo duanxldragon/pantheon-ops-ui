@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Download, FileText, Upload } from 'lucide-react';
 import {
-  AppPagination,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppPagination,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../components';
 import { catalogConfigs, type CatalogView } from '../../../core/router/modules';
 import type { Tone } from '../../../core/router/types';
@@ -171,7 +171,7 @@ export const CatalogResourcePage: React.FC<{
   }, [editTarget, c.columns]);
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={c.eyebrow}
         title={c.title}
@@ -183,9 +183,9 @@ export const CatalogResourcePage: React.FC<{
 
       <MetricCardGrid variant="strip" items={c.stats} />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
-          <SideRailPanel
+          <LegacySideRailPanel
             title={c.insight.heading}
             extra={<span className="text-[12px] text-[var(--text-secondary)] font-normal">{activeRow?.[0]}</span>}
           >
@@ -226,11 +226,11 @@ export const CatalogResourcePage: React.FC<{
                 打开审计记录
               </button>
             </div>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={(val) => {
               setQuery(val);
@@ -269,7 +269,7 @@ export const CatalogResourcePage: React.FC<{
           />
 
           {filteredRows.length === 0 ? (
-            <PageEmpty
+            <LegacyPageEmpty
               title={`未找到匹配的${c.title}记录`}
               description="尝试调整关键词或清除状态筛选条件"
               action={
@@ -286,7 +286,7 @@ export const CatalogResourcePage: React.FC<{
               }
             />
           ) : (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   {c.columns.map((col) => (
@@ -358,10 +358,10 @@ export const CatalogResourcePage: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
 
-          <AppPagination
+          <LegacyAppPagination
             total={filteredRows.length}
             page={page}
             pageSize={pageSize}
@@ -369,7 +369,7 @@ export const CatalogResourcePage: React.FC<{
             onPageSizeChange={setPageSize}
           />
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={createOpen}
@@ -445,7 +445,7 @@ export const CatalogResourcePage: React.FC<{
           }}
         />
       )}
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

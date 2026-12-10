@@ -11,13 +11,13 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -660,7 +660,7 @@ spec:
   ];
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 服务`}
         title="服务发现与端点治理"
@@ -715,10 +715,10 @@ spec:
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           activeSvc ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="服务端点与流量链路"
               extra={<StatusBadge tone={activeSvc.tone}>{activeSvc.state}</StatusBadge>}
             >
@@ -856,12 +856,12 @@ spec:
                   查看变更审计记录
                 </button>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索 Service 名称、ClusterIP、端口或 Selector 标签"
@@ -900,7 +900,7 @@ spec:
           />
 
           {visibleServices.length === 0 ? (
-            <PageEmpty
+            <LegacyPageEmpty
               title="没有匹配的 Kubernetes Service"
               description="请尝试调整命名空间、服务类型或搜索关键字，或者直接创建新的服务声明。"
               action={
@@ -918,7 +918,7 @@ spec:
               }
             />
           ) : (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>服务名称 / 命名空间</th>
@@ -1039,12 +1039,12 @@ spec:
                   );
                 })}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={modalOpen}
         size="lg"
         title={
@@ -1266,10 +1266,10 @@ spec:
             </label>
           )}
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
       {yamlPreviewTarget && (
-        <AppModal
+        <LegacyAppModal
           visible
           size="lg"
           title={`Manifest YAML · Service/${yamlPreviewTarget.name}`}
@@ -1314,7 +1314,7 @@ spec:
           <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0">
             {buildServiceYaml(activeCluster.name, activeCluster.endpoint, yamlPreviewTarget)}
           </pre>
-        </AppModal>
+        </LegacyAppModal>
       )}
 
       {drawerState && (
@@ -1529,7 +1529,7 @@ spec:
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Edit3, GitBranch, KeyRound, Package, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  DateTimeMeta,
-  GovernanceSummaryBar,
-  PageContainer,
-  PasswordInput,
-  SearchToolbar,
-  SensitiveText,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyDateTimeMeta,
+  LegacyGovernanceSummaryBar,
+  LegacyPageContainer,
+  LegacyPasswordInput,
+  LegacySearchToolbar,
+  LegacySensitiveText,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 
@@ -154,7 +154,7 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
   };
 
   return (
-    <PageContainer
+    <LegacyPageContainer
       eyebrow="ArgoCD / 配置与制品仓库"
       title="GitOps 配置仓库与 Helm 源"
       description="按所属 ArgoCD 控制面管理 Git 与 Helm 仓库连接、只写凭据轮换及关联应用引用。"
@@ -185,7 +185,7 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
         </>
       }
     >
-      <GovernanceSummaryBar
+      <LegacyGovernanceSummaryBar
         metrics={[
           {
             label: '已连接仓库总数',
@@ -217,7 +217,7 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
       />
 
       <section className="panel">
-        <SearchToolbar
+        <LegacySearchToolbar
           value={query}
           onChange={setQuery}
           placeholder="搜索仓库别名、Git/Harbor URL 或认证账号…"
@@ -248,7 +248,7 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
           }
         />
 
-        <AppTable>
+        <LegacyAppTable>
           <thead>
             <tr>
               <th>仓库名称 / 地址</th>
@@ -294,11 +294,11 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
                 </td>
                 <td>
                   <span className="mono text-[12px] block">{repo.username}</span>
-                  <SensitiveText value="" writeOnly label="Token 已托管" />
+                  <LegacySensitiveText value="" writeOnly label="Token 已托管" />
                 </td>
                 <td className="tabular font-semibold">{repo.appCount} 个</td>
                 <td>
-                  <DateTimeMeta
+                  <LegacyDateTimeMeta
                     value={repo.createdAt}
                     secondary={`by ${repo.createdBy}`}
                   />
@@ -361,11 +361,11 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
               </tr>
             ))}
           </tbody>
-        </AppTable>
+        </LegacyAppTable>
       </section>
 
       {/* 连接新仓库弹窗 */}
-      <AppModal
+      <LegacyAppModal
         visible={createOpen}
         title="连接 GitOps 配置或 Helm 仓库"
         subtitle="凭据采用单向只写加密保存，连通性校验通过后生效"
@@ -444,7 +444,7 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
           </label>
           <label className="form-field m-0">
             <span>访问令牌 / 密码 (Write-Only) *</span>
-            <PasswordInput
+            <LegacyPasswordInput
               value={formSecret}
               onChange={setFormSecret}
               autoComplete="new-password"
@@ -452,10 +452,10 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
             />
           </label>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
       {/* 轮换凭据弹窗 */}
-      <AppModal
+      <LegacyAppModal
         visible={rotateTarget !== null}
         size="sm"
         title={rotateTarget ? `轮换仓库访问凭据 · ${rotateTarget.name}` : ''}
@@ -491,15 +491,15 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
       >
         <label className="form-field m-0">
           <span>输入新 Git / Helm 访问令牌 (Write-Only) *</span>
-          <PasswordInput
+          <LegacyPasswordInput
             value={formSecret}
             onChange={setFormSecret}
             autoComplete="new-password"
             placeholder="输入新签发的 Deploy Token"
           />
         </label>
-      </AppModal>
-      <AppModal
+      </LegacyAppModal>
+      <LegacyAppModal
         visible={editRepoTarget !== null}
         size="md"
         title={`编辑仓库连接参数 · ${editRepoTarget?.name ?? ''}`}
@@ -576,9 +576,9 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
             </label>
           </div>
         )}
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteRepoTarget !== null}
         size="sm"
         title="确认断开并删除仓库连接"
@@ -607,8 +607,8 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除后控制面将注销该仓库连接与托管凭据，请确保关联 GitOps 应用已完成仓库迁移。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

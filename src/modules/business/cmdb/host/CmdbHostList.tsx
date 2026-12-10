@@ -21,15 +21,15 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  AppDrawer,
-  AppModal,
-  AppPagination,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppDrawer,
+  LegacyAppModal,
+  LegacyAppPagination,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -531,7 +531,7 @@ const CmdbHostList: React.FC<{
     ]);
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="CMDB / 主机资产台账"
         title="主机资源台账"
@@ -580,7 +580,7 @@ const CmdbHostList: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         variant="3-cmdb"
         leftRail={
           <aside className="col-left p-3">
@@ -633,7 +633,7 @@ const CmdbHostList: React.FC<{
         }
         rightRail={
           active ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title={active.name}
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
@@ -747,12 +747,12 @@ const CmdbHostList: React.FC<{
                   </button>
                 </div>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索主机名、IP、操作系统或标签键值 (如 env=prod)"
@@ -806,7 +806,7 @@ const CmdbHostList: React.FC<{
           )}
 
           {filtered.length === 0 ? (
-            <PageEmpty
+            <LegacyPageEmpty
               title="未找到匹配的主机资产"
               description="尝试重置筛选条件，或使用「批量导入 / SSH 自动纳管」录入新服务器清单"
               action={
@@ -833,7 +833,7 @@ const CmdbHostList: React.FC<{
               }
             />
           ) : (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th className="w-9">
@@ -992,20 +992,20 @@ const CmdbHostList: React.FC<{
                   );
                 })}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
 
-          <AppPagination
+          <LegacyAppPagination
             total={filtered.length}
             page={page}
             pageSize={20}
             onPageChange={setPage}
           />
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       {/* Day-0 Batch SSH Onboarding 3-Step Wizard Modal */}
-      <AppModal
+      <LegacyAppModal
         visible={batchOpen}
         size="xl"
         title="批量录入主机与一次性 SSH 硬件采集"
@@ -1316,7 +1316,7 @@ const CmdbHostList: React.FC<{
               </span>
             </div>
 
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>目标 IP:端口</th>
@@ -1408,7 +1408,7 @@ const CmdbHostList: React.FC<{
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           </div>
         )}
 
@@ -1431,7 +1431,7 @@ const CmdbHostList: React.FC<{
             </div>
           </div>
         )}
-      </AppModal>
+      </LegacyAppModal>
 
       {/* Single Host Quick Registration */}
       <ResourceFormModal
@@ -1498,7 +1498,7 @@ const CmdbHostList: React.FC<{
       />
 
       {/* Batch Domain Allocation Modal */}
-      <AppModal
+      <LegacyAppModal
         visible={allocateModalOpen}
         size="md"
         title={`划转主机业务归属 (${checkedIps.length} 台)`}
@@ -1571,7 +1571,7 @@ const CmdbHostList: React.FC<{
             </label>
           </div>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
       <DataExportModal
         visible={exportOpen}
@@ -1628,7 +1628,7 @@ const CmdbHostList: React.FC<{
       />
 
       {/* Edit Host Modal */}
-      <AppModal
+      <LegacyAppModal
         visible={editHostTarget !== null}
         size="md"
         title={`编辑主机资产 · ${editHostTarget?.name ?? ''}`}
@@ -1765,7 +1765,7 @@ const CmdbHostList: React.FC<{
             </label>
           </div>
         )}
-      </AppModal>
+      </LegacyAppModal>
 
       {/* Delete Host Confirmation Modal */}
       <ConfirmActionModal
@@ -1800,7 +1800,7 @@ const CmdbHostList: React.FC<{
       />
 
       {/* Web SSH Bastion Drawer */}
-      <AppDrawer
+      <LegacyAppDrawer
         visible={!!terminalHost}
         width="lg"
         title={`Web SSH 免密终端 · ${terminalHost?.name ?? ''}`}
@@ -1846,8 +1846,8 @@ const CmdbHostList: React.FC<{
             </form>
           </div>
         )}
-      </AppDrawer>
-    </PageContainer>
+      </LegacyAppDrawer>
+    </LegacyPageContainer>
   );
 };
 

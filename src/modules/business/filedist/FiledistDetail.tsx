@@ -10,10 +10,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  GovernanceSummaryBar,
-  PageContainer,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyGovernanceSummaryBar,
+  LegacyPageContainer,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -122,7 +122,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 分发任务详情"
         title={`分发任务详情 · #${job.id} ${job.name}`}
@@ -184,7 +184,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
         }
       />
 
-      <GovernanceSummaryBar
+      <LegacyGovernanceSummaryBar
         metrics={[
           {
             label: '总体分发进度',
@@ -287,7 +287,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
         </div>
 
         {tab === 'targets' && (
-          <AppTable
+          <LegacyAppTable
             data={job.targets}
             rowKey={(r) => r.ip}
             columns={[
@@ -411,7 +411,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
         )}
       </div>
 
-      <AppModal
+      <LegacyAppModal
         visible={fingerprintReviewOpen}
         title="复核远端主机 SSH HostKey 指纹变更"
         onCancel={() => setFingerprintReviewOpen(false)}
@@ -443,8 +443,8 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
             </button>
           </div>
         </div>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

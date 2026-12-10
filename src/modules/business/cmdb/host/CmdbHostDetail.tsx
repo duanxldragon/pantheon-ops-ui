@@ -14,10 +14,10 @@ import {
   Terminal,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  GovernanceSummaryBar,
-  PageContainer,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyGovernanceSummaryBar,
+  LegacyPageContainer,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -165,7 +165,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="CMDB / 主机资产详情"
         title={`主机详情 · ${host.name}`}
@@ -204,7 +204,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
         }
       />
 
-      <GovernanceSummaryBar
+      <LegacyGovernanceSummaryBar
         metrics={[
           {
             label: '资产状态与最近采集',
@@ -385,7 +385,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
         </div>
 
         {tab === 'instances' && (
-          <AppTable
+          <LegacyAppTable
             data={hostInstances}
             rowKey={(r) => r.id}
             emptyText="当前主机暂未挂载业务服务实例，可前往「安装部署 → 软件组件」下发制品。"
@@ -453,7 +453,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
         )}
 
         {tab === 'tasks' && (
-          <AppTable
+          <LegacyAppTable
             data={hostDeployTasks}
             rowKey={(r) => r.id}
             emptyText="当前主机暂无历史部署任务记录"
@@ -534,7 +534,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
         )}
 
         {tab === 'monitoring' && (
-          <AppTable
+          <LegacyAppTable
             data={monitoringTargets}
             rowKey={(r) => r.id}
             columns={[
@@ -618,7 +618,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
         )}
       </div>
 
-      <AppModal
+      <LegacyAppModal
         visible={terminalOpen}
         size="lg"
         title={`Web SSH 安全终端 · ${host.sshUser}@${host.ip}:${host.sshPort}`}
@@ -635,8 +635,8 @@ ${host.os} (${host.kernel})
 Filesystem      Size  Used Avail Use% Mounted on
 /dev/nvme1n1p1  ${host.diskGb - 80}G  ${Math.round(((host.diskGb - 80) * host.diskPct) / 100)}G  ${Math.round(((host.diskGb - 80) * (100 - host.diskPct)) / 100)}G  ${host.diskPct}% /data`}
         </pre>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

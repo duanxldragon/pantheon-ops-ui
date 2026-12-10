@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Activity, Database, Edit3, HardDrive, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { Tone } from '../../../core/router/types';
 import {
@@ -79,7 +79,7 @@ const FileStoragePage: React.FC<{
   const active = storages.find((s) => s.id === selectedId) ?? storages[0];
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 存储配置"
         title="制品存储后端与生命周期"
@@ -99,9 +99,9 @@ const FileStoragePage: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
-          <SideRailPanel
+          <LegacySideRailPanel
             title="存储桶详情与探活"
             extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
           >
@@ -137,7 +137,7 @@ const FileStoragePage: React.FC<{
               <Activity size={14} />
               <span>执行读写连通性探测</span>
             </button>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main">
@@ -148,7 +148,7 @@ const FileStoragePage: React.FC<{
             </div>
           </div>
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>存储标识 / Bucket</th>
@@ -226,9 +226,9 @@ const FileStoragePage: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={createOpen}
@@ -317,7 +317,7 @@ const FileStoragePage: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteStorageTarget !== null}
         size="sm"
         title="确认解绑并删除存储后端"
@@ -346,8 +346,8 @@ const FileStoragePage: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除仅解除平台与该存储端点的挂载连接，不会清空底层 S3/MinIO Bucket 内的既有对象。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

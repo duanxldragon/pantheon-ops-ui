@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Copy, Edit3, Layers, Plus, Server, Trash2 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -150,7 +150,7 @@ const CmdbGroupListPage: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="CMDB / 资产分组"
         title="主机分组与标签动态视图"
@@ -184,10 +184,10 @@ const CmdbGroupListPage: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           activeEntry ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title="分组定义与命中成员"
               extra={
                 <StatusBadge tone={activeEntry.matched.length > 0 ? 'ok' : 'idle'}>
@@ -256,12 +256,12 @@ const CmdbGroupListPage: React.FC<{
                 <Copy size={13} />
                 <span>复制只读分组引用 ID ({activeEntry.group.id})</span>
               </button>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索分组名称或标签过滤条件表达式"
@@ -274,7 +274,7 @@ const CmdbGroupListPage: React.FC<{
             }}
           />
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>分组名称</th>
@@ -360,11 +360,11 @@ const CmdbGroupListPage: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={createOpen}
         size="md"
         title="新建 CMDB 主机分组"
@@ -476,9 +476,9 @@ const CmdbGroupListPage: React.FC<{
             </code>
           </div>
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={editGroup !== null}
         size="md"
         title="编辑资产分组"
@@ -552,9 +552,9 @@ const CmdbGroupListPage: React.FC<{
             </label>
           </div>
         )}
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteGroup !== null}
         size="sm"
         title="确认删除资产分组"
@@ -583,8 +583,8 @@ const CmdbGroupListPage: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除资产分组仅移除分组视图定义，不会删除分组下匹配的 CMDB 主机资产。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

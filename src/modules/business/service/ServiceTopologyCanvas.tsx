@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Check, Copy, Database, ExternalLink, Focus, Server, Terminal } from 'lucide-react';
-import { AppDrawer, PageContainer, ScaledDagStage } from '../../../components';
+import { LegacyAppDrawer, LegacyPageContainer, ScaledDagStage } from '../../../components';
 import type { Overlay, View } from '../../../core/router/types';
 import { StatusBadge } from '../shared';
 
@@ -68,7 +68,7 @@ const ServiceTopologyCanvas: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <div className="page-head">
         <div>
           <div className="eyebrow">应用管理 / 服务依赖图（应用层组装拓扑）</div>
@@ -394,7 +394,7 @@ const ServiceTopologyCanvas: React.FC<{
         </div>
       </div>
 
-      <AppDrawer
+      <LegacyAppDrawer
         visible={runbookOpen}
         width="lg"
         title="Runbook · 支付连接池耗尽应急预案"
@@ -477,8 +477,8 @@ const ServiceTopologyCanvas: React.FC<{
             </div>
           </div>
         </div>
-      </AppDrawer>
-    </PageContainer>
+      </LegacyAppDrawer>
+    </LegacyPageContainer>
   );
 };
 

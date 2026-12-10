@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Download, Trash2, Upload } from 'lucide-react';
 import {
-  AppModal,
-  AppPagination,
-  AppTable,
-  PageContainer,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppPagination,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -108,7 +108,7 @@ const HelmPanel: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / Helm 发布`}
         title="Helm 发布登记"
@@ -153,9 +153,9 @@ const HelmPanel: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
-          <SideRailPanel title="登记详情">
+          <LegacySideRailPanel title="登记详情">
             <h3 className="text-[16px] font-bold">{active.name}</h3>
             <dl className="kv-dl">
               <dt>Chart</dt>
@@ -187,11 +187,11 @@ const HelmPanel: React.FC<{
             >
               编辑登记信息
             </button>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder="搜索发布名称、Chart 或命名空间"
@@ -217,7 +217,7 @@ const HelmPanel: React.FC<{
               </>
             }
           />
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>发布名称</th>
@@ -283,10 +283,10 @@ const HelmPanel: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
-          <AppPagination total={filtered.length} page={page} pageSize={20} onPageChange={setPage} />
+          </LegacyAppTable>
+          <LegacyAppPagination total={filtered.length} page={page} pageSize={20} onPageChange={setPage} />
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <DataImportModal
         visible={importOpen}
@@ -389,7 +389,7 @@ const HelmPanel: React.FC<{
           onToast(`已更新 ${editTarget.name} 登记信息`, `版本 ${vals.ver} · ${vals.state}`);
         }}
       />
-      <AppModal
+      <LegacyAppModal
         visible={deleteTarget !== null}
         size="sm"
         title="确认删除 Helm 发布登记"
@@ -418,8 +418,8 @@ const HelmPanel: React.FC<{
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           本操作仅删除本地 Helm 发布登记记录，不会触发集群侧 helm uninstall。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

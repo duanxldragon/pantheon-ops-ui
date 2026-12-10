@@ -9,10 +9,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  GovernanceSummaryBar,
-  PageContainer,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyGovernanceSummaryBar,
+  LegacyPageContainer,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -101,7 +101,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow="Kubernetes / 集群详情"
         title={`集群详情 · ${activeCluster.name}`}
@@ -154,7 +154,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
         }
       />
 
-      <GovernanceSummaryBar
+      <LegacyGovernanceSummaryBar
         metrics={[
           {
             label: 'K8s 版本 / RTT 延迟',
@@ -271,7 +271,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
         </div>
 
         {tab === 'nodes' && (
-          <AppTable
+          <LegacyAppTable
             data={clusterNodes}
             rowKey={(r) => r.name}
             columns={[
@@ -362,7 +362,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
         )}
 
         {tab === 'namespaces' && (
-          <AppTable
+          <LegacyAppTable
             data={activeCluster.namespaces}
             rowKey={(r) => r.name}
             columns={[
@@ -438,7 +438,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
         )}
       </div>
 
-      <AppModal
+      <LegacyAppModal
         visible={nsModalOpen}
         title={`新建受管命名空间 · ${activeCluster.name}`}
         subtitle="勾选允许平台在该命名空间执行的受控写操作白名单组"
@@ -502,8 +502,8 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
             </button>
           </div>
         </form>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

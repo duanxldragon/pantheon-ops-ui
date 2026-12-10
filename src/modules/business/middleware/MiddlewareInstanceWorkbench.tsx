@@ -14,13 +14,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -260,7 +260,7 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
   const endpointUri = active ? `${cfg.uriPrefix}${active.hostIp}:${active.port}` : '';
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={cfg.eyebrow}
         title={cfg.title}
@@ -295,10 +295,10 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
           active ? (
-            <SideRailPanel
+            <LegacySideRailPanel
               title={`${kind} 实例独立运维面板`}
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
@@ -430,12 +430,12 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
                   </button>
                 </div>
               </div>
-            </SideRailPanel>
+            </LegacySideRailPanel>
           ) : undefined
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder={`搜索 ${kind} 实例名、引擎类型或宿主机 IP`}
@@ -449,7 +449,7 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
           />
 
           {filtered.length === 0 ? (
-            <PageEmpty
+            <LegacyPageEmpty
               title={`暂无匹配的 ${kind} 实例`}
               description="中间件实例独立于业务应用存在，可绑定任意 CMDB 主机登记纳管"
               action={
@@ -463,7 +463,7 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
               }
             />
           ) : (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>实例名称 / 架构角色</th>
@@ -553,12 +553,12 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
                   </tr>
                 ))}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={createOpen}
         size="md"
         title={cfg.createBtn}
@@ -643,9 +643,9 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
             </label>
           </div>
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={editMwTarget !== null}
         size="md"
         title={`编辑 ${kind} 实例 · ${editMwTarget?.name ?? ''}`}
@@ -753,8 +753,8 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
             </label>
           </div>
         )}
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

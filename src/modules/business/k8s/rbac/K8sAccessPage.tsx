@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Edit3, Plus, Search, Shield, Trash2 } from 'lucide-react';
-import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
+import { LegacyAppModal, LegacyAppTable, LegacyPageContainer, LegacyPageSplitLayout, LegacySideRailPanel } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import { BusinessPageHeader, ResourceFormModal, StatusBadge } from '../../shared';
 import { ClusterContextBar } from '../shared/ClusterContextBar';
@@ -61,7 +61,7 @@ const K8sAccessPage: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 访问控制`}
         title="集群访问与权限范围"
@@ -73,7 +73,7 @@ const K8sAccessPage: React.FC<{
 
       <ClusterContextBar onView={onView} onToast={onToast} />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         variant="3-wide"
         leftRail={
           <aside className="col-left p-3">
@@ -103,7 +103,7 @@ const K8sAccessPage: React.FC<{
           </aside>
         }
         rightRail={
-          <SideRailPanel title="权限来源链路">
+          <LegacySideRailPanel title="权限来源链路">
             <div className="flex items-center gap-3 mb-4">
               <span className="avatar">张</span>
               <div>
@@ -122,7 +122,7 @@ const K8sAccessPage: React.FC<{
                 范围：{activeCluster.name} / {primaryNs}
               </div>
             </div>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main">
@@ -149,7 +149,7 @@ const K8sAccessPage: React.FC<{
             ))}
           </div>
 
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>资源</th>
@@ -181,7 +181,7 @@ const K8sAccessPage: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
 
           <div className="card-head border-t border-[var(--border-subtle)]">
             <div className="card-head-title">
@@ -193,7 +193,7 @@ const K8sAccessPage: React.FC<{
               <span>新增授权绑定</span>
             </button>
           </div>
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>授权主体</th>
@@ -238,9 +238,9 @@ const K8sAccessPage: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
       <ResourceFormModal
         visible={grantOpen}
@@ -299,7 +299,7 @@ const K8sAccessPage: React.FC<{
         }}
       />
 
-      <AppModal
+      <LegacyAppModal
         visible={editPermsOpen}
         size="lg"
         title={`编辑角色权限矩阵 · ${active.name}`}
@@ -326,7 +326,7 @@ const K8sAccessPage: React.FC<{
           </>
         }
       >
-        <AppTable>
+        <LegacyAppTable>
           <thead>
             <tr>
               <th>资源类型</th>
@@ -356,9 +356,9 @@ const K8sAccessPage: React.FC<{
               </tr>
             ))}
           </tbody>
-        </AppTable>
-      </AppModal>
-    </PageContainer>
+        </LegacyAppTable>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

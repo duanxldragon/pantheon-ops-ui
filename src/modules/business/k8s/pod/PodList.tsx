@@ -11,11 +11,11 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  AppDrawer,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  SearchToolbar,
+  LegacyAppDrawer,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacySearchToolbar,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -622,7 +622,7 @@ const PodList: React.FC<{
   ).length;
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 容器组 (Pods)`}
         title="容器组排障工作台 (Pods)"
@@ -712,7 +712,7 @@ const PodList: React.FC<{
           </button>
         </div>
 
-        <SearchToolbar
+        <LegacySearchToolbar
           query={query}
           onQueryChange={setQuery}
           placeholder="搜索 Pod 名称、命名空间、所在节点 (worker)、Pod IP 或状态 (Init / Error / CrashLoop)"
@@ -752,7 +752,7 @@ const PodList: React.FC<{
         />
 
         {visiblePods.length === 0 ? (
-          <PageEmpty
+          <LegacyPageEmpty
             title="当前筛选条件下没有匹配的 Pod 容器组"
             description="可尝试切换为「全部命名空间 (-A)」或清空状态过滤条件。"
             action={
@@ -771,7 +771,7 @@ const PodList: React.FC<{
             }
           />
         ) : (
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>命名空间</th>
@@ -892,12 +892,12 @@ const PodList: React.FC<{
                 );
               })}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         )}
       </section>
 
       {drawerState && (
-        <AppDrawer
+        <LegacyAppDrawer
           visible
           width="lg"
           title={`Pod 排障台 · ${drawerState.pod.name}`}
@@ -1108,7 +1108,7 @@ const PodList: React.FC<{
               </>
             )}
           </div>
-        </AppDrawer>
+        </LegacyAppDrawer>
       )}
 
       {restartTarget && (
@@ -1247,7 +1247,7 @@ const PodList: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(s) => onToast('导出成功', s)}
       />
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 

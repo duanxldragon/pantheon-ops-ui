@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Container, Download, Edit3, Minus, Plus, Trash2, Upload } from 'lucide-react';
-import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
+import { LegacyAppModal, LegacyAppTable, LegacyPageContainer, LegacyPageSplitLayout, LegacySideRailPanel } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -139,7 +139,7 @@ const WorkloadList: React.FC<{
   const abnormalCount = clusterWorkloads.filter((w) => w.tone === 'danger' || w.tone === 'warn').length;
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 工作负载`}
         title="集群运行工作台"
@@ -160,7 +160,7 @@ const WorkloadList: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         variant="3-wide"
         leftRail={
           <aside className="col-left">
@@ -200,7 +200,7 @@ const WorkloadList: React.FC<{
           </aside>
         }
         rightRail={
-          <SideRailPanel
+          <LegacySideRailPanel
             title="异常摘要"
             extra={<StatusBadge tone={activeW.tone}>{activeW.status}</StatusBadge>}
           >
@@ -255,7 +255,7 @@ const WorkloadList: React.FC<{
                 打开资源拓扑
               </button>
             </div>
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main">
@@ -296,7 +296,7 @@ const WorkloadList: React.FC<{
               </button>
             </div>
           </div>
-          <AppTable>
+          <LegacyAppTable>
             <thead>
               <tr>
                 <th>工作负载</th>
@@ -386,11 +386,11 @@ const WorkloadList: React.FC<{
                 </tr>
               ))}
             </tbody>
-          </AppTable>
+          </LegacyAppTable>
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={createOpen}
         size="lg"
         title="创建 Kubernetes 工作负载"
@@ -474,9 +474,9 @@ const WorkloadList: React.FC<{
             </label>
           )}
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={scaleOpen}
         size="sm"
         title={`副本扩缩容 · ${activeW.name}`}
@@ -530,9 +530,9 @@ const WorkloadList: React.FC<{
             </button>
           </div>
         </div>
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={yamlPreviewOpen}
         size="lg"
         title={`Manifest YAML · ${activeW.name}`}
@@ -566,7 +566,7 @@ spec:
               path: /health
               port: 8080`}
         </pre>
-      </AppModal>
+      </LegacyAppModal>
 
       <DataImportModal
         visible={importOpen}
@@ -617,7 +617,7 @@ spec:
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-      <AppModal
+      <LegacyAppModal
         visible={editWorkloadTarget !== null}
         size="sm"
         title={`编辑工作负载镜像与版本 · ${editWorkloadTarget?.name ?? ''}`}
@@ -683,9 +683,9 @@ spec:
             </label>
           </div>
         )}
-      </AppModal>
+      </LegacyAppModal>
 
-      <AppModal
+      <LegacyAppModal
         visible={deleteWorkloadTarget !== null}
         size="sm"
         title="确认删除工作负载"
@@ -722,8 +722,8 @@ spec:
         <p className="text-[14px] text-[var(--text-secondary)] m-0">
           删除工作负载控制器将同步终止其管理的全部运行中 Pod 副本。
         </p>
-      </AppModal>
-    </PageContainer>
+      </LegacyAppModal>
+    </LegacyPageContainer>
   );
 };
 

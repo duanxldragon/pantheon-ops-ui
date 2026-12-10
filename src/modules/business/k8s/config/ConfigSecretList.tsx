@@ -12,13 +12,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  AppModal,
-  AppTable,
-  PageContainer,
-  PageEmpty,
-  PageSplitLayout,
-  SearchToolbar,
-  SideRailPanel,
+  LegacyAppModal,
+  LegacyAppTable,
+  LegacyPageContainer,
+  LegacyPageEmpty,
+  LegacyPageSplitLayout,
+  LegacySearchToolbar,
+  LegacySideRailPanel,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -512,7 +512,7 @@ const ConfigSecretList: React.FC<{
   };
 
   return (
-    <PageContainer>
+    <LegacyPageContainer>
       <BusinessPageHeader
         eyebrow={
           tab === 'configmap'
@@ -563,9 +563,9 @@ const ConfigSecretList: React.FC<{
         ]}
       />
 
-      <PageSplitLayout
+      <LegacyPageSplitLayout
         rightRail={
-          <SideRailPanel
+          <LegacySideRailPanel
             title={tab === 'configmap' ? '配置内容与挂载引用' : '密文元数据与脱敏核验'}
             extra={
               tab === 'configmap' && activeCm ? (
@@ -715,11 +715,11 @@ const ConfigSecretList: React.FC<{
                 </div>
               </>
             )}
-          </SideRailPanel>
+          </LegacySideRailPanel>
         }
       >
         <section className="col-main">
-          <SearchToolbar
+          <LegacySearchToolbar
             query={query}
             onQueryChange={setQuery}
             placeholder={
@@ -749,12 +749,12 @@ const ConfigSecretList: React.FC<{
 
           {tab === 'configmap' ? (
             visibleCms.length === 0 ? (
-              <PageEmpty
+              <LegacyPageEmpty
                 title="没有匹配的 ConfigMap"
                 description="请重置筛选条件或新建配置项。"
               />
             ) : (
-              <AppTable>
+              <LegacyAppTable>
                 <thead>
                   <tr>
                     <th>ConfigMap 名称 / 命名空间</th>
@@ -872,15 +872,15 @@ const ConfigSecretList: React.FC<{
                     );
                   })}
                 </tbody>
-              </AppTable>
+              </LegacyAppTable>
             )
           ) : visibleSecrets.length === 0 ? (
-            <PageEmpty
+            <LegacyPageEmpty
               title="没有匹配的 Secret"
               description="请重置筛选条件或创建新的保密字典。"
             />
           ) : (
-            <AppTable>
+            <LegacyAppTable>
               <thead>
                 <tr>
                   <th>Secret 名称 / 命名空间</th>
@@ -976,12 +976,12 @@ const ConfigSecretList: React.FC<{
                   );
                 })}
               </tbody>
-            </AppTable>
+            </LegacyAppTable>
           )}
         </section>
-      </PageSplitLayout>
+      </LegacyPageSplitLayout>
 
-      <AppModal
+      <LegacyAppModal
         visible={createOpen}
         size="lg"
         title={
@@ -1140,10 +1140,10 @@ const ConfigSecretList: React.FC<{
             </div>
           </div>
         </form>
-      </AppModal>
+      </LegacyAppModal>
 
       {yamlTarget && (
-        <AppModal
+        <LegacyAppModal
           visible
           size="lg"
           title={`Manifest YAML · ${yamlTarget.title}`}
@@ -1179,7 +1179,7 @@ const ConfigSecretList: React.FC<{
           <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0">
             {yamlTarget.yaml}
           </pre>
-        </AppModal>
+        </LegacyAppModal>
       )}
 
       {removeTarget && (
@@ -1234,7 +1234,7 @@ const ConfigSecretList: React.FC<{
           }}
         />
       )}
-    </PageContainer>
+    </LegacyPageContainer>
   );
 };
 
