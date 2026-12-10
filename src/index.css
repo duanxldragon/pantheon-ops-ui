@@ -1,3 +1,5 @@
+@layer theme, base, arco, foundation, components, utilities;
 @import "tailwindcss";
 @source "../../pantheon-base-ui/src";
+@import "../../pantheon-base-ui/src/foundation/foundation.css";
 @import "../../pantheon-base-ui/src/styles/base.css";

@@ -26,6 +26,9 @@
       "@pantheon/base-ui/*": [
         "../pantheon-base-ui/src/*"
       ],
+      "@pantheon/foundation/*": [
+        "../pantheon-base/frontend/src/*"
+      ],
       "*": [
         "./node_modules/@types/*",
         "./node_modules/*"

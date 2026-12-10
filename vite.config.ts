@@ -37,9 +37,19 @@ export default defineConfig(() => {
       },
     ],
     resolve: {
+      // Foundation (pantheon-base/frontend) sources resolve their imports from
+      // this node_modules; dedupe keeps one React / Arco / i18n instance.
+      dedupe: ['react', 'react-dom', '@arco-design/web-react', 'i18next', 'react-i18next', 'dayjs'],
       alias: {
         '@': path.resolve(__dirname, '.'),
         '@pantheon/base-ui': path.resolve(__dirname, '../pantheon-base-ui/src'),
+        '@pantheon/foundation': path.resolve(__dirname, '../pantheon-base/frontend/src'),
+        react: path.resolve(__dirname, 'node_modules/react'),
+        'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
+        '@arco-design/web-react': path.resolve(__dirname, 'node_modules/@arco-design/web-react'),
+        i18next: path.resolve(__dirname, 'node_modules/i18next'),
+        'react-i18next': path.resolve(__dirname, 'node_modules/react-i18next'),
+        dayjs: path.resolve(__dirname, 'node_modules/dayjs'),
       },
     },
     server: {
