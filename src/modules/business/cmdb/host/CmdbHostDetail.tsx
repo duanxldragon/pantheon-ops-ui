@@ -239,7 +239,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
             </div>
             <StatusBadge tone={host.tone}>{host.status}</StatusBadge>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-y-2.5 gap-x-4 text-[12.5px]">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-y-2.5 gap-x-4 text-[13px]">
             <div>
               <span className="block text-[11px] text-[var(--text-muted)]">主机名</span>
               <strong className="mono">{host.name}</strong>
@@ -303,7 +303,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
               </span>
             </div>
             <div className="rounded bg-[var(--surface-subtle)] border border-[var(--border)] px-3 py-2 flex items-center justify-between gap-2 mb-3">
-              <code className="mono text-[11.5px] truncate">
+              <code className="mono text-[12px] truncate">
                 SHA256:p9K2xV8mQ4L7nR3wT6yB1cF5hJ0dG8sA2eU4iO9pL3k
               </code>
               <button
@@ -395,7 +395,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
                 title: '服务实例 / 应用',
                 render: (r) => (
                   <div>
-                    <strong className="mono text-[12.5px]">{r.serviceName}</strong>
+                    <strong className="mono text-[13px]">{r.serviceName}</strong>
                     <div className="text-[11px] text-[var(--text-muted)]">
                       {r.appName} · {r.carrier}
                     </div>
@@ -542,7 +542,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
                 key: 'exporter',
                 title: '采集组件',
                 render: (r) => (
-                  <span className="font-medium text-[12.5px]">{r.exporter}</span>
+                  <span className="font-medium text-[13px]">{r.exporter}</span>
                 ),
               },
               {
@@ -587,7 +587,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
         )}
 
         {tab === 'hardware' && (
-          <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-[12.5px]">
+          <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px]">
             <div className="rounded border border-[var(--border)] p-3 space-y-2">
               <div className="flex items-center gap-1.5 font-semibold">
                 <Cpu size={14} className="text-[var(--primary)]" />
@@ -607,7 +607,7 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
               </div>
             </div>
             <div className="rounded border border-[var(--border)] p-3 space-y-1.5 mono text-[12px]">
-              <div className="font-sans font-semibold text-[12.5px]">文件系统与主网卡摘要</div>
+              <div className="font-sans font-semibold text-[13px]">文件系统与主网卡摘要</div>
               <div>eth0 · {host.ip}/24 · MTU 1500 · 10GbE Up</div>
               <div>
                 / (xfs) · 80 GiB · 已用 28% | /data (xfs) · {host.diskGb - 80} GiB · 已用{' '}

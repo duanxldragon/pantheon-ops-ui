@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, Trash2, Upload } from 'lucide-react';
 import {
+  AppModal,
   AppPagination,
   AppTable,
   PageContainer,
@@ -56,6 +57,7 @@ const HelmPanel: React.FC<{
 
   const [registerOpen, setRegisterOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<HelmReleaseItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<HelmReleaseItem | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
 
@@ -224,7 +226,7 @@ const HelmPanel: React.FC<{
                 <th>登记版本</th>
                 <th>状态</th>
                 <th>更新时间</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -242,7 +244,7 @@ const HelmPanel: React.FC<{
                     <StatusBadge tone={r.tone}>{r.state}</StatusBadge>
                   </td>
                   <td>{r.time}</td>
-                  <td className="text-right">
+                  <td className="whitespace-nowrap">
                     <div className="table-actions">
                       <button
                         type="button"
@@ -264,6 +266,17 @@ const HelmPanel: React.FC<{
                         }}
                       >
                         工作负载
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteTarget(r);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        <span>删除</span>
                       </button>
                     </div>
                   </td>
@@ -376,6 +389,36 @@ const HelmPanel: React.FC<{
           onToast(`已更新 ${editTarget.name} 登记信息`, `版本 ${vals.ver} · ${vals.state}`);
         }}
       />
+      <AppModal
+        visible={deleteTarget !== null}
+        size="sm"
+        title="确认删除 Helm 发布登记"
+        subtitle={deleteTarget ? `即将从登记台账移除「${deleteTarget.name}」` : ''}
+        onCancel={() => setDeleteTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteTarget) return;
+                setReleases((prev) => prev.filter((item) => item.name !== deleteTarget.name));
+                onToast('已删除 Helm 发布登记', `${deleteTarget.name} (${deleteTarget.scope})`);
+                setDeleteTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          本操作仅删除本地 Helm 发布登记记录，不会触发集群侧 helm uninstall。
+        </p>
+      </AppModal>
     </PageContainer>
   );
 };

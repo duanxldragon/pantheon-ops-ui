@@ -6,6 +6,7 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import {
   AppModal,
@@ -101,6 +102,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ArgoCDServerRow | null>(null);
+  const [deleteServerTarget, setDeleteServerTarget] = useState<ArgoCDServerRow | null>(null);
   const [formName, setFormName] = useState('');
   const [formCluster, setFormCluster] = useState('prod-k3s');
   const [formEndpoint, setFormEndpoint] = useState('');
@@ -287,7 +289,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
               noteTitle="三态 CA 证书契约 (keep / clear / replace)"
               noteDescription="真实后端不回显已存 CA 原文与 authToken；编辑时默认「保持已存 CA」，也可显式清空回退系统根证书或上传新 PEM。"
             >
-              <div className="flex flex-col gap-2.5 text-[12.5px]">
+              <div className="flex flex-col gap-2.5 text-[13px]">
                 <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
                   <span className="text-[11px] text-[var(--text-muted)] block">
                     API Endpoint
@@ -351,7 +353,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                 <th>受管应用</th>
                 <th>最近探测</th>
                 <th>状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -371,7 +373,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                       {srv.installed ? '平台托管组件' : '外部存量接入'}
                     </small>
                   </td>
-                  <td className="mono text-[12.5px]">{srv.clusterId}</td>
+                  <td className="mono text-[13px]">{srv.clusterId}</td>
                   <td>
                     <span className="mono text-[12px] block">{srv.endpoint}</span>
                     <small className="mono text-[11px] text-[var(--text-muted)]">
@@ -380,12 +382,12 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                   </td>
                   <td>
                     {srv.hasCaCert ? (
-                      <span className="inline-flex items-center gap-1 text-[11.5px] text-emerald-700 font-medium">
+                      <span className="inline-flex items-center gap-1 text-[12px] text-emerald-700 font-medium">
                         <ShieldCheck size={13} />
                         私有 CA PEM
                       </span>
                     ) : (
-                      <span className="text-[11.5px] text-[var(--text-muted)]">
+                      <span className="text-[12px] text-[var(--text-muted)]">
                         系统根证书库
                       </span>
                     )}
@@ -404,8 +406,8 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                       <span className="status-chip danger">证书异常</span>
                     )}
                   </td>
-                  <td className="text-right" onClick={(e) => e.stopPropagation()}>
-                    <div className="inline-flex items-center gap-1">
+                  <td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <div className="table-actions">
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
@@ -418,7 +420,16 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                         className="btn btn-ghost btn-sm"
                         onClick={() => openEdit(srv)}
                       >
-                        编辑
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
+                        onClick={() => setDeleteServerTarget(srv)}
+                      >
+                        <Trash2 size={12} />
+                        <span>删除</span>
                       </button>
                     </div>
                   </td>
@@ -548,6 +559,36 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
             </label>
           )}
         </div>
+      </AppModal>
+      <AppModal
+        visible={deleteServerTarget !== null}
+        size="sm"
+        title="确认解绑并删除 ArgoCD 服务端"
+        subtitle={deleteServerTarget ? `即将解绑控制面「${deleteServerTarget.name} (${deleteServerTarget.endpoint})」` : ''}
+        onCancel={() => setDeleteServerTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteServerTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteServerTarget) return;
+                setServers((prev) => prev.filter((item) => item.id !== deleteServerTarget.id));
+                onToast('已删除 ArgoCD 服务端', `${deleteServerTarget.name} 托管凭据与 CA 证书已擦除`);
+                setDeleteServerTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          解绑仅从平台注销该 ArgoCD 控制面连接及托管令牌，不会卸载宿主集群中的 ArgoCD 组件。
+        </p>
       </AppModal>
     </PageContainer>
   );

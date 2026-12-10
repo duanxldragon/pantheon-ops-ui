@@ -1067,10 +1067,10 @@ allowVolumeExpansion: true`);
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5 text-[12.5px] mb-3">
+                <div className="flex flex-col gap-1.5 text-[13px] mb-3">
                   <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-between gap-2">
                     <div>
-                      <span className="block text-[11.5px] text-[var(--text-muted)]">
+                      <span className="block text-[12px] text-[var(--text-muted)]">
                         挂载消费工作负载
                       </span>
                       <strong className="mono text-[12px]">{activePvc.mountedWorkload}</strong>
@@ -1085,25 +1085,25 @@ allowVolumeExpansion: true`);
                     </button>
                   </div>
 
-                  <div className="text-center text-[#98a2b3] leading-none">↓</div>
+                  <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
 
                   <div className="p-2.5 rounded-lg bg-[var(--primary-soft)] border border-[#c7d9ff]">
-                    <span className="block text-[11.5px] text-[var(--primary)] font-semibold">
+                    <span className="block text-[12px] text-[var(--primary)] font-semibold">
                       PVC ({activePvc.volumeMode})
                     </span>
-                    <strong className="block mono text-[12.5px] mt-0.5">
+                    <strong className="block mono text-[13px] mt-0.5">
                       {activePvc.ns}/{activePvc.name}
                     </strong>
                   </div>
 
-                  <div className="text-center text-[#98a2b3] leading-none">↓</div>
+                  <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
 
                   <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
-                    <span className="block text-[11.5px] text-[var(--text-muted)]">
+                    <span className="block text-[12px] text-[var(--text-muted)]">
                       底层 PV 与存储类供给
                     </span>
                     <strong className="block mono text-[12px] mt-0.5">{activePvc.pvName}</strong>
-                    <small className="block mono text-[11.5px] text-[var(--text-secondary)] mt-0.5">
+                    <small className="block mono text-[12px] text-[var(--text-secondary)] mt-0.5">
                       StorageClass: {activePvc.storageClass} (
                       {canExpandPvc(activePvc) ? '支持在线扩容' : '不支持扩容'})
                     </small>
@@ -1357,7 +1357,7 @@ allowVolumeExpansion: true`);
                     <th>存储类与卷绑定</th>
                     <th>容量与空间水位</th>
                     <th>状态</th>
-                    <th className="text-right">操作</th>
+                    <th className="whitespace-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1378,17 +1378,17 @@ allowVolumeExpansion: true`);
                             </span>
                             <div className="min-w-0">
                               <strong className="block mono whitespace-nowrap">{pvc.name}</strong>
-                              <small className="block mono text-[11.5px] text-[var(--text-muted)] truncate max-w-[220px]">
+                              <small className="block mono text-[12px] text-[var(--text-muted)] truncate max-w-[220px]">
                                 {pvc.ns} · {pvc.mountedWorkload}
                               </small>
                             </div>
                           </div>
                         </td>
                         <td>
-                          <span className="block mono text-[12.5px] whitespace-nowrap">
+                          <span className="block mono text-[13px] whitespace-nowrap">
                             {pvc.storageClass} ({pvc.accessModes})
                           </span>
-                          <small className="block mono text-[11.5px] text-[var(--text-muted)] whitespace-nowrap">
+                          <small className="block mono text-[12px] text-[var(--text-muted)] whitespace-nowrap">
                             {pvc.pvName}
                           </small>
                         </td>
@@ -1423,7 +1423,7 @@ allowVolumeExpansion: true`);
                         <td className="whitespace-nowrap">
                           <StatusBadge tone={pvc.tone}>{pvc.status}</StatusBadge>
                         </td>
-                        <td className="text-right whitespace-nowrap">
+                        <td className="whitespace-nowrap">
                           <div className="table-actions">
                             <button
                               type="button"
@@ -1502,7 +1502,7 @@ allowVolumeExpansion: true`);
                     <th>存储类 / 回收</th>
                     <th>绑定声明 (ClaimRef)</th>
                     <th>状态</th>
-                    <th className="text-right">操作</th>
+                    <th className="whitespace-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1521,7 +1521,7 @@ allowVolumeExpansion: true`);
                             </span>
                             <div className="min-w-0">
                               <strong className="block mono whitespace-nowrap">{pv.name}</strong>
-                              <small className="block mono text-[11.5px] text-[var(--text-muted)] truncate max-w-[200px]">
+                              <small className="block mono text-[12px] text-[var(--text-muted)] truncate max-w-[200px]">
                                 {pv.backendTarget}
                               </small>
                             </div>
@@ -1529,13 +1529,13 @@ allowVolumeExpansion: true`);
                         </td>
                         <td className="whitespace-nowrap">
                           <strong className="tabular">{pv.capacityGi} Gi</strong>
-                          <small className="block mono text-[11.5px] text-[var(--text-muted)]">
+                          <small className="block mono text-[12px] text-[var(--text-muted)]">
                             {pv.accessModes}
                           </small>
                         </td>
                         <td className="whitespace-nowrap">
-                          <span className="block mono text-[12.5px]">{pv.storageClass}</span>
-                          <small className="block text-[11.5px] text-[var(--text-muted)]">
+                          <span className="block mono text-[13px]">{pv.storageClass}</span>
+                          <small className="block text-[12px] text-[var(--text-muted)]">
                             {pv.reclaimPolicy}
                           </small>
                         </td>
@@ -1543,7 +1543,7 @@ allowVolumeExpansion: true`);
                         <td className="whitespace-nowrap">
                           <StatusBadge tone={pv.tone}>{pv.status}</StatusBadge>
                         </td>
-                        <td className="text-right whitespace-nowrap">
+                        <td className="whitespace-nowrap">
                           <div className="table-actions">
                             {pv.status === 'Released' && (
                               <button
@@ -1605,7 +1605,7 @@ allowVolumeExpansion: true`);
                     <th>CSI Provisioner / 绑定模式</th>
                     <th>回收与扩容能力</th>
                     <th>关联 PVC</th>
-                    <th className="text-right">操作</th>
+                    <th className="whitespace-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1630,10 +1630,10 @@ allowVolumeExpansion: true`);
                           </div>
                         </td>
                         <td>
-                          <span className="block mono text-[12.5px] whitespace-nowrap">
+                          <span className="block mono text-[13px] whitespace-nowrap">
                             {sc.provisioner}
                           </span>
-                          <small className="block mono text-[11.5px] text-[var(--text-muted)]">
+                          <small className="block mono text-[12px] text-[var(--text-muted)]">
                             {sc.volumeBindingMode}
                           </small>
                         </td>
@@ -1648,7 +1648,7 @@ allowVolumeExpansion: true`);
                           </div>
                         </td>
                         <td className="tabular font-semibold">{boundCount}</td>
-                        <td className="text-right whitespace-nowrap">
+                        <td className="whitespace-nowrap">
                           <div className="table-actions">
                             {!sc.isDefault && (
                               <button

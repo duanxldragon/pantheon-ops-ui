@@ -783,7 +783,7 @@ const PodList: React.FC<{
                 <th>Pod IP</th>
                 <th>CPU / 内存</th>
                 <th>运行时长 (AGE)</th>
-                <th className="text-right">排障操作</th>
+                <th className="whitespace-nowrap">排障操作</th>
               </tr>
             </thead>
             <tbody>
@@ -795,12 +795,12 @@ const PodList: React.FC<{
                     onClick={() => openPodDiagnostic(pod, 'logs')}
                     className="cursor-pointer"
                   >
-                    <td className="mono whitespace-nowrap text-[12.5px]">{pod.ns}</td>
+                    <td className="mono whitespace-nowrap text-[13px]">{pod.ns}</td>
                     <td>
                       <strong className="block mono text-[13px] text-[var(--text-primary)] whitespace-nowrap">
                         {pod.name}
                       </strong>
-                      <small className="block mono text-[11.5px] text-[var(--text-muted)] whitespace-nowrap">
+                      <small className="block mono text-[12px] text-[var(--text-muted)] whitespace-nowrap">
                         {pod.ownerKind}/{pod.ownerName}
                       </small>
                     </td>
@@ -812,7 +812,7 @@ const PodList: React.FC<{
                     <td className="whitespace-nowrap">
                       <StatusBadge tone={pod.tone}>{pod.status}</StatusBadge>
                     </td>
-                    <td className="mono text-[12.5px] whitespace-nowrap">
+                    <td className="mono text-[13px] whitespace-nowrap">
                       {pod.restarts > 0 ? (
                         <span
                           className={
@@ -828,13 +828,13 @@ const PodList: React.FC<{
                         <span className="text-[var(--text-muted)]">0</span>
                       )}
                     </td>
-                    <td className="mono text-[12.5px] whitespace-nowrap">{pod.node}</td>
-                    <td className="mono text-[12.5px] whitespace-nowrap">{pod.podIP}</td>
+                    <td className="mono text-[13px] whitespace-nowrap">{pod.node}</td>
+                    <td className="mono text-[13px] whitespace-nowrap">{pod.podIP}</td>
                     <td className="mono text-[12px] whitespace-nowrap text-[var(--text-muted)]">
                       {pod.cpuUsage} / {pod.memUsage}
                     </td>
-                    <td className="mono text-[12.5px] whitespace-nowrap">{pod.age}</td>
-                    <td className="text-right whitespace-nowrap">
+                    <td className="mono text-[13px] whitespace-nowrap">{pod.age}</td>
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
@@ -966,7 +966,7 @@ const PodList: React.FC<{
               <>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="text-[12.5px] text-[var(--text-muted)]">目标容器</span>
+                    <span className="text-[13px] text-[var(--text-muted)]">目标容器</span>
                     <select
                       className="filter-select"
                       value={activeContainer}
@@ -980,7 +980,7 @@ const PodList: React.FC<{
                     </select>
                   </div>
                   {drawerState.pod.restarts > 0 && (
-                    <label className="flex items-center gap-1.5 text-[12.5px] cursor-pointer select-none">
+                    <label className="flex items-center gap-1.5 text-[13px] cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={showPrevCrashLog}
@@ -1004,7 +1004,7 @@ const PodList: React.FC<{
             {drawerState.tab === 'exec' && (
               <>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-[12.5px] text-[var(--text-muted)]">
+                  <span className="text-[13px] text-[var(--text-muted)]">
                     快捷诊断指令（容器：<strong className="mono">{activeContainer}</strong>）
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -1035,7 +1035,7 @@ const PodList: React.FC<{
                   }}
                 >
                   <input
-                    className="flex-1 mono text-[12.5px] px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)]"
+                    className="flex-1 mono text-[13px] px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)]"
                     value={execCmd}
                     onChange={(e) => setExecCmd(e.target.value)}
                     placeholder="输入容器内诊断命令并回车，例如 ps aux 或 env..."
@@ -1071,11 +1071,11 @@ const PodList: React.FC<{
                           </StatusBadge>
                           <strong className="mono text-[13px]">{ev.reason}</strong>
                         </div>
-                        <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                        <small className="mono text-[12px] text-[var(--text-muted)]">
                           {ev.age} · {ev.from}
                         </small>
                       </div>
-                      <p className="text-[12.5px] text-[var(--text-secondary)] m-0 mt-1">
+                      <p className="text-[13px] text-[var(--text-secondary)] m-0 mt-1">
                         {ev.message}
                       </p>
                     </div>

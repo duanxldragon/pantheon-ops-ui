@@ -187,7 +187,7 @@ export const CatalogResourcePage: React.FC<{
         rightRail={
           <SideRailPanel
             title={c.insight.heading}
-            extra={<span className="text-[12px] text-[#667085] font-normal">{activeRow?.[0]}</span>}
+            extra={<span className="text-[12px] text-[var(--text-secondary)] font-normal">{activeRow?.[0]}</span>}
           >
             <div className={`insight-box ${c.insight.tone || ''}`}>
               <div className="flex items-center gap-2 mb-1">
@@ -292,7 +292,7 @@ export const CatalogResourcePage: React.FC<{
                   {c.columns.map((col) => (
                     <th key={col}>{col}</th>
                   ))}
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -318,7 +318,7 @@ export const CatalogResourcePage: React.FC<{
                         )}
                       </td>
                     ))}
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"

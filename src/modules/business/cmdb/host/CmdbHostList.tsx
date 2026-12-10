@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Download,
+  Edit3,
   FolderUp,
   KeyRound,
   Layers,
@@ -16,6 +17,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Terminal,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import {
@@ -133,6 +135,7 @@ const CmdbHostList: React.FC<{
     credentials,
     upsertHostsBatch,
     updateHost,
+    removeHost,
     allocateHostsToDomain,
     addCredential,
     setActiveHostId,
@@ -182,6 +185,8 @@ const CmdbHostList: React.FC<{
   const [allocRole, setAllocRole] = useState('api');
   const [allocOwner, setAllocOwner] = useState('订单研发组');
   const [maintConfirmTarget, setMaintConfirmTarget] = useState<OpsHostAsset | null>(null);
+  const [editHostTarget, setEditHostTarget] = useState<OpsHostAsset | null>(null);
+  const [deleteHostTarget, setDeleteHostTarget] = useState<OpsHostAsset | null>(null);
 
   // Web SSH Terminal Drawer
   const [terminalHost, setTerminalHost] = useState<OpsHostAsset | null>(null);
@@ -640,7 +645,7 @@ const CmdbHostList: React.FC<{
                 <dt>系统与内核</dt>
                 <dd>
                   {active.os}
-                  <small className="block mono text-[11.5px] text-[var(--text-muted)]">
+                  <small className="block mono text-[12px] text-[var(--text-muted)]">
                     {active.kernel}
                   </small>
                 </dd>
@@ -773,7 +778,7 @@ const CmdbHostList: React.FC<{
 
           {checkedIps.length > 0 && (
             <div className="mx-3 mb-2.5 px-3.5 py-2 rounded bg-[var(--primary-soft)] border border-[var(--primary)] flex items-center justify-between gap-3 flex-wrap">
-              <div className="text-[12.5px] font-medium text-[var(--text-primary)]">
+              <div className="text-[13px] font-medium text-[var(--text-primary)]">
                 已勾选 <strong className="text-[var(--primary)]">{checkedIps.length}</strong> 台主机
               </div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -840,18 +845,18 @@ const CmdbHostList: React.FC<{
                       className="w-4 h-4 accent-[var(--primary)]"
                     />
                   </th>
-                  <th>主机名 / 操作系统</th>
-                  <th>IP : SSH 端口</th>
-                  <th>硬件规格</th>
-                  <th>资源标签 (Labels)</th>
-                  <th>业务域引用 (可选)</th>
+                  <th>主机名 / IP 地址</th>
+                  <th>硬件规格 / 系统</th>
+                  <th>资源标签</th>
+                  <th>业务域</th>
                   <th>状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((r) => {
                   const isChecked = checkedIps.includes(r.ip);
+                  const labelEntries = Object.entries(r.labels ?? {});
                   return (
                     <tr
                       key={r.ip}
@@ -867,63 +872,55 @@ const CmdbHostList: React.FC<{
                           className="w-4 h-4 accent-[var(--primary)]"
                         />
                       </td>
-                      <td>
-                        <div className="cell-primary">
-                          <span className="record-badge-icon">
-                            <Server size={14} />
-                          </span>
-                          <div>
-                            <button
-                              type="button"
-                              className="block text-left text-[13px] font-semibold text-[var(--text-primary)] hover:text-[var(--primary)] hover:underline"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveHostId(r.id);
-                                onView('cmdbHostDetail');
-                              }}
-                            >
-                              {r.name}
-                            </button>
-                            <small className="text-[11.5px] text-[var(--text-muted)]">
-                              {r.os}
-                            </small>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="mono text-[12.5px]">
-                        {r.ip}
-                        <span className="text-[var(--text-muted)]">:{r.sshPort}</span>
-                      </td>
-                      <td className="tabular">
-                        <span className="block text-[12.5px] font-medium mono">
-                          {r.cpuCores} vCPU / {r.memGb} GiB
-                        </span>
-                        <small className="text-[11.5px] mono text-[var(--text-muted)]">
-                          磁盘 {r.diskGb} GiB · {r.kernel}
+                      <td className="whitespace-nowrap">
+                        <button
+                          type="button"
+                          className="block text-left text-[14px] font-semibold text-[var(--text-primary)] hover:text-[var(--primary)] hover:underline"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveHostId(r.id);
+                            onView('cmdbHostDetail');
+                          }}
+                        >
+                          {r.name}
+                        </button>
+                        <small className="mono text-[12px] text-[var(--text-secondary)]">
+                          {r.ip}:{r.sshPort}
                         </small>
                       </td>
-                      <td>
-                        <div className="flex flex-wrap gap-1 max-w-[230px]">
-                          {Object.entries(r.labels ?? {})
-                            .slice(0, 3)
-                            .map(([k, v]) => (
-                              <span key={k} className="badge badge-neutral mono">
-                                {k}={v}
-                              </span>
-                            ))}
+                      <td className="tabular whitespace-nowrap">
+                        <span className="block text-[13px] font-medium mono">
+                          {r.cpuCores}C / {r.memGb}G / {r.diskGb}G
+                        </span>
+                        <small className="text-[12px] text-[var(--text-muted)]">
+                          {r.os}
+                        </small>
+                      </td>
+                      <td className="whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          {labelEntries.slice(0, 1).map(([k, v]) => (
+                            <span key={k} className="badge badge-neutral mono">
+                              {k}={v}
+                            </span>
+                          ))}
+                          {labelEntries.length > 1 && (
+                            <span className="badge badge-neutral mono" title={labelEntries.map(([k, v]) => `${k}=${v}`).join(', ')}>
+                              +{labelEntries.length - 1}
+                            </span>
+                          )}
                         </div>
                       </td>
-                      <td>
+                      <td className="whitespace-nowrap">
                         {!r.domain || r.domain === '未关联' ? (
                           <span className="text-[12px] text-[var(--text-muted)]">
                             未关联
                           </span>
                         ) : (
                           <div>
-                            <span className="block text-[12.5px] font-medium">
+                            <span className="block text-[13px] font-medium">
                               {r.domain}
                             </span>
-                            <small className="text-[11.5px] text-[var(--text-muted)]">
+                            <small className="text-[12px] text-[var(--text-muted)]">
                               {r.env}
                             </small>
                           </div>
@@ -932,7 +929,7 @@ const CmdbHostList: React.FC<{
                       <td>
                         <StatusBadge tone={r.tone}>{r.status}</StatusBadge>
                       </td>
-                      <td className="text-right">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
                           <button
                             type="button"
@@ -944,6 +941,17 @@ const CmdbHostList: React.FC<{
                             }}
                           >
                             详情
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditHostTarget({ ...r });
+                            }}
+                          >
+                            <Edit3 size={12} />
+                            <span>编辑</span>
                           </button>
                           <button
                             type="button"
@@ -966,6 +974,17 @@ const CmdbHostList: React.FC<{
                             }}
                           >
                             采集
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm text-[var(--danger)]"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteHostTarget(r);
+                            }}
+                          >
+                            <Trash2 size={12} />
+                            <span>删除</span>
                           </button>
                         </div>
                       </td>
@@ -1043,7 +1062,7 @@ const CmdbHostList: React.FC<{
           ].map((s) => (
             <div
               key={s.step}
-              className={`px-3 py-2 rounded-lg border text-[12.5px] font-semibold flex items-center gap-2 ${
+              className={`px-3 py-2 rounded-lg border text-[13px] font-semibold flex items-center gap-2 ${
                 batchStep === s.step
                   ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
                   : batchStep > s.step
@@ -1105,7 +1124,7 @@ const CmdbHostList: React.FC<{
                 </div>
                 <textarea
                   rows={5}
-                  className="mono text-[12.5px]"
+                  className="mono text-[13px]"
                   value={rawPasteText}
                   onChange={(e) => setRawPasteText(e.target.value)}
                   placeholder="10.24.10.11,22,root,初始密码,备注主机名&#10;10.24.10.12&#10;10.24.10.13-16"
@@ -1117,7 +1136,7 @@ const CmdbHostList: React.FC<{
               <div className="p-4 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div>
-                    <strong className="block text-[13.5px]">
+                    <strong className="block text-[14px]">
                       上传服务器交付清单（.csv / .txt）
                     </strong>
                     <small className="text-[12px] text-[var(--text-muted)]">
@@ -1138,7 +1157,7 @@ const CmdbHostList: React.FC<{
                     type="file"
                     accept=".csv,.txt,.tsv"
                     onChange={handleCsvFileUpload}
-                    className="text-[12.5px]"
+                    className="text-[13px]"
                   />
                   {uploadedFileName && (
                     <StatusBadge tone="ok">已载入：{uploadedFileName}</StatusBadge>
@@ -1172,7 +1191,7 @@ const CmdbHostList: React.FC<{
                 <strong className="text-[13px]">
                   统一默认 SSH 认证（当某行仅填写 IP 时自动使用此账号密码）
                 </strong>
-                <span className="inline-flex items-center gap-1 text-[11.5px] text-[#067647]">
+                <span className="inline-flex items-center gap-1 text-[12px] text-[#067647]">
                   <ShieldCheck size={13} />
                   <span>遵循只写脱敏红线：密码绝不明文展示或写入日志</span>
                 </span>
@@ -1306,7 +1325,7 @@ const CmdbHostList: React.FC<{
                   <th>自动采集主机名</th>
                   <th>自动采集系统 & 规格</th>
                   <th>入库动作</th>
-                  <th className="text-right">行内修正</th>
+                  <th className="whitespace-nowrap">行内修正</th>
                 </tr>
               </thead>
               <tbody>
@@ -1329,10 +1348,10 @@ const CmdbHostList: React.FC<{
                         {c.probeMessage}
                       </small>
                     </td>
-                    <td className="mono text-[12.5px]">{c.discoveredName}</td>
+                    <td className="mono text-[13px]">{c.discoveredName}</td>
                     <td>
-                      <span className="block text-[12.5px]">{c.os}</span>
-                      <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                      <span className="block text-[13px]">{c.os}</span>
+                      <small className="mono text-[12px] text-[var(--text-muted)]">
                         {c.cpuCores}C / {c.memGb}G / {c.diskGb}G
                       </small>
                     </td>
@@ -1341,7 +1360,7 @@ const CmdbHostList: React.FC<{
                         {c.existsInCmdb ? '更新存量' : '新机入库'}
                       </StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       {editingCandidateIp === c.ip ? (
                         <div className="flex items-center justify-end gap-1.5">
                           <input
@@ -1608,6 +1627,178 @@ const CmdbHostList: React.FC<{
         }}
       />
 
+      {/* Edit Host Modal */}
+      <AppModal
+        visible={editHostTarget !== null}
+        size="md"
+        title={`编辑主机资产 · ${editHostTarget?.name ?? ''}`}
+        subtitle={editHostTarget ? `资产编号 ${editHostTarget.id} · IP ${editHostTarget.ip}` : ''}
+        onCancel={() => setEditHostTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditHostTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!editHostTarget) return;
+                const nextStatus = editHostTarget.status;
+                const nextTone: Tone =
+                  nextStatus === '在线'
+                    ? 'ok'
+                    : nextStatus === '异常'
+                      ? 'danger'
+                      : nextStatus === '维护中'
+                        ? 'warn'
+                        : 'idle';
+                updateHost(editHostTarget.ip, {
+                  name: editHostTarget.name.trim() || editHostTarget.ip,
+                  sshPort: Number(editHostTarget.sshPort) || 22,
+                  sshUser: editHostTarget.sshUser.trim() || 'root',
+                  os: editHostTarget.os.trim() || 'Rocky Linux 9.4',
+                  cpuCores: Number(editHostTarget.cpuCores) || 4,
+                  memGb: Number(editHostTarget.memGb) || 8,
+                  diskGb: Number(editHostTarget.diskGb) || 100,
+                  owner: editHostTarget.owner.trim() || '基础设施组',
+                  status: nextStatus,
+                  tone: nextTone,
+                });
+                onToast('主机资产已更新', `已保存 ${editHostTarget.name} (${editHostTarget.ip}) 的配置`);
+                setEditHostTarget(null);
+              }}
+            >
+              保存修改
+            </button>
+          </>
+        }
+      >
+        {editHostTarget && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="form-field m-0">
+                <span>主机名 *</span>
+                <input
+                  value={editHostTarget.name}
+                  onChange={(e) => setEditHostTarget({ ...editHostTarget, name: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>操作系统</span>
+                <input
+                  value={editHostTarget.os}
+                  onChange={(e) => setEditHostTarget({ ...editHostTarget, os: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>SSH 端口</span>
+                <input
+                  type="number"
+                  value={editHostTarget.sshPort}
+                  onChange={(e) =>
+                    setEditHostTarget({ ...editHostTarget, sshPort: Number(e.target.value) || 22 })
+                  }
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>SSH 默认用户</span>
+                <input
+                  value={editHostTarget.sshUser}
+                  onChange={(e) => setEditHostTarget({ ...editHostTarget, sshUser: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>CPU 核数 (vCPU)</span>
+                <input
+                  type="number"
+                  value={editHostTarget.cpuCores}
+                  onChange={(e) =>
+                    setEditHostTarget({ ...editHostTarget, cpuCores: Number(e.target.value) || 1 })
+                  }
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>内存容量 (GiB)</span>
+                <input
+                  type="number"
+                  value={editHostTarget.memGb}
+                  onChange={(e) =>
+                    setEditHostTarget({ ...editHostTarget, memGb: Number(e.target.value) || 1 })
+                  }
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>数据盘容量 (GiB)</span>
+                <input
+                  type="number"
+                  value={editHostTarget.diskGb}
+                  onChange={(e) =>
+                    setEditHostTarget({ ...editHostTarget, diskGb: Number(e.target.value) || 20 })
+                  }
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>生命周期状态</span>
+                <select
+                  value={editHostTarget.status}
+                  onChange={(e) =>
+                    setEditHostTarget({
+                      ...editHostTarget,
+                      status: e.target.value as HostLifecycleStatus,
+                    })
+                  }
+                >
+                  <option value="在线">在线</option>
+                  <option value="待分配">待分配</option>
+                  <option value="维护中">维护中</option>
+                  <option value="异常">异常</option>
+                </select>
+              </label>
+            </div>
+            <label className="form-field m-0">
+              <span>资产责任团队</span>
+              <input
+                value={editHostTarget.owner}
+                onChange={(e) => setEditHostTarget({ ...editHostTarget, owner: e.target.value })}
+              />
+            </label>
+          </div>
+        )}
+      </AppModal>
+
+      {/* Delete Host Confirmation Modal */}
+      <ConfirmActionModal
+        visible={deleteHostTarget !== null}
+        tone="danger"
+        title={`确认退库并删除主机：${deleteHostTarget?.name ?? ''}`}
+        summaryRows={
+          deleteHostTarget
+            ? [
+                { label: '主机地址', value: `${deleteHostTarget.ip}:${deleteHostTarget.sshPort}` },
+                { label: '业务归属', value: `${deleteHostTarget.domain} · ${deleteHostTarget.env}` },
+                {
+                  label: '承载服务',
+                  value:
+                    deleteHostTarget.boundServices.length > 0
+                      ? deleteHostTarget.boundServices.join(', ')
+                      : '无承载实例',
+                },
+              ]
+            : []
+        }
+        warningText="删除后将从 CMDB 资产台账移除该主机记录及动态分组匹配关系，请确认节点已完成下线摘流。"
+        confirmLabel="确认删除主机"
+        onCancel={() => setDeleteHostTarget(null)}
+        onConfirm={() => {
+          if (!deleteHostTarget) return;
+          removeHost(deleteHostTarget.ip);
+          setCheckedIps((prev) => prev.filter((ip) => ip !== deleteHostTarget.ip));
+          onToast('主机资产已删除', `已从 CMDB 台账移除 ${deleteHostTarget.name} (${deleteHostTarget.ip})`);
+          setDeleteHostTarget(null);
+        }}
+      />
+
       {/* Web SSH Bastion Drawer */}
       <AppDrawer
         visible={!!terminalHost}
@@ -1638,7 +1829,7 @@ const CmdbHostList: React.FC<{
               <StatusBadge tone="ok">SSH 会话审计录制中</StatusBadge>
             </div>
 
-            <pre className="p-4 rounded-xl bg-[#0b1220] text-[#d6e0ee] mono text-[12.5px] leading-relaxed min-h-[340px] max-h-[460px] overflow-y-auto m-0">
+            <pre className="p-4 rounded-xl bg-[#0b1220] text-[#d6e0ee] mono text-[13px] leading-relaxed min-h-[340px] max-h-[460px] overflow-y-auto m-0">
               {terminalLines.join('\n')}
             </pre>
 

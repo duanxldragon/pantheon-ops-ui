@@ -355,7 +355,7 @@ const AdhocExecutionPage: React.FC<{
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <section className="panel p-4 xl:col-span-6 flex flex-col gap-3.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <strong className="text-[14.5px]">1. 从 CMDB 选择目标主机与托管凭据</strong>
+            <strong className="text-[15px]">1. 从 CMDB 选择目标主机与托管凭据</strong>
             <div className="flex items-center gap-1.5 flex-wrap">
               {['全部', '未关联', '订单中心', '会员中心'].map((dom) => (
                 <button
@@ -397,10 +397,10 @@ const AdhocExecutionPage: React.FC<{
                   />
                   <Server size={14} className="text-[var(--primary)] shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <strong className="block text-[12.5px] mono truncate">
+                    <strong className="block text-[13px] mono truncate">
                       {h.name}
                     </strong>
-                    <small className="block text-[11.5px] mono text-[var(--text-muted)] truncate">
+                    <small className="block text-[12px] mono text-[var(--text-muted)] truncate">
                       {h.ip}:{h.sshPort} · {h.domain}
                     </small>
                   </div>
@@ -415,7 +415,7 @@ const AdhocExecutionPage: React.FC<{
                 <span>选择执行托管凭据</span>
                 <button
                   type="button"
-                  className="text-[11.5px] text-[var(--primary)] inline-flex items-center gap-0.5 hover:underline"
+                  className="text-[12px] text-[var(--primary)] inline-flex items-center gap-0.5 hover:underline"
                   onClick={() => onView('credentials')}
                 >
                   <KeyRound size={11} />
@@ -445,7 +445,7 @@ const AdhocExecutionPage: React.FC<{
 
           <div className="border-t border-[var(--border-subtle)] pt-3">
             <div className="flex items-center justify-between gap-2 flex-wrap mb-2.5">
-              <strong className="text-[14.5px]">2. 编写命令或选择常用预设</strong>
+              <strong className="text-[15px]">2. 编写命令或选择常用预设</strong>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {SCRIPT_PRESETS.map((preset) => (
                   <button
@@ -527,7 +527,7 @@ const AdhocExecutionPage: React.FC<{
               </div>
             ) : (
               <textarea
-                className="w-full min-h-[190px] p-3.5 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12.5px] leading-relaxed border border-[#1e293b]"
+                className="w-full min-h-[190px] p-3.5 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[13px] leading-relaxed border border-[#1e293b]"
                 value={scriptText}
                 onChange={(e) => setScriptText(e.target.value)}
                 aria-label="脚本编辑器"
@@ -606,7 +606,7 @@ const AdhocExecutionPage: React.FC<{
                     <span className="mono text-[12px] text-[var(--text-muted)]">{res.ip}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="mono text-[11.5px] text-[var(--text-muted)]">
+                    <span className="mono text-[12px] text-[var(--text-muted)]">
                       {res.durationMs}ms
                     </span>
                     <StatusBadge tone={res.tone}>
@@ -650,7 +650,7 @@ const AdhocExecutionPage: React.FC<{
               <div className="mono text-[12px] text-[var(--text-primary)] mb-1">
                 [{item.mode.toUpperCase()}] {item.summary}
               </div>
-              <small className="text-[11.5px] text-[var(--text-muted)]">
+              <small className="text-[12px] text-[var(--text-muted)]">
                 {item.time} · 目标 {item.targetsCount} 台 · 凭据 {item.credential}
               </small>
             </div>

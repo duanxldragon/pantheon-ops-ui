@@ -3,6 +3,7 @@ import {
   Activity,
   Copy,
   Cpu,
+  Edit3,
   FolderUp,
   Globe,
   MessageSquare,
@@ -123,6 +124,7 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
     hosts,
     appInfraRefs,
     registerMiddlewareInstance,
+    updateMiddlewareInstance,
     removeMiddlewareInstance,
     setActiveHostId,
     setWorkflowTargetIps,
@@ -149,6 +151,7 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
   const [newVersion, setNewVersion] = useState(
     kind === 'Redis' ? '7.4.1' : kind === 'MQ' ? '3.8.0' : '1.26.2',
   );
+  const [editMwTarget, setEditMwTarget] = useState<OpsMiddlewareInstanceRecord | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -332,16 +335,16 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
                 <dt>{active.secondaryMetricLabel}</dt>
                 <dd className="mono">{active.secondaryMetricValue}</dd>
                 <dt>主机配置文件</dt>
-                <dd className="mono text-[11.5px]">{active.configPath}</dd>
+                <dd className="mono text-[12px]">{active.configPath}</dd>
                 <dt>Exporter 采集</dt>
-                <dd className="mono text-[11.5px]">{active.exporterEndpoint}</dd>
+                <dd className="mono text-[12px]">{active.exporterEndpoint}</dd>
                 <dt>维护团队</dt>
                 <dd>{active.owner}</dd>
               </dl>
 
               <span className="section-micro-label">接入端点 (Endpoint)</span>
               <div className="p-2 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-between gap-2 mb-2">
-                <code className="mono text-[11.5px] truncate">{endpointUri}</code>
+                <code className="mono text-[12px] truncate">{endpointUri}</code>
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm shrink-0"
@@ -469,7 +472,7 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
                   <th>{cfg.colMetric1}</th>
                   <th>{cfg.colMetric2}</th>
                   <th>状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -486,21 +489,21 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
                           <strong className="mono text-[13px] block">
                             {item.name}
                           </strong>
-                          <small className="text-[11.5px] text-[var(--text-muted)]">
+                          <small className="text-[12px] text-[var(--text-muted)]">
                             {item.modeRole}
                           </small>
                         </div>
                       </div>
                     </td>
                     <td>
-                      <span className="text-[12.5px] font-medium block">
+                      <span className="text-[13px] font-medium block">
                         {item.engineLabel}
                       </span>
-                      <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                      <small className="mono text-[12px] text-[var(--text-muted)]">
                         v{item.version}
                       </small>
                     </td>
-                    <td className="mono text-[12.5px]">
+                    <td className="mono text-[13px]">
                       {item.hostIp}:{item.port}
                       <small className="block text-[11px] text-[var(--text-muted)]">
                         {item.hostName}
@@ -511,7 +514,7 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
                     <td>
                       <StatusBadge tone={item.tone}>{item.status}</StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
@@ -525,14 +528,25 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
                         </button>
                         <button
                           type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditMwTarget({ ...item });
+                          }}
+                        >
+                          <Edit3 size={12} />
+                          <span>编辑</span>
+                        </button>
+                        <button
+                          type="button"
                           className="btn btn-ghost btn-sm text-[var(--danger)]"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleRemove(item);
                           }}
-                          aria-label={`移除 ${item.name}`}
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={12} />
+                          <span>删除</span>
                         </button>
                       </div>
                     </td>
@@ -629,6 +643,116 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
             </label>
           </div>
         </form>
+      </AppModal>
+
+      <AppModal
+        visible={editMwTarget !== null}
+        size="md"
+        title={`编辑 ${kind} 实例 · ${editMwTarget?.name ?? ''}`}
+        subtitle={editMwTarget ? `宿主机 ${editMwTarget.hostIp}:${editMwTarget.port}` : ''}
+        onCancel={() => setEditMwTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditMwTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!editMwTarget) return;
+                updateMiddlewareInstance(editMwTarget.id, {
+                  name: editMwTarget.name.trim() || editMwTarget.id,
+                  engineLabel: editMwTarget.engineLabel,
+                  modeRole: editMwTarget.modeRole,
+                  version: editMwTarget.version.trim(),
+                  port: Number(editMwTarget.port) || Number(cfg.defaultPort),
+                  configPath: editMwTarget.configPath.trim(),
+                  owner: editMwTarget.owner.trim(),
+                });
+                onToast(`${kind} 实例已更新`, `已保存 ${editMwTarget.name} 配置`);
+                setEditMwTarget(null);
+              }}
+            >
+              保存修改
+            </button>
+          </>
+        }
+      >
+        {editMwTarget && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="form-field m-0">
+                <span>实例名称 *</span>
+                <input
+                  className="mono"
+                  value={editMwTarget.name}
+                  onChange={(e) => setEditMwTarget({ ...editMwTarget, name: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>引擎发行版</span>
+                <select
+                  value={editMwTarget.engineLabel}
+                  onChange={(e) => setEditMwTarget({ ...editMwTarget, engineLabel: e.target.value })}
+                >
+                  {cfg.engineOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="form-field m-0">
+                <span>架构角色</span>
+                <select
+                  value={editMwTarget.modeRole}
+                  onChange={(e) => setEditMwTarget({ ...editMwTarget, modeRole: e.target.value })}
+                >
+                  {cfg.roleOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="form-field m-0">
+                <span>版本号</span>
+                <input
+                  className="mono"
+                  value={editMwTarget.version}
+                  onChange={(e) => setEditMwTarget({ ...editMwTarget, version: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>监听端口</span>
+                <input
+                  type="number"
+                  className="mono"
+                  value={editMwTarget.port}
+                  onChange={(e) =>
+                    setEditMwTarget({ ...editMwTarget, port: Number(e.target.value) || 6379 })
+                  }
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>维护团队</span>
+                <input
+                  value={editMwTarget.owner}
+                  onChange={(e) => setEditMwTarget({ ...editMwTarget, owner: e.target.value })}
+                />
+              </label>
+            </div>
+            <label className="form-field m-0">
+              <span>主机配置文件路径</span>
+              <input
+                className="mono"
+                value={editMwTarget.configPath}
+                onChange={(e) => setEditMwTarget({ ...editMwTarget, configPath: e.target.value })}
+              />
+            </label>
+          </div>
+        )}
       </AppModal>
     </PageContainer>
   );

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { GitBranch, KeyRound, Package, Plus, RefreshCw } from 'lucide-react';
+import { Edit3, GitBranch, KeyRound, Package, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import {
   AppModal,
   AppTable,
@@ -102,6 +102,8 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
 
   const [createOpen, setCreateOpen] = useState(false);
   const [rotateTarget, setRotateTarget] = useState<ArgoCDRepositoryRow | null>(null);
+  const [editRepoTarget, setEditRepoTarget] = useState<ArgoCDRepositoryRow | null>(null);
+  const [deleteRepoTarget, setDeleteRepoTarget] = useState<ArgoCDRepositoryRow | null>(null);
   const [formServer, setFormServer] = useState('argo-prod');
   const [formType, setFormType] = useState<'git' | 'helm'>('git');
   const [formName, setFormName] = useState('');
@@ -256,7 +258,7 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
               <th>引用应用</th>
               <th>登记信息</th>
               <th>连接状态</th>
-              <th className="text-right">操作</th>
+              <th className="whitespace-nowrap">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -266,7 +268,7 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
                   <strong className="text-[13px] block text-[var(--text-primary)]">
                     {repo.name}
                   </strong>
-                  <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                  <small className="mono text-[12px] text-[var(--text-muted)]">
                     {repo.repoUrl}
                   </small>
                 </td>
@@ -276,13 +278,13 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
                   </span>
                 </td>
                 <td>
-                  <div className="inline-flex items-center gap-1.5 text-[12.5px]">
+                  <div className="inline-flex items-center gap-1.5 text-[13px]">
                     {repo.type === 'git' ? (
                       <GitBranch size={13} className="text-[var(--primary)]" />
                     ) : (
                       <Package size={13} className="text-violet-600" />
                     )}
-                    <span className="uppercase font-semibold text-[11.5px]">
+                    <span className="uppercase font-semibold text-[12px]">
                       {repo.type}
                     </span>
                     <span className="mono text-[12px] text-[var(--text-muted)]">
@@ -308,8 +310,8 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
                     <span className="status-chip danger">认证失败</span>
                   )}
                 </td>
-                <td className="text-right">
-                  <div className="inline-flex items-center gap-1">
+                <td className="whitespace-nowrap">
+                  <div className="table-actions">
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -330,6 +332,14 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
+                      onClick={() => setEditRepoTarget({ ...repo })}
+                    >
+                      <Edit3 size={12} />
+                      <span>编辑</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
                       onClick={() => {
                         setRotateTarget(repo);
                         setFormSecret('');
@@ -337,6 +347,14 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
                     >
                       <KeyRound size={12} />
                       <span>轮换凭据</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm text-[var(--danger)]"
+                      onClick={() => setDeleteRepoTarget(repo)}
+                    >
+                      <Trash2 size={12} />
+                      <span>删除</span>
                     </button>
                   </div>
                 </td>
@@ -480,6 +498,115 @@ export const ArgoRepoListPage: React.FC<ArgoRepoListPageProps> = ({
             placeholder="输入新签发的 Deploy Token"
           />
         </label>
+      </AppModal>
+      <AppModal
+        visible={editRepoTarget !== null}
+        size="md"
+        title={`编辑仓库连接参数 · ${editRepoTarget?.name ?? ''}`}
+        subtitle="支持更新分支、URL 与认证用户名（Token 密文保持只写不回显）"
+        onCancel={() => setEditRepoTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditRepoTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!editRepoTarget) return;
+                setRepos((prev) =>
+                  prev.map((item) =>
+                    item.id === editRepoTarget.id
+                      ? {
+                          ...item,
+                          name: editRepoTarget.name.trim() || item.name,
+                          repoUrl: editRepoTarget.repoUrl.trim() || item.repoUrl,
+                          branch: editRepoTarget.type === 'helm' ? '—' : editRepoTarget.branch.trim() || 'main',
+                          username: editRepoTarget.username.trim() || item.username,
+                        }
+                      : item,
+                  ),
+                );
+                onToast('GitOps 仓库配置已更新', editRepoTarget.name);
+                setEditRepoTarget(null);
+              }}
+            >
+              保存修改
+            </button>
+          </>
+        }
+      >
+        {editRepoTarget && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="form-field m-0">
+                <span>仓库标识名</span>
+                <input
+                  className="mono"
+                  value={editRepoTarget.name}
+                  onChange={(e) => setEditRepoTarget({ ...editRepoTarget, name: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>默认分支</span>
+                <input
+                  className="mono"
+                  disabled={editRepoTarget.type === 'helm'}
+                  value={editRepoTarget.branch}
+                  onChange={(e) => setEditRepoTarget({ ...editRepoTarget, branch: e.target.value })}
+                />
+              </label>
+            </div>
+            <label className="form-field m-0">
+              <span>仓库地址 (repoUrl)</span>
+              <input
+                className="mono"
+                value={editRepoTarget.repoUrl}
+                onChange={(e) => setEditRepoTarget({ ...editRepoTarget, repoUrl: e.target.value })}
+              />
+            </label>
+            <label className="form-field m-0">
+              <span>认证用户名</span>
+              <input
+                className="mono"
+                value={editRepoTarget.username}
+                onChange={(e) => setEditRepoTarget({ ...editRepoTarget, username: e.target.value })}
+              />
+            </label>
+          </div>
+        )}
+      </AppModal>
+
+      <AppModal
+        visible={deleteRepoTarget !== null}
+        size="sm"
+        title="确认断开并删除仓库连接"
+        subtitle={deleteRepoTarget ? `即将移除仓库「${deleteRepoTarget.name}」` : ''}
+        onCancel={() => setDeleteRepoTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteRepoTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteRepoTarget) return;
+                setRepos((prev) => prev.filter((item) => item.id !== deleteRepoTarget.id));
+                onToast('已删除 GitOps 仓库连接', `${deleteRepoTarget.name} (${deleteRepoTarget.serverName})`);
+                setDeleteRepoTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除后控制面将注销该仓库连接与托管凭据，请确保关联 GitOps 应用已完成仓库迁移。
+        </p>
       </AppModal>
     </PageContainer>
   );

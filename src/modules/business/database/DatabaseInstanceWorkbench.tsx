@@ -3,6 +3,7 @@ import {
   Activity,
   Copy,
   Database,
+  Edit3,
   FolderUp,
   Play,
   Plus,
@@ -45,6 +46,7 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
     hosts,
     appInfraRefs,
     registerDatabaseInstance,
+    updateDatabaseInstance,
     removeDatabaseInstance,
     setActiveHostId,
     setWorkflowTargetIps,
@@ -72,6 +74,7 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
   const [newHostIp, setNewHostIp] = useState('');
   const [newPort, setNewPort] = useState(isMysql ? '3306' : '5432');
   const [newVersion, setNewVersion] = useState(isMysql ? '8.4.3' : '16.4');
+  const [editDbTarget, setEditDbTarget] = useState<OpsDatabaseInstanceRecord | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -275,7 +278,7 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
                 <dt>备份策略</dt>
                 <dd>{active.backupPolicy}</dd>
                 <dt>Exporter 采集</dt>
-                <dd className="mono text-[11.5px]">{active.exporterEndpoint}</dd>
+                <dd className="mono text-[12px]">{active.exporterEndpoint}</dd>
                 <dt>维护团队</dt>
                 <dd>{active.owner}</dd>
               </dl>
@@ -420,7 +423,7 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
                   <th>连接池 / 吞吐</th>
                   <th>复制状态 / 24h 慢查询</th>
                   <th>状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -439,7 +442,7 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
                           <strong className="mono text-[13px] block">
                             {item.name}
                           </strong>
-                          <small className="text-[11.5px] text-[var(--text-muted)]">
+                          <small className="text-[12px] text-[var(--text-muted)]">
                             集群：{item.clusterName}
                           </small>
                         </div>
@@ -455,11 +458,11 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
                       >
                         {item.role}
                       </span>
-                      <small className="block mono text-[11.5px] text-[var(--text-muted)] mt-0.5">
+                      <small className="block mono text-[12px] text-[var(--text-muted)] mt-0.5">
                         v{item.version}
                       </small>
                     </td>
-                    <td className="mono text-[12.5px]">
+                    <td className="mono text-[13px]">
                       {item.hostIp}:{item.port}
                       <small className="block text-[11px] text-[var(--text-muted)]">
                         {item.hostName}
@@ -484,7 +487,7 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
                     <td>
                       <StatusBadge tone={item.tone}>{item.status}</StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
@@ -501,14 +504,25 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
                         </button>
                         <button
                           type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditDbTarget({ ...item });
+                          }}
+                        >
+                          <Edit3 size={12} />
+                          <span>编辑</span>
+                        </button>
+                        <button
+                          type="button"
                           className="btn btn-ghost btn-sm text-[var(--danger)]"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleRemoveDb(item);
                           }}
-                          aria-label={`移除 ${item.name}`}
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={12} />
+                          <span>删除</span>
                         </button>
                       </div>
                     </td>
@@ -608,6 +622,113 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
             </label>
           </div>
         </form>
+      </AppModal>
+
+      <AppModal
+        visible={editDbTarget !== null}
+        size="md"
+        title={`编辑 ${engine} 实例 · ${editDbTarget?.name ?? ''}`}
+        subtitle={editDbTarget ? `宿主机 ${editDbTarget.hostIp}:${editDbTarget.port}` : ''}
+        onCancel={() => setEditDbTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditDbTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!editDbTarget) return;
+                updateDatabaseInstance(editDbTarget.id, {
+                  name: editDbTarget.name.trim() || editDbTarget.id,
+                  clusterName: editDbTarget.clusterName.trim(),
+                  role: editDbTarget.role,
+                  version: editDbTarget.version.trim(),
+                  port: Number(editDbTarget.port) || (isMysql ? 3306 : 5432),
+                  backupPolicy: editDbTarget.backupPolicy.trim(),
+                  owner: editDbTarget.owner.trim() || 'DBA 团队',
+                });
+                onToast(`${engine} 实例已更新`, `已保存 ${editDbTarget.name} 配置`);
+                setEditDbTarget(null);
+              }}
+            >
+              保存修改
+            </button>
+          </>
+        }
+      >
+        {editDbTarget && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="form-field m-0">
+                <span>实例名称 *</span>
+                <input
+                  className="mono"
+                  value={editDbTarget.name}
+                  onChange={(e) => setEditDbTarget({ ...editDbTarget, name: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>所属集群</span>
+                <input
+                  className="mono"
+                  value={editDbTarget.clusterName}
+                  onChange={(e) => setEditDbTarget({ ...editDbTarget, clusterName: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>拓扑角色</span>
+                <select
+                  value={editDbTarget.role}
+                  onChange={(e) =>
+                    setEditDbTarget({
+                      ...editDbTarget,
+                      role: e.target.value as OpsDatabaseInstanceRecord['role'],
+                    })
+                  }
+                >
+                  <option value="Primary 主库">Primary 主库</option>
+                  <option value="Replica 只读从库">Replica 只读从库</option>
+                  <option value="Standalone 单机">Standalone 单机</option>
+                </select>
+              </label>
+              <label className="form-field m-0">
+                <span>引擎版本</span>
+                <input
+                  className="mono"
+                  value={editDbTarget.version}
+                  onChange={(e) => setEditDbTarget({ ...editDbTarget, version: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>监听端口</span>
+                <input
+                  type="number"
+                  className="mono"
+                  value={editDbTarget.port}
+                  onChange={(e) =>
+                    setEditDbTarget({ ...editDbTarget, port: Number(e.target.value) || 3306 })
+                  }
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>维护团队</span>
+                <input
+                  value={editDbTarget.owner}
+                  onChange={(e) => setEditDbTarget({ ...editDbTarget, owner: e.target.value })}
+                />
+              </label>
+            </div>
+            <label className="form-field m-0">
+              <span>备份策略</span>
+              <input
+                value={editDbTarget.backupPolicy}
+                onChange={(e) => setEditDbTarget({ ...editDbTarget, backupPolicy: e.target.value })}
+              />
+            </label>
+          </div>
+        )}
       </AppModal>
     </PageContainer>
   );

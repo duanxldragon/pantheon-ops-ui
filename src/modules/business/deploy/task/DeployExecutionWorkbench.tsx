@@ -740,7 +740,7 @@ const DeployExecutionWorkbench: React.FC<{
                   <th>目标主机</th>
                   <th>状态</th>
                   <th>创建时间 / 耗时</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -766,17 +766,17 @@ const DeployExecutionWorkbench: React.FC<{
                       </td>
                       <td>
                         <strong className="block whitespace-nowrap">{task.name}</strong>
-                        <small className="text-[11.5px] text-[#667085]">{task.strategy}</small>
+                        <small className="text-[12px] text-[var(--text-secondary)]">{task.strategy}</small>
                       </td>
                       <td>
                         <span className="block font-medium whitespace-nowrap">{task.service}</span>
-                        <small className="mono text-[11.5px] text-[#667085] whitespace-nowrap">
+                        <small className="mono text-[12px] text-[var(--text-secondary)] whitespace-nowrap">
                           {task.fromVer} → {task.targetVer}
                         </small>
                       </td>
                       <td>
                         <span className="block whitespace-nowrap">{task.env}</span>
-                        <small className="text-[11.5px] text-[#667085]">{task.template}</small>
+                        <small className="text-[12px] text-[var(--text-secondary)]">{task.template}</small>
                       </td>
                       <td className="mono text-[12px] whitespace-nowrap">
                         {task.hosts.length} 台 ({task.hosts.join(', ')})
@@ -784,11 +784,11 @@ const DeployExecutionWorkbench: React.FC<{
                       <td className="whitespace-nowrap">
                         <StatusBadge tone={getStatusTone(status)}>{status}</StatusBadge>
                       </td>
-                      <td className="tabular text-[#667085] whitespace-nowrap">
-                        <span className="block text-[12.5px] text-[#151e2e]">{task.createdAt}</span>
-                        <small className="text-[11.5px]">{task.duration}</small>
+                      <td className="tabular text-[var(--text-secondary)] whitespace-nowrap">
+                        <span className="block text-[13px] text-[#151e2e]">{task.createdAt}</span>
+                        <small className="text-[12px]">{task.duration}</small>
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
                           <button
                             type="button"
@@ -843,7 +843,7 @@ const DeployExecutionWorkbench: React.FC<{
                 })}
                 {visibleTasks.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="text-center text-[#667085] py-8">
+                    <td colSpan={8} className="text-center text-[var(--text-secondary)] py-8">
                       当前筛选条件下暂无部署任务，可点击右上角「新增部署任务」创建。
                     </td>
                   </tr>
@@ -882,7 +882,7 @@ const DeployExecutionWorkbench: React.FC<{
                   <StatusBadge tone={getStatusTone(activeStatus)}>{activeStatus}</StatusBadge>
                 </div>
               )}
-              <div className="text-[12.5px] text-[var(--text-secondary)] tabular">
+              <div className="text-[13px] text-[var(--text-secondary)] tabular">
                 <strong className="text-[var(--text-primary)]">{activeTask.env}</strong> ·{' '}
                 <span className="mono">
                   {activeTask.service} ({activeTask.fromVer} → {activeTask.targetVer})
@@ -1384,7 +1384,7 @@ const DeployExecutionWorkbench: React.FC<{
                 return (
                   <label
                     key={h.id}
-                    className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer text-[12.5px] transition-colors ${
+                    className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer text-[13px] transition-colors ${
                       checked
                         ? 'bg-[#eef4ff] border-[#98b9fa] text-[#151e2e]'
                         : 'bg-white border-[#e2e7ef] text-[#475467]'
@@ -1397,7 +1397,7 @@ const DeployExecutionWorkbench: React.FC<{
                       onChange={() => toggleFormHost(h.id)}
                     />
                     <span className="font-semibold">{h.id}</span>
-                    <small className="mono text-[11.5px] text-[#667085] ml-auto">{h.ip}</small>
+                    <small className="mono text-[12px] text-[var(--text-secondary)] ml-auto">{h.ip}</small>
                   </label>
                 );
               })}
@@ -1503,7 +1503,7 @@ const DeployExecutionWorkbench: React.FC<{
         }
       >
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="text-[12px] text-[#667085] flex items-center gap-1">
+          <span className="text-[12px] text-[var(--text-secondary)] flex items-center gap-1">
             <Terminal size={13} /> 快捷诊断：
           </span>
           {[
@@ -1514,7 +1514,7 @@ const DeployExecutionWorkbench: React.FC<{
             <button
               key={cmd}
               type="button"
-              className="btn btn-sm mono text-[11.5px]"
+              className="btn btn-sm mono text-[12px]"
               onClick={() => runTerminalCommand(cmd)}
             >
               {cmd}
@@ -1538,7 +1538,7 @@ const DeployExecutionWorkbench: React.FC<{
           className="flex items-center gap-2 mt-3"
         >
           <input
-            className="flex-1 h-9 px-3 rounded-lg border border-[#d0d7e2] mono text-[12.5px]"
+            className="flex-1 h-9 px-3 rounded-lg border border-[#d0d7e2] mono text-[13px]"
             value={termInput}
             onChange={(e) => setTermInput(e.target.value)}
             placeholder="输入诊断命令（如 ls -la /data/order-api）后按回车执行"

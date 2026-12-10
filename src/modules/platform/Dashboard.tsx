@@ -62,7 +62,7 @@ const Dashboard: React.FC<{
       <div className="panel p-3 mb-3.5">
         <div className="flex items-center justify-between gap-2 mb-2">
           <strong className="text-[13px]">独立运维能力域（高内聚 · 低耦合按需协同）</strong>
-          <span className="text-[11.5px] text-[var(--text-muted)]">
+          <span className="text-[12px] text-[var(--text-muted)]">
             各能力域独立自治，通过轻量资源引用与标签按需联动
           </span>
         </div>
@@ -101,10 +101,10 @@ const Dashboard: React.FC<{
               className="py-2.5 px-3 rounded border border-[var(--border)] bg-[var(--surface-subtle)] hover:border-[var(--primary)] text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
             >
               <div className="min-w-0">
-                <strong className="block text-[12.5px] text-[var(--text-primary)] truncate">
+                <strong className="block text-[13px] text-[var(--text-primary)] truncate">
                   {item.step}
                 </strong>
-                <span className="block mono text-[11.5px] text-[var(--text-muted)] mt-0.5">
+                <span className="block mono text-[12px] text-[var(--text-muted)] mt-0.5">
                   {item.meta}
                 </span>
               </div>

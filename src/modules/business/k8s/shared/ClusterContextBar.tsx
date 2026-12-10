@@ -25,7 +25,7 @@ export const ClusterContextBar: React.FC<{
           <span className="w-7 h-7 rounded-lg bg-[#eef4ff] text-[#155eef] grid place-items-center shrink-0">
             <Layers size={15} />
           </span>
-          <span className="text-[#667085] whitespace-nowrap">当前集群上下文</span>
+          <span className="text-[var(--text-secondary)] whitespace-nowrap">当前集群上下文</span>
           <select
             className="filter-select font-semibold text-[#151e2e] max-w-full"
             value={activeCluster.id}
@@ -53,22 +53,22 @@ export const ClusterContextBar: React.FC<{
           </StatusBadge>
         </div>
 
-        <div className="hidden md:flex items-center gap-4 text-[12.5px] text-[#475467]">
+        <div className="hidden md:flex items-center gap-4 text-[13px] text-[#475467]">
           <span>
-            <span className="text-[#667085] mr-1.5">接入方式</span>
+            <span className="text-[var(--text-secondary)] mr-1.5">接入方式</span>
             <strong>{authModeLabel}</strong>
           </span>
           <span>
-            <span className="text-[#667085] mr-1.5">节点</span>
+            <span className="text-[var(--text-secondary)] mr-1.5">节点</span>
             <strong className="tabular">
               {activeCluster.nodesReady} / {activeCluster.nodesTotal} Ready
             </strong>
           </span>
           <span>
-            <span className="text-[#667085] mr-1.5">业务范围</span>
+            <span className="text-[var(--text-secondary)] mr-1.5">业务范围</span>
             <strong>{activeCluster.domainScope}</strong>
           </span>
-          <span className="mono text-[12px] text-[#667085]">
+          <span className="mono text-[12px] text-[var(--text-secondary)]">
             RTT {activeCluster.latencyMs}ms
           </span>
         </div>

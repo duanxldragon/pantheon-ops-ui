@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Edit3, Trash2 } from 'lucide-react';
 import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -49,6 +49,8 @@ const BackupList: React.FC<{
   ]);
 
   const [createPlanOpen, setCreatePlanOpen] = useState(false);
+  const [editPlanTarget, setEditPlanTarget] = useState<BackupPlanDef | null>(null);
+  const [deletedSnapIds, setDeletedSnapIds] = useState<string[]>([]);
   const [drillModalOpen, setDrillModalOpen] = useState(false);
   const [drillSnapshot, setDrillSnapshot] = useState('14:00');
   const [drillNamespace, setDrillNamespace] = useState('velero-drill-tmp');
@@ -87,13 +89,15 @@ const BackupList: React.FC<{
   const currentPlanKey = `${activeCluster.id}:${selectedPlan}`;
   const isCurrentVerified = !!verifiedMap[currentPlanKey];
 
-  const snapshots: SnapshotRecord[] = ['14:00', '13:30', '13:00', '12:30', '12:00'].map((t, i) => ({
-    time: t,
-    id: `${activeCluster.name}-${selectedPlan}-${t.replace(':', '')}`,
-    size: i === 0 ? '1.2 GB' : '1.1 GB',
-    status: i === 0 && !isCurrentVerified ? '待验证' : '可恢复',
-    tone: i === 0 && !isCurrentVerified ? 'warn' : 'ok',
-  }));
+  const snapshots: SnapshotRecord[] = ['14:00', '13:30', '13:00', '12:30', '12:00']
+    .map((t, i) => ({
+      time: t,
+      id: `${activeCluster.name}-${selectedPlan}-${t.replace(':', '')}`,
+      size: i === 0 ? '1.2 GB' : '1.1 GB',
+      status: i === 0 && !isCurrentVerified ? ('待验证' as const) : ('可恢复' as const),
+      tone: i === 0 && !isCurrentVerified ? ('warn' as const) : ('ok' as const),
+    }))
+    .filter((s) => !deletedSnapIds.includes(s.id));
 
   const snapshotColumns = ['备份时间', '快照 ID', '快照大小', '校验状态'];
 
@@ -165,12 +169,45 @@ const BackupList: React.FC<{
                   }`}
                 >
                   <div className="min-w-0">
-                    <strong className="block text-[13.5px]">{p.name}</strong>
-                    <small className="text-[12px] text-[#667085]">
+                    <strong className="block text-[14px]">{p.name}</strong>
+                    <small className="text-[12px] text-[var(--text-secondary)]">
                       {p.freq} · {p.latest}
                     </small>
                   </div>
-                  <StatusBadge tone={p.tone}>{p.state}</StatusBadge>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <StatusBadge tone={p.tone}>{p.state}</StatusBadge>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditPlanTarget({
+                          cluster: p.cluster,
+                          name: p.name,
+                          freq: p.freq,
+                          latest: p.latest,
+                          baseState: p.baseState,
+                        });
+                      }}
+                      title="编辑计划"
+                    >
+                      <Edit3 size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm text-[var(--danger)]"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPlanDefs((prev) =>
+                          prev.filter((item) => !(item.cluster === p.cluster && item.name === p.name)),
+                        );
+                        onToast('已删除备份计划', `${activeCluster.name} / ${p.name}`);
+                      }}
+                      title="删除计划"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -189,7 +226,7 @@ const BackupList: React.FC<{
               </p>
             </div>
             <span className="section-micro-label">演练步骤</span>
-            <ol className="pl-5 text-[12.5px] text-[#475467] space-y-1.5 mb-4">
+            <ol className="pl-5 text-[13px] text-[#475467] space-y-1.5 mb-4">
               <li>恢复到临时隔离命名空间</li>
               <li>执行数据库一致性检查</li>
               <li>验证 Service 与关键接口</li>
@@ -209,7 +246,7 @@ const BackupList: React.FC<{
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <strong className="text-[15px]">{activeCluster.name} / {selectedPlan} 恢复验证链</strong>
-              <small className="block text-[12px] text-[#667085]">最近快照 14:00</small>
+              <small className="block text-[12px] text-[var(--text-secondary)]">最近快照 14:00</small>
             </div>
             <button
               type="button"
@@ -255,7 +292,7 @@ const BackupList: React.FC<{
                   <th>快照 ID</th>
                   <th>快照大小</th>
                   <th>校验状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -267,7 +304,7 @@ const BackupList: React.FC<{
                     <td>
                       <StatusBadge tone={s.tone}>{s.status}</StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
@@ -285,6 +322,16 @@ const BackupList: React.FC<{
                           onClick={() => setInspectSnap(s)}
                         >
                           详情
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm text-[var(--danger)]"
+                          onClick={() => {
+                            setDeletedSnapIds((prev) => [...prev, s.id]);
+                            onToast('已删除快照恢复点', s.id);
+                          }}
+                        >
+                          删除
                         </button>
                       </div>
                     </td>
@@ -397,6 +444,47 @@ const BackupList: React.FC<{
         allRows={snapshots.map((s) => [s.time, s.id, s.size, s.status])}
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
+      />
+      <ResourceFormModal
+        visible={editPlanTarget !== null}
+        title={`编辑备份保护计划 · ${editPlanTarget?.name ?? ''}`}
+        subtitle={`所属集群：${activeCluster.name}`}
+        submitLabel="保存计划"
+        fields={[
+          {
+            name: 'freq',
+            label: '快照调度周期',
+            type: 'select',
+            options: ['每 30 分钟', '每小时', '每天 02:00', '每周日 03:00'],
+            defaultValue: editPlanTarget?.freq ?? '每小时',
+            required: true,
+          },
+          {
+            name: 'baseState',
+            label: '演练基线状态',
+            type: 'select',
+            options: ['已验证', '待演练', '不可用'],
+            defaultValue: editPlanTarget?.baseState ?? '待演练',
+            required: true,
+          },
+        ]}
+        onCancel={() => setEditPlanTarget(null)}
+        onSubmit={(vals) => {
+          if (!editPlanTarget) return;
+          setPlanDefs((prev) =>
+            prev.map((item) =>
+              item.cluster === editPlanTarget.cluster && item.name === editPlanTarget.name
+                ? {
+                    ...item,
+                    freq: vals.freq,
+                    baseState: vals.baseState as BackupPlanDef['baseState'],
+                  }
+                : item,
+            ),
+          );
+          onToast('备份计划已更新', `${editPlanTarget.name} (${vals.freq})`);
+          setEditPlanTarget(null);
+        }}
       />
     </PageContainer>
   );

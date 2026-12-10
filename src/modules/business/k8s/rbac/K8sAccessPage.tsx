@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Shield } from 'lucide-react';
+import { Edit3, Plus, Search, Shield, Trash2 } from 'lucide-react';
 import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import { BusinessPageHeader, ResourceFormModal, StatusBadge } from '../../shared';
@@ -31,6 +31,12 @@ const K8sAccessPage: React.FC<{
   const [grantOpen, setGrantOpen] = useState(false);
   const [editPermsOpen, setEditPermsOpen] = useState(false);
   const [draftPerms, setDraftPerms] = useState<string[][]>([]);
+  const [bindings, setBindings] = useState([
+    { id: 'rb-1', subject: '张伟 (订单研发组)', role: '发布操作员', scope: `${activeCluster.name} / ${activeCluster.namespaces[0]?.name ?? 'order-prod'}`, ttl: '永久有效（常规成员）' },
+    { id: 'rb-2', subject: '李明 (支付平台组)', role: '命名空间运维', scope: `${activeCluster.name} / payment-prod`, ttl: '永久有效（常规成员）' },
+    { id: 'rb-3', subject: '周楠 (审计组)', role: '安全审计员', scope: `${activeCluster.name} / 全部命名空间`, ttl: '30 天（项目协作者）' },
+  ]);
+  const [editBindingTarget, setEditBindingTarget] = useState<(typeof bindings)[number] | null>(null);
 
   const active = roles.find((r) => r.name === selectedRole) ?? roles[2];
   const primaryNs = activeCluster.namespaces[0]?.name ?? 'default';
@@ -102,16 +108,16 @@ const K8sAccessPage: React.FC<{
               <span className="avatar">张</span>
               <div>
                 <strong className="block text-[14px]">张伟</strong>
-                <small className="text-[12px] text-[#667085]">订单研发组</small>
+                <small className="text-[12px] text-[var(--text-secondary)]">订单研发组</small>
               </div>
             </div>
-            <div className="flex flex-col gap-1.5 text-[12.5px]">
+            <div className="flex flex-col gap-1.5 text-[13px]">
               <div className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e2e7ef]">用户：张伟</div>
-              <div className="text-center text-[#98a2b3]">↓</div>
+              <div className="text-center text-[var(--text-muted)]">↓</div>
               <div className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e2e7ef]">用户组：订单研发组</div>
-              <div className="text-center text-[#98a2b3]">↓</div>
+              <div className="text-center text-[var(--text-muted)]">↓</div>
               <div className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e2e7ef]">角色：{active.name}</div>
-              <div className="text-center text-[#98a2b3]">↓</div>
+              <div className="text-center text-[var(--text-muted)]">↓</div>
               <div className="p-2.5 rounded-lg bg-[#eef4ff] border border-[#c7d9ff] text-[#155eef] font-medium">
                 范围：{activeCluster.name} / {primaryNs}
               </div>
@@ -134,8 +140,8 @@ const K8sAccessPage: React.FC<{
             </button>
           </div>
 
-          <div className="p-3 border-b border-[#edf1f6] flex items-center gap-2 flex-wrap text-[12.5px]">
-            <span className="text-[#667085]">当前集群授权范围：</span>
+          <div className="p-3 border-b border-[#edf1f6] flex items-center gap-2 flex-wrap text-[13px]">
+            <span className="text-[var(--text-secondary)]">当前集群授权范围：</span>
             {activeCluster.namespaces.map((ns) => (
               <StatusBadge key={ns.name} tone="run">
                 {activeCluster.name} / {ns.name}
@@ -165,13 +171,70 @@ const K8sAccessPage: React.FC<{
                         cell === '✓'
                           ? 'text-[#067647] font-bold'
                           : cell === '—'
-                            ? 'text-[#98a2b3]'
+                            ? 'text-[var(--text-muted)]'
                             : ''
                       }
                     >
                       {cell}
                     </td>
                   ))}
+                </tr>
+              ))}
+            </tbody>
+          </AppTable>
+
+          <div className="card-head border-t border-[#edf1f6]">
+            <div className="card-head-title">
+              <strong>当前集群授权绑定台账 (RoleBindings · {bindings.length})</strong>
+              <small>支持新增授权、调整绑定角色/有效期与回收访问权限</small>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setGrantOpen(true)}>
+              <Plus size={13} />
+              <span>新增授权绑定</span>
+            </button>
+          </div>
+          <AppTable>
+            <thead>
+              <tr>
+                <th>授权主体</th>
+                <th>绑定角色</th>
+                <th>集群 / 命名空间范围</th>
+                <th>授权有效期</th>
+                <th className="whitespace-nowrap">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bindings.map((b) => (
+                <tr key={b.id}>
+                  <td className="font-semibold">{b.subject}</td>
+                  <td>
+                    <StatusBadge tone="run">{b.role}</StatusBadge>
+                  </td>
+                  <td className="mono text-[12px]">{b.scope}</td>
+                  <td>{b.ttl}</td>
+                  <td className="whitespace-nowrap">
+                    <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setEditBindingTarget({ ...b })}
+                      >
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
+                        onClick={() => {
+                          setBindings((prev) => prev.filter((item) => item.id !== b.id));
+                          onToast('已回收集群访问授权', `${b.subject} · ${b.scope}`);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        <span>删除</span>
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -195,9 +258,44 @@ const K8sAccessPage: React.FC<{
           setRoles((prev) =>
             prev.map((r) => (r.name === vals.role ? { ...r, users: r.users + 1 } : r)),
           );
+          setBindings((prev) => [
+            {
+              id: `rb-${Date.now().toString().slice(-4)}`,
+              subject: vals.subject.trim(),
+              role: vals.role,
+              scope: vals.scope,
+              ttl: vals.ttl,
+            },
+            ...prev,
+          ]);
           setSelectedRole(vals.role);
           setGrantOpen(false);
           onToast(`已授予 ${vals.subject}「${vals.role}」权限`, `${vals.scope} · ${vals.ttl}`);
+        }}
+      />
+
+      <ResourceFormModal
+        visible={editBindingTarget !== null}
+        title={`编辑授权绑定 · ${editBindingTarget?.subject ?? ''}`}
+        subtitle="调整绑定角色模板、目标命名空间范围或有效期"
+        submitLabel="保存修改"
+        fields={[
+          { name: 'role', label: '绑定角色模板', type: 'select', options: roles.map((r) => r.name), defaultValue: editBindingTarget?.role ?? roles[0].name, required: true },
+          { name: 'scope', label: '目标集群与命名空间', type: 'select', options: scopeOptions, defaultValue: editBindingTarget?.scope ?? scopeOptions[0], required: true },
+          { name: 'ttl', label: '授权有效期', type: 'select', options: ['永久有效（常规成员）', '30 天（项目协作者）', '24 小时（紧急值班）'], defaultValue: editBindingTarget?.ttl ?? '永久有效（常规成员）', required: true },
+        ]}
+        onCancel={() => setEditBindingTarget(null)}
+        onSubmit={(vals) => {
+          if (!editBindingTarget) return;
+          setBindings((prev) =>
+            prev.map((item) =>
+              item.id === editBindingTarget.id
+                ? { ...item, role: vals.role, scope: vals.scope, ttl: vals.ttl }
+                : item,
+            ),
+          );
+          onToast('已更新集群访问授权', `${editBindingTarget.subject} -> ${vals.role}`);
+          setEditBindingTarget(null);
         }}
       />
 
@@ -254,7 +352,7 @@ const K8sAccessPage: React.FC<{
                     </button>
                   </td>
                 ))}
-                <td className="text-[12px] text-[#667085]">{row[5]}</td>
+                <td className="text-[12px] text-[var(--text-secondary)]">{row[5]}</td>
               </tr>
             ))}
           </tbody>

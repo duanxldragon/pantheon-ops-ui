@@ -90,7 +90,7 @@ const TraceExplorer: React.FC<{
         <aside className="col-left">
           <div className="card-head">
             <strong className="text-[14px]">Trace 结果</strong>
-            <span className="text-[12px] text-[#667085] tabular">
+            <span className="text-[12px] text-[var(--text-secondary)] tabular">
               命中 {filteredTraces.length} 条
             </span>
           </div>
@@ -104,7 +104,7 @@ const TraceExplorer: React.FC<{
                 }`}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="mono text-[12px] text-[#667085]">{t.id}</span>
+                  <span className="mono text-[12px] text-[var(--text-secondary)]">{t.id}</span>
                   <StatusBadge tone={t.tone}>{t.state}</StatusBadge>
                 </div>
                 <div className="flex items-center justify-between text-[13px]">
@@ -135,7 +135,7 @@ const TraceExplorer: React.FC<{
                 className="p-3.5 grid grid-cols-[110px_150px_1fr_70px] items-center gap-3 text-[13px]"
               >
                 <span className="text-[#475467] truncate">{svc}</span>
-                <strong className="mono text-[12.5px] truncate">{op}</strong>
+                <strong className="mono text-[13px] truncate">{op}</strong>
                 <div className="h-4 bg-[#f1f4f9] rounded relative overflow-hidden">
                   <span
                     className={`absolute top-0 bottom-0 rounded ${
@@ -144,7 +144,7 @@ const TraceExplorer: React.FC<{
                     style={{ left: `${left}%`, width: `${width}%` }}
                   />
                 </div>
-                <b className="text-right mono text-[12.5px]">{dur}</b>
+                <b className="text-right mono text-[13px]">{dur}</b>
               </div>
             ))}
           </div>

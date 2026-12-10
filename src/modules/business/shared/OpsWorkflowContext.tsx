@@ -1297,6 +1297,7 @@ interface OpsWorkflowContextValue {
   setWorkflowTargetIps: (ips: string[]) => void;
   upsertHostsBatch: (newHosts: OpsHostAsset[], mode?: 'upsert' | 'append') => void;
   updateHost: (ip: string, patch: Partial<OpsHostAsset>) => void;
+  removeHost: (ip: string) => void;
   allocateHostsToDomain: (
     ips: string[],
     target: {
@@ -1309,16 +1310,20 @@ interface OpsWorkflowContextValue {
   ) => void;
   recycleHostToIdlePool: (ip: string) => { ok: boolean; reason?: string };
   addCredential: (cred: Omit<OpsCredentialRecord, 'id'>) => OpsCredentialRecord;
+  updateCredential: (id: string, patch: Partial<OpsCredentialRecord>) => void;
   rotateCredential: (id: string) => void;
   removeCredential: (id: string) => void;
   registerServiceInstance: (
     inst: Omit<OpsServiceInstanceRecord, 'id'>,
     bindHostIp?: string,
   ) => void;
+  updateServiceInstance: (id: string, patch: Partial<OpsServiceInstanceRecord>) => void;
   removeServiceInstance: (id: string) => void;
   addSoftwareComponent: (
     comp: Omit<OpsSoftwareComponent, 'id'>,
   ) => OpsSoftwareComponent;
+  updateSoftwareComponent: (id: string, patch: Partial<OpsSoftwareComponent>) => void;
+  removeSoftwareComponent: (id: string) => void;
   deployComponentToHosts: (params: {
     componentId: string;
     version: string;
@@ -1332,9 +1337,17 @@ interface OpsWorkflowContextValue {
   updateDeployJob: (id: string, patch: Partial<OpsDeployJobRecord>) => void;
   removeDeployJob: (id: string) => void;
   addHostGroup: (grp: Omit<OpsHostGroupRecord, 'id'>) => OpsHostGroupRecord;
+  updateHostGroup: (id: string, patch: Partial<OpsHostGroupRecord>) => void;
+  removeHostGroup: (id: string) => void;
   addDataSource: (
     ds: Omit<OpsObservabilityDataSource, 'id'>,
   ) => OpsObservabilityDataSource;
+  updateDataSource: (id: string, patch: Partial<OpsObservabilityDataSource>) => void;
+  removeDataSource: (id: string) => void;
+  removeFiledistJob: (id: string) => void;
+  updateDatabaseInstance: (id: string, patch: Partial<OpsDatabaseInstanceRecord>) => void;
+  updateMiddlewareInstance: (id: string, patch: Partial<OpsMiddlewareInstanceRecord>) => void;
+  updateAppInfraRef: (id: string, patch: Partial<OpsAppInfraRefRecord>) => void;
   backfillHostLabels: () => number;
 }
 
@@ -1406,6 +1419,10 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateHost = (ip: string, patch: Partial<OpsHostAsset>) => {
     setHosts((prev) => prev.map((h) => (h.ip === ip ? { ...h, ...patch } : h)));
+  };
+
+  const removeHost = (ip: string) => {
+    setHosts((prev) => prev.filter((h) => h.ip !== ip));
   };
 
   const allocateHostsToDomain = (
@@ -1800,6 +1817,86 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
     setAppInfraRefs((prev) => prev.filter((r) => r.id !== id));
   };
 
+  const updateHostGroup = (id: string, patch: Partial<OpsHostGroupRecord>) => {
+    setHostGroups((prev) => prev.map((g) => (g.id === id ? { ...g, ...patch } : g)));
+  };
+
+  const removeHostGroup = (id: string) => {
+    setHostGroups((prev) => prev.filter((g) => g.id !== id));
+  };
+
+  const updateDatabaseInstance = (
+    id: string,
+    patch: Partial<OpsDatabaseInstanceRecord>,
+  ) => {
+    setDatabaseInstances((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+    );
+  };
+
+  const updateMiddlewareInstance = (
+    id: string,
+    patch: Partial<OpsMiddlewareInstanceRecord>,
+  ) => {
+    setMiddlewareInstances((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    );
+  };
+
+  const updateServiceInstance = (
+    id: string,
+    patch: Partial<OpsServiceInstanceRecord>,
+  ) => {
+    setServiceInstances((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    );
+  };
+
+  const updateAppInfraRef = (
+    id: string,
+    patch: Partial<OpsAppInfraRefRecord>,
+  ) => {
+    setAppInfraRefs((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+    );
+  };
+
+  const updateSoftwareComponent = (
+    id: string,
+    patch: Partial<OpsSoftwareComponent>,
+  ) => {
+    setSoftwareComponents((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    );
+  };
+
+  const removeSoftwareComponent = (id: string) => {
+    setSoftwareComponents((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  const updateCredential = (id: string, patch: Partial<OpsCredentialRecord>) => {
+    setCredentials((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    );
+  };
+
+  const updateDataSource = (
+    id: string,
+    patch: Partial<OpsObservabilityDataSource>,
+  ) => {
+    setDataSources((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+    );
+  };
+
+  const removeDataSource = (id: string) => {
+    setDataSources((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const removeFiledistJob = (id: string) => {
+    setFiledistJobs((prev) => prev.filter((j) => j.id !== id));
+  };
+
   const value = useMemo<OpsWorkflowContextValue>(
     () => ({
       hosts,
@@ -1835,20 +1932,33 @@ export const OpsWorkflowProvider: React.FC<{ children: React.ReactNode }> = ({
       setWorkflowTargetIps,
       upsertHostsBatch,
       updateHost,
+      removeHost,
       allocateHostsToDomain,
       recycleHostToIdlePool,
       addCredential,
+      updateCredential,
       rotateCredential,
       removeCredential,
       registerServiceInstance,
+      updateServiceInstance,
       removeServiceInstance,
       addSoftwareComponent,
+      updateSoftwareComponent,
+      removeSoftwareComponent,
       deployComponentToHosts,
       addDeployJob,
       updateDeployJob,
       removeDeployJob,
       addHostGroup,
+      updateHostGroup,
+      removeHostGroup,
       addDataSource,
+      updateDataSource,
+      removeDataSource,
+      removeFiledistJob,
+      updateDatabaseInstance,
+      updateMiddlewareInstance,
+      updateAppInfraRef,
       backfillHostLabels,
     }),
     [

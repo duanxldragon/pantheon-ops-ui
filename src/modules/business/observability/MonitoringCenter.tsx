@@ -121,7 +121,7 @@ export const MonitoringOverview: React.FC<{
       {/* Clean single-purpose target & time window filter bar (no multi-tab switcher!) */}
       <div className="panel p-3 mb-3.5 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="text-[12.5px] font-medium text-[var(--text-secondary)]">
+          <span className="text-[13px] font-medium text-[var(--text-secondary)]">
             {effectiveMode === 'host' ? '监控目标主机：' : '观测目标服务：'}
           </span>
           {effectiveMode === 'host' ? (
@@ -191,7 +191,7 @@ export const MonitoringOverview: React.FC<{
                   <strong>
                     主机 {selectedHost.name} ({selectedHost.ip}) 尚未安装可观测采集套件
                   </strong>
-                  <p className="m-0 mt-0.5 text-[12.5px]">
+                  <p className="m-0 mt-0.5 text-[13px]">
                     新导入的 CMDB 主机需安装 `otel-obs-agent` (Node Exporter + Promtail + OTel) 后才可采集实时时序指标与日志。
                   </p>
                 </div>
@@ -595,7 +595,7 @@ export const MonitoringOverview: React.FC<{
                   >
                     <StatusBadge tone={row.tone}>{row.tag}</StatusBadge>
                     <strong className="flex-1 text-[13px] truncate">{row.title}</strong>
-                    <span className="text-[12px] text-[#667085] tabular">{row.meta}</span>
+                    <span className="text-[12px] text-[var(--text-secondary)] tabular">{row.meta}</span>
                   </button>
                 ))}
               </div>
@@ -780,8 +780,8 @@ export const MonitoringCenter: React.FC<{
                     style={{ backgroundColor: s.color }}
                   />
                   <div className="flex-1 min-w-0">
-                    <strong className="block text-[12.5px] truncate">{s.title}</strong>
-                    <small className="text-[11.5px] text-[#667085] mono">{s.key}</small>
+                    <strong className="block text-[13px] truncate">{s.title}</strong>
+                    <small className="text-[12px] text-[var(--text-secondary)] mono">{s.key}</small>
                   </div>
                   <b className="text-[13px] mono">{s.val}</b>
                 </button>
@@ -792,8 +792,8 @@ export const MonitoringCenter: React.FC<{
       >
         <section className="col-main p-4">
           <div className="flex items-center justify-between mb-3">
-            <strong className="text-[13.5px] mono truncate">{promql}</strong>
-            <span className="text-[12px] text-[#667085] shrink-0 ml-2">
+            <strong className="text-[14px] mono truncate">{promql}</strong>
+            <span className="text-[12px] text-[var(--text-secondary)] shrink-0 ml-2">
               点击右侧序列可切换显隐
             </span>
           </div>

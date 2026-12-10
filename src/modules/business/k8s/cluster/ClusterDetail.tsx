@@ -190,7 +190,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
           </div>
           <span className="badge badge-info mono">{activeCluster.authMode}</span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[12.5px] mb-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[13px] mb-3">
           <div>
             <span className="block text-[11px] text-[var(--text-muted)]">APIServer / Agent 端点</span>
             <strong className="mono">{activeCluster.endpoint}</strong>
@@ -282,7 +282,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
                   <div className="flex items-center gap-2">
                     <Server size={14} className="text-[var(--primary)] shrink-0" />
                     <div>
-                      <strong className="mono text-[12.5px]">{r.name}</strong>
+                      <strong className="mono text-[13px]">{r.name}</strong>
                       <div className="mono text-[11px] text-[var(--text-muted)]">
                         {r.internalIp} · {r.kubelet}
                       </div>
@@ -370,7 +370,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
                 key: 'name',
                 title: 'Namespace',
                 render: (r) => (
-                  <strong className="mono text-[12.5px]">{r.name}</strong>
+                  <strong className="mono text-[13px]">{r.name}</strong>
                 ),
               },
               {
@@ -415,7 +415,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
         )}
 
         {tab === 'addons' && (
-          <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-[12.5px]">
+          <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-[13px]">
             {[
               { name: 'CoreDNS & Calico CNI', ver: 'v1.11.3 / v3.28', state: '运行正常' },
               { name: 'Ingress-Nginx Controller', ver: 'v1.11.2 (DaemonSet)', state: '运行正常' },
@@ -427,7 +427,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
               >
                 <div>
                   <div className="font-semibold">{addon.name}</div>
-                  <div className="mono text-[11.5px] text-[var(--text-muted)]">
+                  <div className="mono text-[12px] text-[var(--text-muted)]">
                     {addon.ver} · {addon.state}
                   </div>
                 </div>
@@ -489,7 +489,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
               })}
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-start gap-2 pt-2">
             <button
               type="button"
               className="btn"

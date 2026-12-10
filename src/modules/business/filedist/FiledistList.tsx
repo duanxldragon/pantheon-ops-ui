@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, CheckCircle2, Download, FolderUp, Server, ShieldAlert, Upload } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Download, Edit3, FolderUp, Server, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -32,6 +32,7 @@ const FiledistList: React.FC<{
   const {
     hosts,
     filedistJobs,
+    removeFiledistJob,
     setActiveFiledistId,
     workflowTargetIps,
     setWorkflowTargetIps,
@@ -82,6 +83,7 @@ const FiledistList: React.FC<{
   const [fingerprintOpen, setFingerprintOpen] = useState(false);
   const [fingerprintAck, setFingerprintAck] = useState(false);
   const [detailTarget, setDetailTarget] = useState<TargetRow | null>(null);
+  const [editTaskOpen, setEditTaskOpen] = useState(false);
 
   const visibleTargets = targets.filter((t) => (onlyAbnormal ? t.tone !== 'ok' : true));
   const hasBlocked = targets.some((t) => t.tone === 'danger');
@@ -178,7 +180,7 @@ const FiledistList: React.FC<{
       <div className="panel mb-4">
         <div className="flex items-center justify-between border-b border-[#edf1f6] px-4 py-2.5">
           <strong className="text-[13px]">分发任务历史单据 ({filedistJobs.length})</strong>
-          <span className="text-[11.5px] text-[var(--text-muted)]">
+          <span className="text-[12px] text-[var(--text-muted)]">
             点击任意分发单号进入独立二级详情页核验逐机 SHA-256 与审计时间线
           </span>
         </div>
@@ -226,19 +228,47 @@ const FiledistList: React.FC<{
             {
               key: 'action',
               title: '操作',
-              width: '120px',
-              align: 'right',
+              width: '216px',
               render: (r) => (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setActiveFiledistId(r.id);
-                    onView?.('filedistDetail');
-                  }}
-                >
-                  分发详情 ›
-                </button>
+                <div className="table-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setActiveFiledistId(r.id);
+                      onView?.('filedistDetail');
+                    }}
+                  >
+                    详情
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setTaskMeta({
+                        name: `${r.name} #${r.id}`,
+                        file: r.fileName,
+                        remotePath: r.remotePath,
+                        batch: '每批 8 台 · 间隔 10s',
+                      });
+                      setEditTaskOpen(true);
+                    }}
+                  >
+                    <Edit3 size={12} />
+                    <span>编辑重发</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm text-[var(--danger)]"
+                    onClick={() => {
+                      removeFiledistJob(r.id);
+                      onToast('已删除分发任务记录', `#${r.id} · ${r.name}`);
+                    }}
+                  >
+                    <Trash2 size={12} />
+                    <span>删除</span>
+                  </button>
+                </div>
               ),
             },
           ]}
@@ -253,7 +283,7 @@ const FiledistList: React.FC<{
             </span>
             <div>
               <strong className="block text-[14px]">{taskMeta.name}</strong>
-              <small className="text-[12px] text-[#667085]">{taskMeta.file} · 12.8 KB · 目标 {targets.length} 台</small>
+              <small className="text-[12px] text-[var(--text-secondary)]">{taskMeta.file} · 12.8 KB · 目标 {targets.length} 台</small>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -287,7 +317,7 @@ const FiledistList: React.FC<{
                 )}
                 <strong className="text-[13px]">{s.name}</strong>
               </div>
-              <small className="text-[12px] text-[#667085]">{s.sub}</small>
+              <small className="text-[12px] text-[var(--text-secondary)]">{s.sub}</small>
             </div>
           ))}
         </div>
@@ -385,7 +415,7 @@ const FiledistList: React.FC<{
                 <th>上传进度</th>
                 <th>完整性校验</th>
                 <th>结果</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -393,7 +423,7 @@ const FiledistList: React.FC<{
                 <tr key={r.host}>
                   <td>
                     <strong className="block text-[#151e2e]">{r.host}</strong>
-                    <small className="mono text-[12px] text-[#667085]">{r.ip}</small>
+                    <small className="mono text-[12px] text-[var(--text-secondary)]">{r.ip}</small>
                   </td>
                   <td>
                     <StatusBadge tone={r.tone === 'danger' ? 'danger' : 'ok'}>{r.conn}</StatusBadge>
@@ -413,7 +443,7 @@ const FiledistList: React.FC<{
                   <td>
                     <StatusBadge tone={r.tone}>{r.result}</StatusBadge>
                   </td>
-                  <td className="text-right">
+                  <td className="whitespace-nowrap">
                     <div className="table-actions">
                       {r.tone === 'danger' ? (
                         <button
@@ -441,6 +471,16 @@ const FiledistList: React.FC<{
                             onClick={() => retransferTarget(r.host)}
                           >
                             重传
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm text-[var(--danger)]"
+                            onClick={() => {
+                              setTargets((prev) => prev.filter((item) => item.host !== r.host));
+                              onToast('已从当前分发矩阵移除目标', `${r.host} (${r.ip})`);
+                            }}
+                          >
+                            移除
                           </button>
                         </>
                       )}
@@ -558,7 +598,7 @@ const FiledistList: React.FC<{
         <div className="confirm-summary mt-0 mb-3">
           <div className="confirm-summary-row">
             <span>历史信任指纹</span>
-            <strong className="mono text-[12px] text-[#667085]">SHA256:k8xR+4mQpL9d...7a1F</strong>
+            <strong className="mono text-[12px] text-[var(--text-secondary)]">SHA256:k8xR+4mQpL9d...7a1F</strong>
           </div>
           <div className="confirm-summary-row">
             <span>当前探测指纹</span>
@@ -650,8 +690,8 @@ const FiledistList: React.FC<{
                   className="w-4 h-4 accent-[var(--primary)]"
                 />
                 <div className="min-w-0 flex-1">
-                  <strong className="block text-[12.5px] mono truncate">{h.name}</strong>
-                  <small className="block text-[11.5px] mono text-[var(--text-muted)] truncate">
+                  <strong className="block text-[13px] mono truncate">{h.name}</strong>
+                  <small className="block text-[12px] mono text-[var(--text-muted)] truncate">
                     {h.ip} · {h.domain} · {h.credentialName}
                   </small>
                 </div>
@@ -688,6 +728,29 @@ const FiledistList: React.FC<{
           </dl>
         )}
       </AppModal>
+      <ResourceFormModal
+        visible={editTaskOpen}
+        title="编辑并重发文件分发参数"
+        subtitle="调整远端目标路径或批次并发策略后重新应用"
+        submitLabel="保存并更新策略"
+        fields={[
+          { name: 'name', label: '任务名称', required: true, defaultValue: taskMeta.name },
+          { name: 'file', label: '受控源文件', type: 'select', options: ['nginx.conf', 'order-service.env', 'prometheus.yml', 'tls-wildcard.crt'], defaultValue: taskMeta.file, required: true },
+          { name: 'remotePath', label: '远端目标路径', required: true, defaultValue: taskMeta.remotePath },
+          { name: 'batch', label: '并发批次策略', type: 'select', options: ['每批 8 台 · 间隔 10s', '每批 4 台 · 金丝雀优先', '单批次全量（仅测试环境）'], defaultValue: taskMeta.batch, required: true },
+        ]}
+        onCancel={() => setEditTaskOpen(false)}
+        onSubmit={(vals) => {
+          setTaskMeta({
+            name: vals.name.trim(),
+            file: vals.file,
+            remotePath: vals.remotePath.trim(),
+            batch: vals.batch,
+          });
+          setEditTaskOpen(false);
+          onToast('已更新分发任务配置', `${vals.name} → ${vals.remotePath}`);
+        }}
+      />
     </PageContainer>
   );
 };

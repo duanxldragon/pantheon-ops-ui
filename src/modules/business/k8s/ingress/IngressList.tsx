@@ -803,10 +803,10 @@ spec:
                 </small>
               </div>
 
-              <div className="flex flex-col gap-1.5 text-[12.5px] mb-3">
+              <div className="flex flex-col gap-1.5 text-[13px] mb-3">
                 <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11.5px] text-[var(--text-muted)]">外部访问入口</span>
+                    <span className="text-[12px] text-[var(--text-muted)]">外部访问入口</span>
                     <StatusBadge
                       tone={
                         !activeIng.tlsEnabled
@@ -824,20 +824,20 @@ spec:
                   <strong className="block mono text-[13px] mt-1 break-all">
                     {activeIng.tlsEnabled ? 'https' : 'http'}://{activeIng.host}
                   </strong>
-                  <small className="block mono text-[11.5px] text-[var(--text-muted)] mt-0.5">
+                  <small className="block mono text-[12px] text-[var(--text-muted)] mt-0.5">
                     VIP {activeIng.loadBalancerIp}
                     {activeIng.tlsSecretName ? ` · Secret/${activeIng.tlsSecretName}` : ''}
                   </small>
                 </div>
 
-                <div className="text-center text-[#98a2b3] leading-none">↓</div>
+                <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
 
                 <div className="p-2.5 rounded-lg bg-[var(--primary-soft)] border border-[#c7d9ff]">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11.5px] text-[var(--primary)] font-semibold">
+                    <span className="text-[12px] text-[var(--primary)] font-semibold">
                       IngressClass: {activeIng.ingressClass}
                     </span>
-                    <span className="mono text-[11.5px] text-[var(--text-secondary)]">
+                    <span className="mono text-[12px] text-[var(--text-secondary)]">
                       RV {activeIng.resourceVersion}
                     </span>
                   </div>
@@ -846,22 +846,22 @@ spec:
                       activeIng.policyTags.map((tag) => (
                         <span
                           key={tag}
-                          className="px-2 py-0.5 rounded bg-[var(--surface)] border border-[#c7d9ff] text-[11.5px] text-[var(--text-secondary)]"
+                          className="px-2 py-0.5 rounded bg-[var(--surface)] border border-[#c7d9ff] text-[12px] text-[var(--text-secondary)]"
                         >
                           {tag}
                         </span>
                       ))
                     ) : (
-                      <small className="text-[11.5px] text-[var(--text-muted)]">默认转发策略</small>
+                      <small className="text-[12px] text-[var(--text-muted)]">默认转发策略</small>
                     )}
                   </div>
                 </div>
 
-                <div className="text-center text-[#98a2b3] leading-none">↓</div>
+                <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
 
                 <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[11.5px] text-[var(--text-muted)]">
+                    <span className="text-[12px] text-[var(--text-muted)]">
                       Path 后端服务转发 ({activeIng.paths.length})
                     </span>
                     <button
@@ -895,7 +895,7 @@ spec:
                             {rule.backendHealthy ? '后端正常' : '后端失联'}
                           </StatusBadge>
                         </div>
-                        <small className="block mono text-[11.5px] text-[var(--text-secondary)] mt-1">
+                        <small className="block mono text-[12px] text-[var(--text-secondary)] mt-1">
                           → {rule.serviceName}:{rule.servicePort}
                           {rule.backendNote ? ` · ${rule.backendNote}` : ''}
                         </small>
@@ -1028,7 +1028,7 @@ spec:
                   <th>路径转发规则</th>
                   <th>TLS 证书</th>
                   <th>状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -1048,7 +1048,7 @@ spec:
                           </span>
                           <div className="min-w-0">
                             <strong className="block mono whitespace-nowrap">{ing.name}</strong>
-                            <small className="block mono text-[11.5px] text-[var(--text-muted)] whitespace-nowrap">
+                            <small className="block mono text-[12px] text-[var(--text-muted)] whitespace-nowrap">
                               {ing.ns} · {ing.ingressClass}
                               {ing.canaryWeight ? ` · ${ing.canaryWeight}%` : ''}
                             </small>
@@ -1056,10 +1056,10 @@ spec:
                         </div>
                       </td>
                       <td>
-                        <strong className="block mono text-[12.5px] whitespace-nowrap">
+                        <strong className="block mono text-[13px] whitespace-nowrap">
                           {ing.host}
                         </strong>
-                        <small className="block mono text-[11.5px] text-[var(--text-muted)] whitespace-nowrap">
+                        <small className="block mono text-[12px] text-[var(--text-muted)] whitespace-nowrap">
                           VIP {ing.loadBalancerIp}
                         </small>
                       </td>
@@ -1070,7 +1070,7 @@ spec:
                           </span>
                         )}
                         {ing.paths.length > 1 && (
-                          <small className="block text-[11.5px] text-[var(--primary)]">
+                          <small className="block text-[12px] text-[var(--primary)]">
                             +{ing.paths.length - 1} 条附加路径规则
                           </small>
                         )}
@@ -1114,7 +1114,7 @@ spec:
                       <td className="whitespace-nowrap">
                         <StatusBadge tone={ing.tone}>{ing.state}</StatusBadge>
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
                           <button
                             type="button"
@@ -1338,7 +1338,7 @@ spec:
                       className="grid grid-cols-12 gap-2 items-center bg-[var(--surface)] p-2 rounded border border-[var(--border-subtle)]"
                     >
                       <input
-                        className="col-span-4 mono text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                        className="col-span-4 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                         value={rule.path}
                         placeholder="/api"
                         aria-label="URL 路径"
@@ -1349,7 +1349,7 @@ spec:
                         }
                       />
                       <select
-                        className="col-span-2 text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                        className="col-span-2 text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                         value={rule.pathType}
                         aria-label="匹配方式"
                         onChange={(e) =>
@@ -1366,7 +1366,7 @@ spec:
                         <option value="Exact">Exact</option>
                       </select>
                       <input
-                        className="col-span-3 mono text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                        className="col-span-3 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                         value={rule.serviceName}
                         placeholder="后端 Service"
                         aria-label="后端 Service 名称"
@@ -1380,7 +1380,7 @@ spec:
                       />
                       <input
                         type="number"
-                        className="col-span-2 mono text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                        className="col-span-2 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                         value={rule.servicePort}
                         placeholder="端口"
                         aria-label="后端 Service 端口"

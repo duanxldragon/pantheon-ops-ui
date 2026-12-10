@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Activity, Database, HardDrive, Plus, ShieldCheck } from 'lucide-react';
+import { Activity, Database, Edit3, HardDrive, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
+  AppModal,
   AppTable,
   PageContainer,
   PageSplitLayout,
@@ -72,6 +73,8 @@ const FileStoragePage: React.FC<{
   const [storages, setStorages] = useState<StorageBackendRecord[]>(INITIAL_STORAGES);
   const [selectedId, setSelectedId] = useState<string>(INITIAL_STORAGES[0].id);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editStorageTarget, setEditStorageTarget] = useState<StorageBackendRecord | null>(null);
+  const [deleteStorageTarget, setDeleteStorageTarget] = useState<StorageBackendRecord | null>(null);
 
   const active = storages.find((s) => s.id === selectedId) ?? storages[0];
 
@@ -110,7 +113,7 @@ const FileStoragePage: React.FC<{
               <dt>存储驱动</dt>
               <dd>{active.driver}</dd>
               <dt>服务端点</dt>
-              <dd className="mono text-[11.5px] break-all">{active.endpoint}</dd>
+              <dd className="mono text-[12px] break-all">{active.endpoint}</dd>
               <dt>Bucket 名称</dt>
               <dd className="mono">{active.bucket}</dd>
               <dt>访问凭证</dt>
@@ -154,7 +157,7 @@ const FileStoragePage: React.FC<{
                 <th>容量使用</th>
                 <th>保留周期</th>
                 <th>状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -171,7 +174,7 @@ const FileStoragePage: React.FC<{
                       </span>
                       <div>
                         <strong className="block mono text-[13px]">{s.name}</strong>
-                        <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                        <small className="mono text-[12px] text-[var(--text-muted)]">
                           {s.bucket}
                         </small>
                       </div>
@@ -184,17 +187,41 @@ const FileStoragePage: React.FC<{
                   <td>
                     <StatusBadge tone={s.tone}>{s.status}</StatusBadge>
                   </td>
-                  <td className="text-right">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToast(`存储端点 ${s.name} 探活正常`, 'S3 签名握手 7ms');
-                      }}
-                    >
-                      测活
-                    </button>
+                  <td className="whitespace-nowrap">
+                    <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToast(`存储端点 ${s.name} 探活正常`, 'S3 签名握手 7ms');
+                        }}
+                      >
+                        测活
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditStorageTarget({ ...s });
+                        }}
+                      >
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteStorageTarget(s);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        <span>删除</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -246,6 +273,80 @@ const FileStoragePage: React.FC<{
           onToast(`已接入存储后端「${created.name}」`, `${created.endpoint} · 密钥已脱敏`);
         }}
       />
+      <ResourceFormModal
+        visible={editStorageTarget !== null}
+        title={`编辑存储后端 · ${editStorageTarget?.name ?? ''}`}
+        subtitle="支持更新 Endpoint、Bucket 及归档保留天数（密钥保持只写脱敏保护）"
+        submitLabel="保存修改"
+        fields={[
+          {
+            name: 'driver',
+            label: '存储驱动',
+            type: 'select',
+            options: ['S3 / MinIO', '对象存储 OSS', '本地高速缓存'],
+            defaultValue: editStorageTarget?.driver ?? 'S3 / MinIO',
+            required: true,
+          },
+          { name: 'endpoint', label: 'Endpoint 地址', required: true, defaultValue: editStorageTarget?.endpoint ?? '' },
+          { name: 'bucket', label: 'Bucket 名称', required: true, defaultValue: editStorageTarget?.bucket ?? '' },
+          {
+            name: 'retentionDays',
+            label: '历史保留天数',
+            required: true,
+            defaultValue: String(editStorageTarget?.retentionDays ?? 180),
+          },
+        ]}
+        onCancel={() => setEditStorageTarget(null)}
+        onSubmit={(vals) => {
+          if (!editStorageTarget) return;
+          setStorages((prev) =>
+            prev.map((item) =>
+              item.id === editStorageTarget.id
+                ? {
+                    ...item,
+                    driver: vals.driver as StorageBackendRecord['driver'],
+                    endpoint: vals.endpoint.trim() || item.endpoint,
+                    bucket: vals.bucket.trim() || item.bucket,
+                    retentionDays: Number(vals.retentionDays) || item.retentionDays,
+                  }
+                : item,
+            ),
+          );
+          onToast('存储后端已更新', `${editStorageTarget.name} (${vals.bucket})`);
+          setEditStorageTarget(null);
+        }}
+      />
+
+      <AppModal
+        visible={deleteStorageTarget !== null}
+        size="sm"
+        title="确认解绑并删除存储后端"
+        subtitle={deleteStorageTarget ? `即将解绑存储后端「${deleteStorageTarget.name}」` : ''}
+        onCancel={() => setDeleteStorageTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteStorageTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteStorageTarget) return;
+                setStorages((prev) => prev.filter((item) => item.id !== deleteStorageTarget.id));
+                onToast('已删除存储后端配置', deleteStorageTarget.name);
+                setDeleteStorageTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除仅解除平台与该存储端点的挂载连接，不会清空底层 S3/MinIO Bucket 内的既有对象。
+        </p>
+      </AppModal>
     </PageContainer>
   );
 };

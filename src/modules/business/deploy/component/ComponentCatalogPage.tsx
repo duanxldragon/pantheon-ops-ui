@@ -3,11 +3,13 @@ import {
   Activity,
   ArrowRight,
   CheckCircle2,
+  Edit3,
   Layers,
   Package,
   Plus,
   Rocket,
   Server,
+  Trash2,
 } from 'lucide-react';
 import {
   AppModal,
@@ -39,6 +41,8 @@ const ComponentCatalogPage: React.FC<{
     workflowTargetIps,
     setWorkflowTargetIps,
     addSoftwareComponent,
+    updateSoftwareComponent,
+    removeSoftwareComponent,
     deployComponentToHosts,
   } = useOpsWorkflow();
 
@@ -48,6 +52,8 @@ const ComponentCatalogPage: React.FC<{
     softwareComponents[0]?.id ?? 'comp-obs-agent',
   );
   const [createOpen, setCreateOpen] = useState(false);
+  const [editCompTarget, setEditCompTarget] = useState<OpsSoftwareComponent | null>(null);
+  const [deleteCompTarget, setDeleteCompTarget] = useState<OpsSoftwareComponent | null>(null);
 
   // Staged Component Install Wizard Modal
   const [deployTargetComp, setDeployTargetComp] =
@@ -253,9 +259,9 @@ const ComponentCatalogPage: React.FC<{
             >
               <div className="flex items-center gap-2 mb-1">
                 <Package size={16} className="text-[var(--primary)]" />
-                <strong className="mono text-[14.5px]">{active.name}</strong>
+                <strong className="mono text-[15px]">{active.name}</strong>
               </div>
-              <p className="text-[12.5px] text-[var(--text-secondary)] mt-0 mb-3 leading-relaxed">
+              <p className="text-[13px] text-[var(--text-secondary)] mt-0 mb-3 leading-relaxed">
                 {active.description}
               </p>
 
@@ -265,13 +271,13 @@ const ComponentCatalogPage: React.FC<{
                 <dt>推荐版本</dt>
                 <dd className="mono">{active.version}</dd>
                 <dt>制品仓库</dt>
-                <dd className="mono text-[11.5px]">{active.sourceRepo}</dd>
+                <dd className="mono text-[12px]">{active.sourceRepo}</dd>
                 <dt>兼容架构</dt>
                 <dd>{active.arch}</dd>
                 <dt>监听端口</dt>
                 <dd className="mono">{active.defaultPort}</dd>
                 <dt>健康探针</dt>
-                <dd className="mono text-[11.5px]">{active.healthCheck}</dd>
+                <dd className="mono text-[12px]">{active.healthCheck}</dd>
                 <dt>CMDB 已安装</dt>
                 <dd className="font-semibold text-[var(--primary)]">
                   {(installedHostsByComp[active.name] ?? []).length} / {hosts.length} 台主机
@@ -330,7 +336,7 @@ const ComponentCatalogPage: React.FC<{
                 <th>端口 / 探针</th>
                 <th>CMDB 已装覆盖</th>
                 <th>状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -351,7 +357,7 @@ const ComponentCatalogPage: React.FC<{
                           <strong className="block text-[13px]">
                             {comp.displayName}
                           </strong>
-                          <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                          <small className="mono text-[12px] text-[var(--text-muted)]">
                             {comp.name} · {comp.sourceRepo}
                           </small>
                         </div>
@@ -378,18 +384,42 @@ const ComponentCatalogPage: React.FC<{
                     <td>
                       <StatusBadge tone={comp.tone}>{comp.status}</StatusBadge>
                     </td>
-                    <td className="text-right">
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedId(comp.id);
-                          openInstallWizard(comp);
-                        }}
-                      >
-                        安装部署
-                      </button>
+                    <td className="whitespace-nowrap">
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedId(comp.id);
+                            openInstallWizard(comp);
+                          }}
+                        >
+                          安装部署
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditCompTarget({ ...comp });
+                          }}
+                        >
+                          <Edit3 size={12} />
+                          <span>编辑</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm text-[var(--danger)]"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteCompTarget(comp);
+                          }}
+                        >
+                          <Trash2 size={12} />
+                          <span>删除</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -561,14 +591,14 @@ const ComponentCatalogPage: React.FC<{
                       <Server size={14} className="text-[var(--primary)] shrink-0" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <strong className="text-[12.5px] mono truncate">
+                          <strong className="text-[13px] mono truncate">
                             {h.name}
                           </strong>
                           <span className="text-[11px] text-[var(--text-muted)]">
                             {alreadyInstalled ? '已装可升级' : '待新装'}
                           </span>
                         </div>
-                        <small className="block text-[11.5px] mono text-[var(--text-muted)] truncate">
+                        <small className="block text-[12px] mono text-[var(--text-muted)] truncate">
                           {h.ip} · {h.os} · {h.domain}
                         </small>
                       </div>
@@ -631,6 +661,92 @@ const ComponentCatalogPage: React.FC<{
           onToast(`已登记软件组件「${created.displayName}」`, `${created.name}:${created.version}`);
         }}
       />
+      <ResourceFormModal
+        visible={editCompTarget !== null}
+        title={`编辑软件组件 · ${editCompTarget?.displayName ?? ''}`}
+        subtitle={`组件短标识：${editCompTarget?.name ?? ''}`}
+        submitLabel="保存修改"
+        fields={[
+          {
+            name: 'displayName',
+            label: '组件展示名称',
+            required: true,
+            defaultValue: editCompTarget?.displayName ?? '',
+          },
+          {
+            name: 'category',
+            label: '组件类别',
+            type: 'select',
+            options: ['基础运行时与中间件', '监控与可观测采集', '业务应用制品'],
+            defaultValue: editCompTarget?.category ?? '基础运行时与中间件',
+            required: true,
+          },
+          {
+            name: 'version',
+            label: '基线版本',
+            required: true,
+            defaultValue: editCompTarget?.version ?? '',
+          },
+          {
+            name: 'sourceRepo',
+            label: '制品仓库地址',
+            required: true,
+            defaultValue: editCompTarget?.sourceRepo ?? '',
+          },
+          {
+            name: 'defaultPort',
+            label: '默认端口',
+            required: true,
+            defaultValue: editCompTarget?.defaultPort ?? '',
+          },
+        ]}
+        onCancel={() => setEditCompTarget(null)}
+        onSubmit={(vals) => {
+          if (!editCompTarget) return;
+          const nextVer = vals.version.trim() || editCompTarget.version;
+          updateSoftwareComponent(editCompTarget.id, {
+            displayName: vals.displayName.trim() || editCompTarget.displayName,
+            category: vals.category as SoftwareComponentCategory,
+            version: nextVer,
+            availableVersions: Array.from(new Set([nextVer, ...editCompTarget.availableVersions])),
+            sourceRepo: vals.sourceRepo.trim() || editCompTarget.sourceRepo,
+            defaultPort: vals.defaultPort.trim() || editCompTarget.defaultPort,
+          });
+          onToast('软件组件已更新', `${vals.displayName} (${nextVer})`);
+          setEditCompTarget(null);
+        }}
+      />
+
+      <AppModal
+        visible={deleteCompTarget !== null}
+        size="sm"
+        title="确认删除软件组件"
+        subtitle={deleteCompTarget ? `即将从组件目录移除「${deleteCompTarget.displayName}」` : ''}
+        onCancel={() => setDeleteCompTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteCompTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteCompTarget) return;
+                removeSoftwareComponent(deleteCompTarget.id);
+                onToast('已删除软件组件', `${deleteCompTarget.displayName} 已从组件库移除`);
+                setDeleteCompTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除软件组件目录项仅下架新部署任务入口，不影响已在宿主机上安装运行的既有进程。
+        </p>
+      </AppModal>
     </PageContainer>
   );
 };

@@ -1,19 +1,100 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
   Check,
+  Edit3,
+  GitBranch,
   GripVertical,
+  Layers,
   Minus,
+  Play,
   Plus,
   Redo2,
   ShieldAlert,
   Terminal,
+  Trash2,
   Undo2,
   X,
 } from 'lucide-react';
-import { AppModal, PageContainer, ScaledDagStage } from '../../../../components';
-import type { View } from '../../../../core/router/types';
-import { ResourceFormModal, StatusBadge } from '../../shared';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  ScaledDagStage,
+  SearchToolbar,
+} from '../../../../components';
+import type { Tone, View } from '../../../../core/router/types';
+import { BusinessPageHeader, MetricCardGrid, ResourceFormModal, StatusBadge } from '../../shared';
+
+interface DeployTemplateRecord {
+  id: string;
+  name: string;
+  code: string;
+  scope: string;
+  version: string;
+  stepCount: number;
+  gatePolicy: string;
+  updatedAt: string;
+  owner: string;
+  status: string;
+  tone: Tone;
+}
+
+const INITIAL_TEMPLATES: DeployTemplateRecord[] = [
+  {
+    id: 'tpl-order-std',
+    name: '订单服务标准发布',
+    code: 'order-api-rolling-dag',
+    scope: '订单中心（全部环境）',
+    version: 'v4',
+    stepCount: 5,
+    gatePolicy: '连续 3 次 HTTP 200 + 生产人工审批',
+    updatedAt: '今天 10:20',
+    owner: '王晨',
+    status: '已发布',
+    tone: 'ok',
+  },
+  {
+    id: 'tpl-obs-agent',
+    name: '主机监控采集套件初始化',
+    code: 'vm-otel-exporter-bootstrap',
+    scope: '全平台共享模板',
+    version: 'v6',
+    stepCount: 4,
+    gatePolicy: '9100/4317 端口握手探活通过',
+    updatedAt: '昨天 18:05',
+    owner: '基础设施组',
+    status: '已发布',
+    tone: 'ok',
+  },
+  {
+    id: 'tpl-redis-cluster',
+    name: 'Redis Sentinel 哨兵配置变更',
+    code: 'redis-sentinel-rolling-reload',
+    scope: '中间件平台（生产环境）',
+    version: 'v2',
+    stepCount: 5,
+    gatePolicy: '从节点先行 + INFO replication 校验',
+    updatedAt: '3 天前',
+    owner: '中间件平台组',
+    status: '已发布',
+    tone: 'ok',
+  },
+  {
+    id: 'tpl-pay-canary',
+    name: '支付核心金丝雀灰度编排',
+    code: 'payment-canary-gate-v2',
+    scope: '订单中心 / 生产环境',
+    version: 'v2-draft',
+    stepCount: 6,
+    gatePolicy: '金丝雀浸泡 15m + 双人审批',
+    updatedAt: '刚刚',
+    owner: '张伟',
+    status: '草稿待验证',
+    tone: 'warn',
+  },
+];
 
 interface TemplateNodeItem {
   id: string;
@@ -95,6 +176,15 @@ const TemplateDagCanvas: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
+  const [templates, setTemplates] = useState<DeployTemplateRecord[]>(INITIAL_TEMPLATES);
+  const [mode, setMode] = useState<'list' | 'canvas'>('list');
+  const [activeTemplateId, setActiveTemplateId] = useState<string>(INITIAL_TEMPLATES[0].id);
+  const [tplQuery, setTplQuery] = useState('');
+  const [tplStatusFilter, setTplStatusFilter] = useState('全部状态');
+  const [createTplOpen, setCreateTplOpen] = useState(false);
+  const [editTplTarget, setEditTplTarget] = useState<DeployTemplateRecord | null>(null);
+  const [deleteTplTarget, setDeleteTplTarget] = useState<DeployTemplateRecord | null>(null);
+
   const [nodes, setNodes] = useState<TemplateNodeItem[]>(initialTemplateNodes);
   const [selectedId, setSelectedId] = useState<string>('health');
   const [zoom, setZoom] = useState<number | null>(null);
@@ -107,6 +197,23 @@ const TemplateDagCanvas: React.FC<{
   const [validateModalOpen, setValidateModalOpen] = useState(false);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [addComponentOpen, setAddComponentOpen] = useState(false);
+
+  const activeTemplate =
+    templates.find((t) => t.id === activeTemplateId) ?? templates[0];
+
+  const filteredTemplates = useMemo(() => {
+    const q = tplQuery.trim().toLowerCase();
+    return templates.filter((t) => {
+      const matchQ =
+        !q ||
+        t.name.toLowerCase().includes(q) ||
+        t.code.toLowerCase().includes(q) ||
+        t.scope.toLowerCase().includes(q) ||
+        t.owner.toLowerCase().includes(q);
+      const matchS = tplStatusFilter === '全部状态' || t.status === tplStatusFilter;
+      return matchQ && matchS;
+    });
+  }, [templates, tplQuery, tplStatusFilter]);
 
   const selected = nodes.find((n) => n.id === selectedId) ?? nodes[0];
 
@@ -126,19 +233,273 @@ const TemplateDagCanvas: React.FC<{
     'bg-[#fff8db] text-[#a15c07]',
   ];
 
+  if (mode === 'list') {
+    return (
+      <PageContainer>
+        <BusinessPageHeader
+          eyebrow="部署与分发 / DAG 部署编排"
+          title="部署任务编排模板台账"
+          description="集中管理标准化 DAG 发布与初始化编排模板（Shell、制品下发、配置渲染、探活与审批门禁），点击进入可视化画布编排"
+          action="新建编排模板"
+          onAction={() => setCreateTplOpen(true)}
+          onSecondaryAction={(msg) => onToast(msg, 'DAG 部署编排')}
+        />
+
+        <MetricCardGrid
+          variant="strip"
+          items={[
+            { label: '编排模板总数', value: `${templates.length} 个`, tone: 'ok' },
+            {
+              label: '正式发布模板',
+              value: `${templates.filter((t) => t.status === '已发布').length} 个`,
+              tone: 'ok',
+            },
+            {
+              label: '草稿待验证',
+              value: `${templates.filter((t) => t.status !== '已发布').length} 个`,
+              tone: templates.some((t) => t.status !== '已发布') ? 'warn' : 'ok',
+            },
+            { label: '标准门禁覆盖', value: '100%', note: '全部生产模板内置健康探针或审批节点' },
+          ]}
+        />
+
+        <div className="panel">
+          <SearchToolbar
+            query={tplQuery}
+            onQueryChange={setTplQuery}
+            placeholder="搜索模板名称、模板编码、适用范围或维护人"
+            filterOptions={['全部状态', '已发布', '草稿待验证']}
+            filterValue={tplStatusFilter}
+            onFilterChange={setTplStatusFilter}
+            onReset={() => {
+              setTplQuery('');
+              setTplStatusFilter('全部状态');
+            }}
+          />
+
+          <AppTable>
+            <thead>
+              <tr>
+                <th>模板名称 / 编码</th>
+                <th>适用作用域</th>
+                <th>当前版本 / 步骤数</th>
+                <th>质量门禁策略</th>
+                <th>维护人 / 更新时间</th>
+                <th>状态</th>
+                <th className="whitespace-nowrap">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTemplates.map((tpl) => (
+                <tr key={tpl.id}>
+                  <td>
+                    <div className="cell-primary">
+                      <span className="record-badge-icon">
+                        <GitBranch size={14} />
+                      </span>
+                      <div>
+                        <strong className="block text-[14px]">{tpl.name}</strong>
+                        <small className="mono text-[12px] text-[var(--text-muted)]">
+                          {tpl.code}
+                        </small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>{tpl.scope}</td>
+                  <td className="mono text-[13px]">
+                    {tpl.version} · {tpl.stepCount} 步
+                  </td>
+                  <td className="text-[13px] text-[var(--text-secondary)]">{tpl.gatePolicy}</td>
+                  <td className="text-[13px]">
+                    {tpl.owner}
+                    <small className="block text-[12px] text-[var(--text-muted)]">
+                      {tpl.updatedAt}
+                    </small>
+                  </td>
+                  <td>
+                    <StatusBadge tone={tpl.tone}>{tpl.status}</StatusBadge>
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          setActiveTemplateId(tpl.id);
+                          setMode('canvas');
+                        }}
+                      >
+                        <Layers size={12} />
+                        <span>编排画布</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setEditTplTarget({ ...tpl })}
+                      >
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => onView('execution')}
+                      >
+                        <Play size={12} />
+                        <span>执行</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
+                        onClick={() => setDeleteTplTarget(tpl)}
+                      >
+                        <Trash2 size={12} />
+                        <span>删除</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </AppTable>
+        </div>
+
+        <ResourceFormModal
+          visible={createTplOpen}
+          title="新建 DAG 部署编排模板"
+          subtitle="创建后可直接进入可视化 DAG 画布配置并行分支与健康门禁"
+          submitLabel="创建并进入画布"
+          fields={[
+            { name: 'name', label: '模板名称', required: true, placeholder: '例如：库存服务滚动升级模板' },
+            { name: 'code', label: '模板编码', required: true, placeholder: '例如：inventory-rolling-dag' },
+            {
+              name: 'scope',
+              label: '适用范围',
+              type: 'select',
+              options: ['全平台共享模板', '订单中心（全部环境）', '商品中心（全部环境）', '仅生产环境'],
+              required: true,
+            },
+            { name: 'gatePolicy', label: '质量门禁说明', required: true, defaultValue: 'HTTP 健康探针连续 3 次通过' },
+            { name: 'owner', label: '维护人', required: true, defaultValue: '王晨' },
+          ]}
+          onCancel={() => setCreateTplOpen(false)}
+          onSubmit={(vals) => {
+            const created: DeployTemplateRecord = {
+              id: `tpl-${Date.now().toString().slice(-4)}`,
+              name: vals.name.trim(),
+              code: vals.code.trim(),
+              scope: vals.scope,
+              version: 'v1-draft',
+              stepCount: nodes.length,
+              gatePolicy: vals.gatePolicy.trim(),
+              updatedAt: '刚刚',
+              owner: vals.owner.trim(),
+              status: '草稿待验证',
+              tone: 'warn',
+            };
+            setTemplates((prev) => [created, ...prev]);
+            setActiveTemplateId(created.id);
+            setCreateTplOpen(false);
+            setMode('canvas');
+            onToast(`已创建编排模板「${created.name}」`, '已打开 DAG 可视化编排画布');
+          }}
+        />
+
+        <ResourceFormModal
+          visible={editTplTarget !== null}
+          title={`编辑编排模板信息 · ${editTplTarget?.name ?? ''}`}
+          subtitle={`模板编码：${editTplTarget?.code ?? ''}`}
+          submitLabel="保存修改"
+          fields={[
+            { name: 'name', label: '模板名称', required: true, defaultValue: editTplTarget?.name ?? '' },
+            {
+              name: 'scope',
+              label: '适用范围',
+              type: 'select',
+              options: ['全平台共享模板', '订单中心（全部环境）', '商品中心（全部环境）', '中间件平台（生产环境）', '仅生产环境'],
+              defaultValue: editTplTarget?.scope ?? '全平台共享模板',
+              required: true,
+            },
+            { name: 'gatePolicy', label: '质量门禁说明', required: true, defaultValue: editTplTarget?.gatePolicy ?? '' },
+            { name: 'owner', label: '维护人', required: true, defaultValue: editTplTarget?.owner ?? '' },
+          ]}
+          onCancel={() => setEditTplTarget(null)}
+          onSubmit={(vals) => {
+            if (!editTplTarget) return;
+            setTemplates((prev) =>
+              prev.map((item) =>
+                item.id === editTplTarget.id
+                  ? {
+                      ...item,
+                      name: vals.name.trim() || item.name,
+                      scope: vals.scope,
+                      gatePolicy: vals.gatePolicy.trim() || item.gatePolicy,
+                      owner: vals.owner.trim() || item.owner,
+                      updatedAt: '刚刚',
+                    }
+                  : item,
+              ),
+            );
+            onToast('编排模板已更新', vals.name);
+            setEditTplTarget(null);
+          }}
+        />
+
+        <AppModal
+          visible={deleteTplTarget !== null}
+          size="sm"
+          title="确认删除部署编排模板"
+          subtitle={deleteTplTarget ? `即将删除模板「${deleteTplTarget.name} (${deleteTplTarget.code})」` : ''}
+          onCancel={() => setDeleteTplTarget(null)}
+          footer={
+            <>
+              <button type="button" className="btn" onClick={() => setDeleteTplTarget(null)}>
+                取消
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => {
+                  if (!deleteTplTarget) return;
+                  setTemplates((prev) => prev.filter((item) => item.id !== deleteTplTarget.id));
+                  onToast('已删除编排模板', deleteTplTarget.name);
+                  setDeleteTplTarget(null);
+                }}
+              >
+                确认删除
+              </button>
+            </>
+          }
+        >
+          <p className="text-[14px] text-[var(--text-secondary)] m-0">
+            删除模板后不再允许基于此模板新建部署任务，已完成的历史部署任务快照仍保留审计记录。
+          </p>
+        </AppModal>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer>
       <div className="page-head">
         <div>
-          <div className="eyebrow">部署与分发 / 任务模板</div>
-          <h1>订单服务标准发布</h1>
+          <div className="eyebrow">部署与分发 / DAG 部署编排 / 画布编辑器</div>
+          <h1>{activeTemplate?.name ?? '订单服务标准发布'}</h1>
           <p>用可视化步骤定义部署顺序、并行分支、质量门禁与失败策略</p>
         </div>
         <div className="head-buttons">
           <button
             type="button"
             className="btn"
-            onClick={() => onToast('模板草稿已保存', `版本 v4-draft · 含 ${nodes.length} 个编排步骤`)}
+            onClick={() => setMode('list')}
+          >
+            <ArrowLeft size={14} />
+            <span>返回模板台账</span>
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => onToast('模板草稿已保存', `版本 ${activeTemplate?.version ?? 'v4'} · 含 ${nodes.length} 个编排步骤`)}
           >
             保存草稿
           </button>
@@ -203,7 +564,7 @@ const TemplateDagCanvas: React.FC<{
                 <strong>{item.name}</strong>
                 <small>{item.desc}</small>
               </span>
-              <GripVertical size={14} className="text-[#98a2b3]" />
+              <GripVertical size={14} className="text-[var(--text-muted)]" />
             </button>
           ))}
 
@@ -229,7 +590,7 @@ const TemplateDagCanvas: React.FC<{
                 <strong>{item.name}</strong>
                 <small>{item.desc}</small>
               </span>
-              <GripVertical size={14} className="text-[#98a2b3]" />
+              <GripVertical size={14} className="text-[var(--text-muted)]" />
             </button>
           ))}
 
@@ -456,7 +817,7 @@ const TemplateDagCanvas: React.FC<{
                   onChange={(e) => setConditionExpr(e.target.value)}
                 />
               </label>
-              <p className="text-[12px] text-[#667085] leading-relaxed">
+              <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
                 仅当表达式求值为 true 时触发当前节点；未命中时标记为已跳过并继续下游。
               </p>
             </>
@@ -497,7 +858,7 @@ const TemplateDagCanvas: React.FC<{
                     <Plus size={13} />
                   </button>
                 </div>
-                <span className="text-[13px] text-[#667085]">次</span>
+                <span className="text-[13px] text-[var(--text-secondary)]">次</span>
               </div>
             </>
           )}
@@ -568,7 +929,7 @@ const TemplateDagCanvas: React.FC<{
             >
               <div>
                 <strong className="block text-[13px] text-[#151e2e]">{chk.item}</strong>
-                <small className="text-[12px] text-[#667085]">{chk.detail}</small>
+                <small className="text-[12px] text-[var(--text-secondary)]">{chk.detail}</small>
               </div>
               <StatusBadge tone="ok">{chk.status}</StatusBadge>
             </div>

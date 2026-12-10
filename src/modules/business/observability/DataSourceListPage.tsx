@@ -2,12 +2,15 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   Database,
+  Edit3,
   Package,
   Plus,
   RefreshCw,
   Server,
+  Trash2,
 } from 'lucide-react';
 import {
+  AppModal,
   AppTable,
   PageContainer,
   PageSplitLayout,
@@ -34,6 +37,8 @@ const DataSourceListPage: React.FC<{
     dataSources,
     credentials,
     addDataSource,
+    updateDataSource,
+    removeDataSource,
     deployComponentToHosts,
     setObservabilityFocus,
     setWorkflowTargetIps,
@@ -46,6 +51,8 @@ const DataSourceListPage: React.FC<{
     dataSources[0]?.id ?? 'ds-prom',
   );
   const [createDsOpen, setCreateDsOpen] = useState(false);
+  const [editDsTarget, setEditDsTarget] = useState<OpsObservabilityDataSource | null>(null);
+  const [deleteDsTarget, setDeleteDsTarget] = useState<OpsObservabilityDataSource | null>(null);
 
   const monitoredHosts = useMemo(
     () => hosts.filter((h) => h.monitoringStatus === '采集中'),
@@ -233,7 +240,7 @@ const DataSourceListPage: React.FC<{
                 <th>已部署组件与 Exporter</th>
                 <th>Prometheus 抓取端点</th>
                 <th>采集状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -249,15 +256,15 @@ const DataSourceListPage: React.FC<{
                         </span>
                         <div>
                           <strong className="block text-[13px] mono">{h.name}</strong>
-                          <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                          <small className="mono text-[12px] text-[var(--text-muted)]">
                             {h.ip} · {h.os}
                           </small>
                         </div>
                       </div>
                     </td>
                     <td>
-                      <span className="block text-[12.5px]">{h.domain}</span>
-                      <small className="text-[11.5px] text-[var(--text-muted)]">
+                      <span className="block text-[13px]">{h.domain}</span>
+                      <small className="text-[12px] text-[var(--text-muted)]">
                         {h.batchGroup ?? '未分批'}
                       </small>
                     </td>
@@ -297,7 +304,7 @@ const DataSourceListPage: React.FC<{
                         {mStatus}
                       </StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         {mStatus !== '采集中' ? (
                           <button
@@ -353,7 +360,7 @@ const DataSourceListPage: React.FC<{
                   <dt>信号维度</dt>
                   <dd>{activeDs.signal}</dd>
                   <dt>连接地址</dt>
-                  <dd className="mono text-[11.5px] break-all">{activeDs.endpoint}</dd>
+                  <dd className="mono text-[12px] break-all">{activeDs.endpoint}</dd>
                   <dt>认证凭据</dt>
                   <dd className="mono text-[#067647]">Bearer •••••••• (只写保护)</dd>
                   <dt>采集周期</dt>
@@ -407,6 +414,7 @@ const DataSourceListPage: React.FC<{
                   <th>服务端点</th>
                   <th>探针延迟</th>
                   <th>状态</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -423,6 +431,35 @@ const DataSourceListPage: React.FC<{
                     <td className="mono">{ds.latencyMs}ms</td>
                     <td>
                       <StatusBadge tone={ds.tone}>{ds.status}</StatusBadge>
+                    </td>
+                    <td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() =>
+                            onToast(`数据源 ${ds.name} 测活通过`, `HTTP 200 OK · ${ds.latencyMs}ms`)
+                          }
+                        >
+                          测活
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setEditDsTarget({ ...ds })}
+                        >
+                          <Edit3 size={12} />
+                          <span>编辑</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm text-[var(--danger)]"
+                          onClick={() => setDeleteDsTarget(ds)}
+                        >
+                          <Trash2 size={12} />
+                          <span>删除</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -482,6 +519,68 @@ const DataSourceListPage: React.FC<{
           onToast(`已连接数据源「${created.name}」`, `${created.kind} · 探针握手 22ms`);
         }}
       />
+      <ResourceFormModal
+        visible={editDsTarget !== null}
+        title={`编辑观测存储数据源 · ${editDsTarget?.name ?? ''}`}
+        subtitle="更新 HTTP 连接端点、信号类型或抓取间隔（认证 Token 保持脱敏保护）"
+        submitLabel="保存修改"
+        fields={[
+          { name: 'name', label: '数据源标识', required: true, defaultValue: editDsTarget?.name ?? '' },
+          {
+            name: 'kind',
+            label: '引擎类型',
+            type: 'select',
+            options: ['Prometheus', 'VictoriaMetrics', 'Loki', 'Tempo', 'Alertmanager'],
+            defaultValue: editDsTarget?.kind ?? 'Prometheus',
+            required: true,
+          },
+          { name: 'endpoint', label: 'HTTP 连接地址', required: true, defaultValue: editDsTarget?.endpoint ?? '' },
+          { name: 'scrapeInterval', label: '抓取周期', required: true, defaultValue: editDsTarget?.scrapeInterval ?? '15s' },
+        ]}
+        onCancel={() => setEditDsTarget(null)}
+        onSubmit={(vals) => {
+          if (!editDsTarget) return;
+          updateDataSource(editDsTarget.id, {
+            name: vals.name.trim() || editDsTarget.name,
+            kind: vals.kind as OpsObservabilityDataSource['kind'],
+            endpoint: vals.endpoint.trim() || editDsTarget.endpoint,
+            scrapeInterval: vals.scrapeInterval.trim() || editDsTarget.scrapeInterval,
+          });
+          onToast('数据源配置已更新', `${vals.name} (${vals.endpoint})`);
+          setEditDsTarget(null);
+        }}
+      />
+
+      <AppModal
+        visible={deleteDsTarget !== null}
+        size="sm"
+        title="确认删除观测数据源"
+        subtitle={deleteDsTarget ? `即将断开数据源「${deleteDsTarget.name}」` : ''}
+        onCancel={() => setDeleteDsTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteDsTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteDsTarget) return;
+                removeDataSource(deleteDsTarget.id);
+                onToast('已删除观测数据源', deleteDsTarget.name);
+                setDeleteDsTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除数据源连接仅解除查询与仪表盘路由，不会清理远端时序库中的历史监控数据。
+        </p>
+      </AppModal>
     </PageContainer>
   );
 };

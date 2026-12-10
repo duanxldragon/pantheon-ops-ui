@@ -223,7 +223,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
             </div>
             <span className="badge badge-info mono">{profile.sla}</span>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-y-2.5 gap-x-4 text-[12.5px]">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-y-2.5 gap-x-4 text-[13px]">
             <div>
               <span className="block text-[11px] text-[var(--text-muted)]">业务域标识</span>
               <strong className="mono">{profile.code}</strong>
@@ -322,7 +322,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
               title: '环境名称 / 编码',
               render: (r) => (
                 <div>
-                  <strong className="text-[12.5px]">{r.name}</strong>
+                  <strong className="text-[13px]">{r.name}</strong>
                   <span className="ml-2 badge badge-neutral mono">{r.code}</span>
                 </div>
               ),
@@ -357,7 +357,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
           <span className="text-[13px] font-semibold">
             已绑定受管主机 ({domainHosts.length})
           </span>
-          <span className="text-[11.5px] text-[var(--text-muted)]">
+          <span className="text-[12px] text-[var(--text-muted)]">
             未挂载服务实例的主机支持一键解绑退回 CMDB 空闲机池
           </span>
         </div>
@@ -381,7 +381,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
                   >
                     {r.name}
                   </button>
-                  <div className="mono text-[11.5px] text-[var(--text-muted)]">
+                  <div className="mono text-[12px] text-[var(--text-muted)]">
                     {r.ip}:{r.sshPort} · {r.os}
                   </div>
                 </div>
@@ -494,7 +494,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
                 return (
                   <label
                     key={h.ip}
-                    className="flex items-center justify-between px-3 py-2.5 text-[12.5px] cursor-pointer hover:bg-[var(--surface-hover)]"
+                    className="flex items-center justify-between px-3 py-2.5 text-[13px] cursor-pointer hover:bg-[var(--surface-hover)]"
                   >
                     <div className="flex items-center gap-2.5">
                       <input
@@ -524,7 +524,7 @@ const BizScopeDetail: React.FC<BizScopeDetailProps> = ({ onView, onToast }) => {
             )}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-start gap-2 pt-2">
             <button
               type="button"
               className="btn"

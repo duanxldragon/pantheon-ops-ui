@@ -2,12 +2,15 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   Boxes,
+  Edit3,
   GitBranch,
   Layers,
   Package,
   Plus,
+  Trash2,
 } from 'lucide-react';
 import {
+  AppModal,
   AppTable,
   PageContainer,
   PageSplitLayout,
@@ -119,6 +122,8 @@ const ApplicationListPage: React.FC<{
   const [domainFilter, setDomainFilter] = useState('全部业务域');
   const [selectedId, setSelectedId] = useState<string>(INITIAL_APPS[0].id);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editAppTarget, setEditAppTarget] = useState<BusinessAppRecord | null>(null);
+  const [deleteAppTarget, setDeleteAppTarget] = useState<BusinessAppRecord | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -194,7 +199,7 @@ const ApplicationListPage: React.FC<{
               title="应用架构与交付联动"
               extra={<StatusBadge tone={active.tone}>{active.tier}</StatusBadge>}
             >
-              <h3 className="text-[15.5px] font-bold mb-0.5">{active.name}</h3>
+              <h3 className="text-[16px] font-bold mb-0.5">{active.name}</h3>
               <p className="mono text-[12px] text-[var(--text-muted)] mt-0 mb-3">
                 {active.code}
               </p>
@@ -209,7 +214,7 @@ const ApplicationListPage: React.FC<{
                 <dt>生产基线版本</dt>
                 <dd className="mono">{active.prodVersion}</dd>
                 <dt>代码仓库</dt>
-                <dd className="mono text-[11.5px] break-all">
+                <dd className="mono text-[12px] break-all">
                   <GitBranch size={11} className="inline mr-1" />
                   {active.repo}
                 </dd>
@@ -341,7 +346,7 @@ const ApplicationListPage: React.FC<{
                 <th>微服务 / 运行实例</th>
                 <th>生产版本</th>
                 <th>健康状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -355,14 +360,14 @@ const ApplicationListPage: React.FC<{
                   >
                     <td>
                       <strong className="block text-[13px]">{app.name}</strong>
-                      <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                      <small className="mono text-[12px] text-[var(--text-muted)]">
                         {app.code} · {app.owner}
                       </small>
                     </td>
                     <td>{app.domain}</td>
                     <td>
-                      <span className="block text-[12.5px] font-medium">{app.tier}</span>
-                      <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                      <span className="block text-[13px] font-medium">{app.tier}</span>
+                      <small className="mono text-[12px] text-[var(--text-muted)]">
                         SLO {app.sloTarget}
                       </small>
                     </td>
@@ -376,7 +381,7 @@ const ApplicationListPage: React.FC<{
                     <td>
                       <StatusBadge tone={app.tone}>{app.status}</StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
@@ -393,6 +398,17 @@ const ApplicationListPage: React.FC<{
                           className="btn btn-ghost btn-sm"
                           onClick={(e) => {
                             e.stopPropagation();
+                            setEditAppTarget({ ...app });
+                          }}
+                        >
+                          <Edit3 size={12} />
+                          <span>编辑</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setObservabilityFocus((prev) => ({
                               ...prev,
                               mode: 'service',
@@ -403,6 +419,17 @@ const ApplicationListPage: React.FC<{
                           }}
                         >
                           观测
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm text-[var(--danger)]"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteAppTarget(app);
+                          }}
+                        >
+                          <Trash2 size={12} />
+                          <span>删除</span>
                         </button>
                       </div>
                     </td>
@@ -462,6 +489,84 @@ const ApplicationListPage: React.FC<{
           onToast(`已登记业务应用「${item.name}」`, `${item.domain} · ${item.tier}`);
         }}
       />
+      <ResourceFormModal
+        visible={editAppTarget !== null}
+        title={`编辑业务应用 · ${editAppTarget?.name ?? ''}`}
+        subtitle={`应用编码：${editAppTarget?.code ?? ''}`}
+        submitLabel="保存修改"
+        fields={[
+          { name: 'name', label: '应用名称', required: true, defaultValue: editAppTarget?.name ?? '' },
+          {
+            name: 'domain',
+            label: '归属业务域',
+            type: 'select',
+            options: ['订单中心', '商品中心', '会员中心'],
+            defaultValue: editAppTarget?.domain ?? '订单中心',
+            required: true,
+          },
+          {
+            name: 'tier',
+            label: '保障等级',
+            type: 'select',
+            options: ['T0 核心交易', 'T1 重要业务', 'T2 支撑服务'],
+            defaultValue: editAppTarget?.tier ?? 'T0 核心交易',
+            required: true,
+          },
+          { name: 'owner', label: '责任团队', required: true, defaultValue: editAppTarget?.owner ?? '' },
+          { name: 'prodVersion', label: '生产基线版本', required: true, defaultValue: editAppTarget?.prodVersion ?? 'v1.0.0' },
+        ]}
+        onCancel={() => setEditAppTarget(null)}
+        onSubmit={(vals) => {
+          if (!editAppTarget) return;
+          setApps((prev) =>
+            prev.map((item) =>
+              item.id === editAppTarget.id
+                ? {
+                    ...item,
+                    name: vals.name.trim() || item.name,
+                    domain: vals.domain,
+                    tier: vals.tier as BusinessAppRecord['tier'],
+                    owner: vals.owner.trim() || item.owner,
+                    prodVersion: vals.prodVersion.trim() || item.prodVersion,
+                  }
+                : item,
+            ),
+          );
+          onToast('业务应用已更新', `${vals.name} · ${vals.tier}`);
+          setEditAppTarget(null);
+        }}
+      />
+
+      <AppModal
+        visible={deleteAppTarget !== null}
+        size="sm"
+        title="确认删除业务应用"
+        subtitle={deleteAppTarget ? `即将删除应用「${deleteAppTarget.name} (${deleteAppTarget.code})」` : ''}
+        onCancel={() => setDeleteAppTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteAppTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteAppTarget) return;
+                setApps((prev) => prev.filter((item) => item.id !== deleteAppTarget.id));
+                onToast('业务应用已删除', `已移除应用「${deleteAppTarget.name}」，底层数据库/中间件实例保持独立不受影响`);
+                setDeleteAppTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除上层应用仅解除应用台账与依赖引用关系，不会影响已独立纳管的数据库、Redis 或 MQ 实例。
+        </p>
+      </AppModal>
     </PageContainer>
   );
 };

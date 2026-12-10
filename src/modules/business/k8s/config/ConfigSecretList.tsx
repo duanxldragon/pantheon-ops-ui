@@ -230,6 +230,7 @@ const ConfigSecretList: React.FC<{
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editingCm, setEditingCm] = useState<K8sConfigMapItem | null>(null);
+  const [editingSecret, setEditingSecret] = useState<K8sSecretItem | null>(null);
   const [formName, setFormName] = useState('');
   const [formNs, setFormNs] = useState('default');
   const [formImmutable, setFormImmutable] = useState(false);
@@ -363,6 +364,7 @@ const ConfigSecretList: React.FC<{
         ? selectedNs
         : activeCluster.namespaces[0]?.name ?? 'default';
     setEditingCm(null);
+    setEditingSecret(null);
     setFormName('');
     setFormNs(defaultNs);
     setFormImmutable(false);
@@ -380,11 +382,23 @@ const ConfigSecretList: React.FC<{
   };
 
   const openEditCmModal = (cm: K8sConfigMapItem) => {
+    setEditingSecret(null);
     setEditingCm(cm);
     setFormName(cm.name);
     setFormNs(cm.ns);
     setFormImmutable(cm.immutable);
     setFormEntries(Object.entries(cm.data).map(([k, v]) => ({ k, v })));
+    setFormError(null);
+    setCreateOpen(true);
+  };
+
+  const openEditSecretModal = (sec: K8sSecretItem) => {
+    setEditingCm(null);
+    setEditingSecret(sec);
+    setFormName(sec.name);
+    setFormNs(sec.ns);
+    setFormSecretType(sec.secretType);
+    setFormEntries(sec.keys.map((item) => ({ k: item.key, v: '' })));
     setFormError(null);
     setCreateOpen(true);
   };
@@ -441,6 +455,33 @@ const ConfigSecretList: React.FC<{
       setSelectedCmName(createdCm.name);
       setCreateOpen(false);
       onToast(`已在 ${activeCluster.name} 创建 ConfigMap/${createdCm.name}`, formNs);
+      return;
+    }
+
+    if (editingSecret) {
+      setSecrets((prev) =>
+        prev.map((s) =>
+          s.cluster === activeCluster.id && s.name === editingSecret.name && s.ns === editingSecret.ns
+            ? {
+                ...s,
+                secretType: formSecretType,
+                keys: validEntries.map((x) => ({
+                  key: x.k.trim(),
+                  maskedPreview: `[ENCRYPTED · ${x.v.length || 32} BYTES]`,
+                  byteSize: x.v.length || 32,
+                })),
+                certDaysLeft: formSecretType === 'kubernetes.io/tls' ? 365 : s.certDaysLeft,
+                updatedAt: '刚刚',
+                resourceVersion: String(Number(s.resourceVersion) + 1),
+                tone: 'ok',
+                state: formSecretType === 'kubernetes.io/tls' ? '有效 (余 365 天)' : '已轮换加密',
+              }
+            : s,
+        ),
+      );
+      setEditingSecret(null);
+      setCreateOpen(false);
+      onToast(`已轮换更新 Secret/${editingSecret.name}`, '新密文已按只写模式脱敏落库');
       return;
     }
 
@@ -579,7 +620,7 @@ const ConfigSecretList: React.FC<{
                           {v.includes('\n') ? '多行文件' : '环境变量'}
                         </small>
                       </div>
-                      <pre className="p-2.5 bg-[#0f172a] text-[#e2e8f0] mono text-[11.5px] leading-relaxed overflow-x-auto m-0 max-h-[160px]">
+                      <pre className="p-2.5 bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0 max-h-[160px]">
                         {v}
                       </pre>
                     </div>
@@ -602,7 +643,7 @@ const ConfigSecretList: React.FC<{
               <>
                 <div className="mb-3">
                   <strong className="block text-[15px] mono">{activeSecret.name}</strong>
-                  <small className="block mono text-[11.5px] text-[var(--text-muted)]">
+                  <small className="block mono text-[12px] text-[var(--text-muted)]">
                     {activeSecret.ns} · {activeSecret.secretType}
                   </small>
                 </div>
@@ -648,7 +689,7 @@ const ConfigSecretList: React.FC<{
                             </button>
                           </div>
                         </div>
-                        <div className="mono text-[11.5px] text-[var(--text-secondary)] mt-1 break-all">
+                        <div className="mono text-[12px] text-[var(--text-secondary)] mt-1 break-all">
                           {shown ? item.maskedPreview : '••••••••••••••••••••••••'}
                         </div>
                       </div>
@@ -721,7 +762,7 @@ const ConfigSecretList: React.FC<{
                     <th>挂载消费负载</th>
                     <th>锁定策略</th>
                     <th>最近更新</th>
-                    <th className="text-right">操作</th>
+                    <th className="whitespace-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -742,7 +783,7 @@ const ConfigSecretList: React.FC<{
                             </span>
                             <div>
                               <strong className="block mono whitespace-nowrap">{cm.name}</strong>
-                              <small className="block mono text-[11.5px] text-[var(--text-muted)]">
+                              <small className="block mono text-[12px] text-[var(--text-muted)]">
                                 {cm.ns}
                               </small>
                             </div>
@@ -751,7 +792,7 @@ const ConfigSecretList: React.FC<{
                         <td>
                           <span className="mono text-[12px]">{keyNames.slice(0, 3).join(', ')}</span>
                           {keyNames.length > 3 && (
-                            <small className="ml-1 text-[11.5px] text-[var(--primary)]">
+                            <small className="ml-1 text-[12px] text-[var(--primary)]">
                               +{keyNames.length - 3}
                             </small>
                           )}
@@ -770,10 +811,10 @@ const ConfigSecretList: React.FC<{
                             {cm.immutable ? 'Immutable' : '可变'}
                           </StatusBadge>
                         </td>
-                        <td className="text-[12.5px] text-[var(--text-muted)] whitespace-nowrap">
+                        <td className="text-[13px] text-[var(--text-muted)] whitespace-nowrap">
                           {cm.updatedAt}
                         </td>
-                        <td className="text-right whitespace-nowrap">
+                        <td className="whitespace-nowrap">
                           <div className="table-actions">
                             {!cm.immutable && (
                               <button
@@ -847,7 +888,7 @@ const ConfigSecretList: React.FC<{
                   <th>密文键数量</th>
                   <th>消费引用</th>
                   <th>状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -871,7 +912,7 @@ const ConfigSecretList: React.FC<{
                           </span>
                           <div>
                             <strong className="block mono whitespace-nowrap">{sec.name}</strong>
-                            <small className="block mono text-[11.5px] text-[var(--text-muted)]">
+                            <small className="block mono text-[12px] text-[var(--text-muted)]">
                               {sec.ns}
                             </small>
                           </div>
@@ -887,8 +928,18 @@ const ConfigSecretList: React.FC<{
                       <td className="whitespace-nowrap">
                         <StatusBadge tone={sec.tone}>{sec.state}</StatusBadge>
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEditSecretModal(sec);
+                            }}
+                          >
+                            编辑轮换
+                          </button>
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
@@ -917,7 +968,7 @@ const ConfigSecretList: React.FC<{
                               });
                             }}
                           >
-                            移除
+                            删除
                           </button>
                         </div>
                       </td>
@@ -936,9 +987,11 @@ const ConfigSecretList: React.FC<{
         title={
           editingCm
             ? `编辑 ConfigMap · ${editingCm.ns}/${editingCm.name}`
-            : tab === 'configmap'
-              ? `创建 ConfigMap · ${activeCluster.name}`
-              : `创建 Secret 保密字典 · ${activeCluster.name}`
+            : editingSecret
+              ? `编辑轮换 Secret · ${editingSecret.ns}/${editingSecret.name}`
+              : tab === 'configmap'
+                ? `创建 ConfigMap · ${activeCluster.name}`
+                : `创建 Secret 保密字典 · ${activeCluster.name}`
         }
         subtitle={`目标集群：${activeCluster.name} (${activeCluster.version})`}
         onCancel={() => setCreateOpen(false)}
@@ -965,7 +1018,7 @@ const ConfigSecretList: React.FC<{
               <span>资源名称</span>
               <input
                 value={formName}
-                disabled={Boolean(editingCm)}
+                disabled={Boolean(editingCm || editingSecret)}
                 onChange={(e) => setFormName(e.target.value)}
                 placeholder={tab === 'configmap' ? 'app-runtime-config' : 'app-api-secret'}
               />
@@ -974,7 +1027,7 @@ const ConfigSecretList: React.FC<{
               <span>所属命名空间</span>
               <select
                 value={formNs}
-                disabled={Boolean(editingCm)}
+                disabled={Boolean(editingCm || editingSecret)}
                 onChange={(e) => setFormNs(e.target.value)}
               >
                 {(activeCluster.namespaces.length > 0
@@ -1038,7 +1091,7 @@ const ConfigSecretList: React.FC<{
                   className="grid grid-cols-12 gap-2 items-start bg-[var(--surface)] p-2 rounded border border-[var(--border-subtle)]"
                 >
                   <input
-                    className="col-span-4 mono text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                    className="col-span-4 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                     value={entry.k}
                     placeholder="键名 (Key)"
                     onChange={(e) =>
@@ -1050,7 +1103,7 @@ const ConfigSecretList: React.FC<{
                   {tab === 'secret' ? (
                     <input
                       type="password"
-                      className="col-span-7 mono text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                      className="col-span-7 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                       value={entry.v}
                       placeholder="输入敏感值（只写不回显）"
                       onChange={(e) =>

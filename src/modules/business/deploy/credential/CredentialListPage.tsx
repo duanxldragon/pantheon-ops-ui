@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Edit3,
   KeyRound,
   Play,
   Plus,
@@ -36,6 +37,7 @@ const CredentialListPage: React.FC<{
     credentials,
     hosts,
     addCredential,
+    updateCredential,
     rotateCredential,
     removeCredential,
     setWorkflowTargetIps,
@@ -57,6 +59,7 @@ const CredentialListPage: React.FC<{
   // Rotate secret modal
   const [rotateTarget, setRotateTarget] = useState<OpsCredentialRecord | null>(null);
   const [rotateNewSecret, setRotateNewSecret] = useState('');
+  const [editCredTarget, setEditCredTarget] = useState<OpsCredentialRecord | null>(null);
 
   const hostCountByCred = useMemo(() => {
     const map: Record<string, string[]> = {};
@@ -192,7 +195,7 @@ const CredentialListPage: React.FC<{
             >
               <div className="flex items-center gap-2 mb-3">
                 <KeyRound size={16} className="text-[var(--primary)]" />
-                <strong className="mono text-[14.5px]">{active.name}</strong>
+                <strong className="mono text-[15px]">{active.name}</strong>
               </div>
               <dl className="kv-dl">
                 <dt>凭据类型</dt>
@@ -296,7 +299,7 @@ const CredentialListPage: React.FC<{
                 <th>来源</th>
                 <th>关联主机</th>
                 <th>有效期 / 状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -322,12 +325,12 @@ const CredentialListPage: React.FC<{
                       </div>
                     </td>
                     <td>
-                      <span className="block text-[12.5px]">{c.kind}</span>
-                      <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                      <span className="block text-[13px]">{c.kind}</span>
+                      <small className="mono text-[12px] text-[var(--text-muted)]">
                         user: {c.username}
                       </small>
                     </td>
-                    <td className="text-[12.5px]">{c.scope}</td>
+                    <td className="text-[13px]">{c.scope}</td>
                     <td>
                       <StatusBadge
                         tone={c.source === 'CMDB 批量纳管沉淀' ? 'run' : 'ok'}
@@ -349,7 +352,7 @@ const CredentialListPage: React.FC<{
                         {c.status} · {c.expiresDays}天
                       </StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
@@ -366,6 +369,17 @@ const CredentialListPage: React.FC<{
                           className="btn btn-ghost btn-sm"
                           onClick={(e) => {
                             e.stopPropagation();
+                            setEditCredTarget({ ...c });
+                          }}
+                        >
+                          <Edit3 size={12} />
+                          <span>编辑</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setRotateNewSecret('');
                             setRotateTarget(c);
                           }}
@@ -374,14 +388,14 @@ const CredentialListPage: React.FC<{
                         </button>
                         <button
                           type="button"
-                          className="btn btn-ghost btn-sm"
+                          className="btn btn-ghost btn-sm text-[var(--danger)]"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDeleteCred(c);
                           }}
-                          aria-label={`删除 ${c.name}`}
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={12} />
+                          <span>删除</span>
                         </button>
                       </div>
                     </td>
@@ -521,6 +535,72 @@ const CredentialListPage: React.FC<{
             />
           </label>
         </div>
+      </AppModal>
+
+      <AppModal
+        visible={editCredTarget !== null}
+        size="sm"
+        title={`编辑凭据元信息 · ${editCredTarget?.name ?? ''}`}
+        subtitle="仅修改账号与授权作用域，历史密文严格执行 Write-Only 不回显"
+        onCancel={() => setEditCredTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditCredTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!editCredTarget) return;
+                updateCredential(editCredTarget.id, {
+                  username: editCredTarget.username.trim() || 'deploy',
+                  scope: editCredTarget.scope.trim() || '全平台受控环境',
+                  kind: editCredTarget.kind,
+                });
+                onToast('托管凭据信息已更新', `${editCredTarget.name} · ${editCredTarget.scope}`);
+                setEditCredTarget(null);
+              }}
+            >
+              保存修改
+            </button>
+          </>
+        }
+      >
+        {editCredTarget && (
+          <div className="flex flex-col gap-3">
+            <label className="form-field m-0">
+              <span>凭据类型</span>
+              <select
+                value={editCredTarget.kind}
+                onChange={(e) =>
+                  setEditCredTarget({ ...editCredTarget, kind: e.target.value as CredentialKind })
+                }
+              >
+                <option value="SSH 私钥">SSH 私钥</option>
+                <option value="SSH 密码">SSH 密码</option>
+                <option value="SSH + Sudo 提权">SSH + Sudo 提权</option>
+                <option value="Harbor 镜像仓">Harbor 镜像仓</option>
+                <option value="Agent Token">Agent Token</option>
+              </select>
+            </label>
+            <label className="form-field m-0">
+              <span>登录账号</span>
+              <input
+                className="mono"
+                value={editCredTarget.username}
+                onChange={(e) => setEditCredTarget({ ...editCredTarget, username: e.target.value })}
+              />
+            </label>
+            <label className="form-field m-0">
+              <span>授权作用域</span>
+              <input
+                value={editCredTarget.scope}
+                onChange={(e) => setEditCredTarget({ ...editCredTarget, scope: e.target.value })}
+              />
+            </label>
+          </div>
+        )}
       </AppModal>
     </PageContainer>
   );

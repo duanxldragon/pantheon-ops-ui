@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Plus, Search, Upload } from 'lucide-react';
-import { AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
+import { Download, Edit3, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../components';
 import type { Overlay, Tone, View } from '../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -69,6 +69,8 @@ const ServiceCatalog: React.FC<{
   }, [serviceInstances, selectedSvc, localImportedInstances]);
 
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [editServiceTarget, setEditServiceTarget] = useState<ServiceItem | null>(null);
+  const [deleteServiceTarget, setDeleteServiceTarget] = useState<ServiceItem | null>(null);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [inspectInstance, setInspectInstance] = useState<InstanceItem | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -155,10 +157,10 @@ const ServiceCatalog: React.FC<{
                 { time: '14:20', kind: '主机部署', desc: '下发软件包 v2.7.1', tone: 'run' },
                 { time: '昨天', kind: '配置', desc: '更新 systemd 连接池环境变量 50 → 80', tone: 'ok' },
               ].map((e) => (
-                <div key={e.time + e.kind} className="p-2.5 rounded-lg border border-[#edf1f6] text-[12.5px]">
+                <div key={e.time + e.kind} className="p-2.5 rounded-lg border border-[#edf1f6] text-[13px]">
                   <div className="flex items-center justify-between mb-1">
                     <strong>{e.kind}</strong>
-                    <time className="text-[11.5px] text-[#667085] mono">{e.time}</time>
+                    <time className="text-[12px] text-[var(--text-secondary)] mono">{e.time}</time>
                   </div>
                   <span className="text-[#475467]">{e.desc}</span>
                 </div>
@@ -186,12 +188,28 @@ const ServiceCatalog: React.FC<{
                     <h2 className="text-[17px] font-bold m-0">{current.name}</h2>
                     <StatusBadge tone={current.tone}>{current.state}</StatusBadge>
                   </div>
-                  <p className="text-[12.5px] text-[#667085] m-0 mt-0.5">
+                  <p className="text-[13px] text-[var(--text-secondary)] m-0 mt-0.5">
                     {current.domain} · 负责人：{current.owner}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setEditServiceTarget({ ...current })}
+                >
+                  <Edit3 size={13} />
+                  <span>编辑服务</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm text-[var(--danger)]"
+                  onClick={() => setDeleteServiceTarget(current)}
+                >
+                  <Trash2 size={13} />
+                  <span>删除服务</span>
+                </button>
                 <button type="button" className="btn btn-sm" onClick={() => onView('topology')}>
                   打开运行拓扑
                 </button>
@@ -207,19 +225,19 @@ const ServiceCatalog: React.FC<{
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular">
               <div className="p-3 rounded-lg bg-white border border-[#e6ebf2]">
-                <span className="text-[12px] text-[#667085]">生产版本</span>
+                <span className="text-[12px] text-[var(--text-secondary)]">生产版本</span>
                 <strong className="block text-[17px] mt-1">{current.ver}</strong>
               </div>
               <div className="p-3 rounded-lg bg-white border border-[#e6ebf2]">
-                <span className="text-[12px] text-[#667085]">实例健康</span>
+                <span className="text-[12px] text-[var(--text-secondary)]">实例健康</span>
                 <strong className="block text-[17px] mt-1">{current.inst}</strong>
               </div>
               <div className="p-3 rounded-lg bg-white border border-[#e6ebf2]">
-                <span className="text-[12px] text-[#667085]">可用性</span>
+                <span className="text-[12px] text-[var(--text-secondary)]">可用性</span>
                 <strong className="block text-[17px] mt-1">{current.avail}</strong>
               </div>
               <div className="p-3 rounded-lg bg-white border border-[#e6ebf2]">
-                <span className="text-[12px] text-[#667085]">P95 延迟</span>
+                <span className="text-[12px] text-[var(--text-secondary)]">P95 延迟</span>
                 <strong className="block text-[17px] mt-1">{current.p95}</strong>
               </div>
             </div>
@@ -257,7 +275,7 @@ const ServiceCatalog: React.FC<{
                   <th>运行位置</th>
                   <th>版本</th>
                   <th>状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -272,7 +290,7 @@ const ServiceCatalog: React.FC<{
                     <td>
                       <StatusBadge tone={r.tone}>{r.state}</StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
@@ -287,6 +305,16 @@ const ServiceCatalog: React.FC<{
                           onClick={() => onView('topology')}
                         >
                           运行拓扑
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm text-[var(--danger)]"
+                          onClick={() => {
+                            setLocalImportedInstances((prev) => prev.filter((item) => item.id !== r.id));
+                            onToast('已解除实例挂载', r.id);
+                          }}
+                        >
+                          删除
                         </button>
                       </div>
                     </td>
@@ -415,6 +443,66 @@ const ServiceCatalog: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
+      <ResourceFormModal
+        visible={editServiceTarget !== null}
+        title={`编辑主机服务 · ${editServiceTarget?.name ?? ''}`}
+        subtitle="调整业务域、负责团队与当前生产基线版本"
+        submitLabel="保存修改"
+        fields={[
+          { name: 'domain', label: '所属业务域', type: 'select', options: ['订单中心', '商品中心', '会员中心', '履约中心', '公共接入层'], defaultValue: editServiceTarget?.domain ?? '订单中心', required: true },
+          { name: 'owner', label: '负责团队', required: true, defaultValue: editServiceTarget?.owner ?? '' },
+          { name: 'ver', label: '基线版本', required: true, defaultValue: editServiceTarget?.ver ?? '' },
+        ]}
+        onCancel={() => setEditServiceTarget(null)}
+        onSubmit={(vals) => {
+          if (!editServiceTarget) return;
+          setServices((prev) =>
+            prev.map((item) =>
+              item.name === editServiceTarget.name
+                ? { ...item, domain: vals.domain, owner: vals.owner.trim() || item.owner, ver: vals.ver.trim() || item.ver }
+                : item,
+            ),
+          );
+          onToast('服务目录已更新', `${editServiceTarget.name} (${vals.ver})`);
+          setEditServiceTarget(null);
+        }}
+      />
+
+      <AppModal
+        visible={deleteServiceTarget !== null}
+        size="sm"
+        title="确认删除主机服务"
+        subtitle={deleteServiceTarget ? `即将从服务目录移除「${deleteServiceTarget.name}」` : ''}
+        onCancel={() => setDeleteServiceTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteServiceTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteServiceTarget || services.length <= 1) {
+                  setDeleteServiceTarget(null);
+                  return;
+                }
+                const remaining = services.filter((item) => item.name !== deleteServiceTarget.name);
+                setServices(remaining);
+                setSelectedSvc(remaining[0].name);
+                onToast('主机服务已删除', deleteServiceTarget.name);
+                setDeleteServiceTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除服务目录项不会终止宿主机上正在运行的进程。
+        </p>
+      </AppModal>
     </PageContainer>
   );
 };

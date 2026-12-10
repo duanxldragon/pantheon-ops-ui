@@ -454,7 +454,7 @@ export default function App() {
             </div>
           </div>
 
-          <label className="flex items-start gap-2 text-[12.5px] text-[var(--text-secondary)] my-3 cursor-pointer select-none">
+          <label className="flex items-start gap-2 text-[13px] text-[var(--text-secondary)] my-3 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={deployAck}

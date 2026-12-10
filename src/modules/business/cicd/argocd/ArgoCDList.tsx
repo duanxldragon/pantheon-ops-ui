@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, GitBranch } from 'lucide-react';
+import { Download, Edit3, GitBranch, Trash2 } from 'lucide-react';
 import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
 import {
   BusinessPageHeader,
@@ -31,6 +31,8 @@ const ArgoCDList: React.FC<{
   const [syncedMap, setSyncedMap] = useState<Record<string, boolean>>({});
 
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [editAppTarget, setEditAppTarget] = useState<ArgoAppItem | null>(null);
+  const [deleteAppTarget, setDeleteAppTarget] = useState<ArgoAppItem | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [diffModalOpen, setDiffModalOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -129,7 +131,7 @@ const ArgoCDList: React.FC<{
                       <GitBranch size={14} className="text-[#155eef]" />
                       <strong className="text-[13px]">{a.name}</strong>
                     </div>
-                    <small className="block text-[12px] text-[#667085] mb-2">{a.scope}</small>
+                    <small className="block text-[12px] text-[var(--text-secondary)] mb-2">{a.scope}</small>
                     <div className="flex gap-1.5 flex-wrap">
                       <StatusBadge tone={appSynced ? 'ok' : 'warn'}>
                         {appSynced ? 'Synced' : a.sync}
@@ -152,7 +154,7 @@ const ArgoCDList: React.FC<{
               </span>
               <div>
                 <strong className="block text-[13px]">资源将发生变化</strong>
-                <small className="text-[12px] text-[#667085]">新增 0 · 更新 {isSynced ? 0 : active.diffs} · 删除 0</small>
+                <small className="text-[12px] text-[var(--text-secondary)]">新增 0 · 更新 {isSynced ? 0 : active.diffs} · 删除 0</small>
               </div>
             </div>
             {[
@@ -160,9 +162,9 @@ const ArgoCDList: React.FC<{
               { name: 'ConfigMap/payment-config', diff: '连接池 50 → 80' },
               { name: 'HPA/payment', diff: 'maxReplicas 6 → 10' },
             ].map((c) => (
-              <div key={c.name} className="py-2.5 border-b border-[#edf1f6] text-[12.5px]">
+              <div key={c.name} className="py-2.5 border-b border-[#edf1f6] text-[13px]">
                 <strong className="block">{c.name}</strong>
-                <span className="text-[#667085]">{c.diff}</span>
+                <span className="text-[var(--text-secondary)]">{c.diff}</span>
               </div>
             ))}
             <div className="insight-box mt-4">
@@ -183,9 +185,25 @@ const ArgoCDList: React.FC<{
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#edf1f6] flex-wrap">
             <div>
               <h2 className="text-[18px] font-bold m-0">{active.name}</h2>
-              <p className="text-[12.5px] text-[#667085] mono m-0 mt-1">{active.rev}</p>
+              <p className="text-[13px] text-[var(--text-secondary)] mono m-0 mt-1">{active.rev}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setEditAppTarget({ ...active })}
+              >
+                <Edit3 size={13} />
+                <span>编辑应用</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm text-[var(--danger)]"
+                onClick={() => setDeleteAppTarget(active)}
+              >
+                <Trash2 size={13} />
+                <span>删除应用</span>
+              </button>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -244,7 +262,7 @@ const ArgoCDList: React.FC<{
                   <th>Kind / 路径</th>
                   <th>同步状态</th>
                   <th>健康状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -253,14 +271,14 @@ const ArgoCDList: React.FC<{
                     <td>
                       <strong>{r.name}</strong>
                     </td>
-                    <td className="mono text-[12px] text-[#667085]">{r.kindPath}</td>
+                    <td className="mono text-[12px] text-[var(--text-secondary)]">{r.kindPath}</td>
                     <td>
                       <StatusBadge tone={r.syncTone}>{r.syncStatus}</StatusBadge>
                     </td>
                     <td>
                       <StatusBadge tone={r.healthTone}>{r.healthStatus}</StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
@@ -410,6 +428,66 @@ const ArgoCDList: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
+      <ResourceFormModal
+        visible={editAppTarget !== null}
+        title={`编辑 ArgoCD 应用 · ${editAppTarget?.name ?? ''}`}
+        subtitle="调整业务归属与目标 Git 修订/集群映射路径"
+        submitLabel="保存修改"
+        fields={[
+          { name: 'scope', label: '业务归属与环境', required: true, defaultValue: editAppTarget?.scope ?? '' },
+          { name: 'repoPath', label: 'Git 修订与目标集群路径', required: true, defaultValue: editAppTarget?.rev ?? '' },
+        ]}
+        onCancel={() => setEditAppTarget(null)}
+        onSubmit={(vals) => {
+          if (!editAppTarget) return;
+          setApps((prev) =>
+            prev.map((item) =>
+              item.name === editAppTarget.name
+                ? { ...item, scope: vals.scope.trim() || item.scope, rev: vals.repoPath.trim() || item.rev }
+                : item,
+            ),
+          );
+          onToast('ArgoCD 应用已更新', `${editAppTarget.name} -> ${vals.repoPath}`);
+          setEditAppTarget(null);
+        }}
+      />
+
+      <AppModal
+        visible={deleteAppTarget !== null}
+        size="sm"
+        title="确认删除 ArgoCD 应用"
+        subtitle={deleteAppTarget ? `即将解除 GitOps 应用「${deleteAppTarget.name}」纳管` : ''}
+        onCancel={() => setDeleteAppTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteAppTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteAppTarget || apps.length <= 1) {
+                  if (apps.length <= 1) onToast('至少保留 1 个示例应用', '可先登记新应用后再删除');
+                  setDeleteAppTarget(null);
+                  return;
+                }
+                const remaining = apps.filter((item) => item.name !== deleteAppTarget.name);
+                setApps(remaining);
+                setSelectedApp(remaining[0].name);
+                onToast('已删除 ArgoCD 应用', `${deleteAppTarget.name} (Non-Cascading 非级联模式)`);
+                setDeleteAppTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          默认以非级联（Non-Cascading）安全模式解除 ArgoCD 应用跟踪，不会直接销毁生产集群中运行的工作负载。
+        </p>
+      </AppModal>
     </PageContainer>
   );
 };

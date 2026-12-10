@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Edit3, Plus, Trash2 } from 'lucide-react';
 import { AppModal, PageContainer } from '../../../components';
 import type { View } from '../../../core/router/types';
 import { BusinessPageHeader, ResourceFormModal, StatusBadge, useOpsWorkflow } from '../shared';
@@ -25,6 +26,9 @@ const EnvironmentList: React.FC<{
   ]);
 
   const [createEnvOpen, setCreateEnvOpen] = useState(false);
+  const [editStage, setEditStage] = useState<(typeof stages)[number] | null>(null);
+  const [deleteStage, setDeleteStage] = useState<(typeof stages)[number] | null>(null);
+  const [addGateOpen, setAddGateOpen] = useState(false);
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
   const [diffModalOpen, setDiffModalOpen] = useState(false);
 
@@ -56,7 +60,7 @@ const EnvironmentList: React.FC<{
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <strong className="text-[15px]">{domain}</strong>
-            <span className="text-[12.5px] text-[#667085]">晋级链路</span>
+            <span className="text-[13px] text-[var(--text-secondary)]">晋级链路</span>
           </div>
           <select
             className="filter-select"
@@ -88,24 +92,24 @@ const EnvironmentList: React.FC<{
                   </span>
                   <div>
                     <strong className="block text-[14px]">{st.label}</strong>
-                    <small className="text-[12px] text-[#667085]">{st.id}</small>
+                    <small className="text-[12px] text-[var(--text-secondary)]">{st.id}</small>
                   </div>
                 </div>
                 <StatusBadge tone={st.tone}>{st.state}</StatusBadge>
               </div>
               <div className="text-[18px] font-bold mono mb-1">{st.ver}</div>
-              <p className="text-[12.5px] text-[#475467] mb-3">{st.note}</p>
+              <p className="text-[13px] text-[#475467] mb-3">{st.note}</p>
               <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#edf1f6] text-[12px] tabular">
                 <div>
-                  <span className="text-[#667085] block">服务</span>
+                  <span className="text-[var(--text-secondary)] block">服务</span>
                   <b>{st.svc}</b>
                 </div>
                 <div>
-                  <span className="text-[#667085] block">实例</span>
+                  <span className="text-[var(--text-secondary)] block">实例</span>
                   <b>{st.inst}</b>
                 </div>
                 <div>
-                  <span className="text-[#667085] block">CMDB主机</span>
+                  <span className="text-[var(--text-secondary)] block">CMDB主机</span>
                   <b>
                     {st.id === 'prod'
                       ? hosts.filter((h) => h.domain === domain && h.env === '生产环境').length || st.res
@@ -113,12 +117,36 @@ const EnvironmentList: React.FC<{
                   </b>
                 </div>
               </div>
+              <div className="flex items-center gap-1.5 pt-2.5 mt-2.5 border-t border-[#edf1f6]">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditStage({ ...st });
+                  }}
+                >
+                  <Edit3 size={12} />
+                  <span>编辑</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm text-[var(--danger)]"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDeleteStage(st);
+                  }}
+                >
+                  <Trash2 size={12} />
+                  <span>删除</span>
+                </button>
+              </div>
             </div>
           ))}
         </div>
         {onView && (
-          <div className="mt-3 pt-3 border-t border-[#edf1f6] flex items-center justify-between flex-wrap gap-2 text-[12.5px]">
-            <span className="text-[#667085]">
+          <div className="mt-3 pt-3 border-t border-[#edf1f6] flex items-center justify-between flex-wrap gap-2 text-[13px]">
+            <span className="text-[var(--text-secondary)]">
               业务域「{domain}」当前通过松耦合引用关联 {hosts.filter((h) => h.domain === domain).length} 台主机
             </span>
             <button type="button" className="btn btn-sm" onClick={() => onView('ownership')}>
@@ -135,22 +163,51 @@ const EnvironmentList: React.FC<{
               <strong>环境准入规则</strong>
               <small>当前选中阶段：{selectedEnv}</small>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setRuleModalOpen(true)}
-            >
-              编辑规则
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setAddGateOpen(true)}
+              >
+                <Plus size={13} />
+                <span>新增规则</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setRuleModalOpen(true)}
+              >
+                批量配置
+              </button>
+            </div>
           </div>
           <div className="divide-y divide-[#edf1f6]">
             {gates.map((g) => (
               <div key={g.path} className="p-4 flex items-center justify-between gap-4 text-[13px]">
                 <div>
                   <strong className="block">{g.path}</strong>
-                  <span className="text-[12px] text-[#667085]">{g.rule}</span>
+                  <span className="text-[12px] text-[var(--text-secondary)]">{g.rule}</span>
                 </div>
-                <StatusBadge tone={g.tone}>{g.state}</StatusBadge>
+                <div className="flex items-center gap-2 shrink-0">
+                  <StatusBadge tone={g.tone}>{g.state}</StatusBadge>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setRuleModalOpen(true)}
+                  >
+                    编辑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm text-[var(--danger)]"
+                    onClick={() => {
+                      setGates((prev) => prev.filter((item) => item.path !== g.path));
+                      onToast('已删除准入规则', g.path);
+                    }}
+                  >
+                    删除
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -161,7 +218,7 @@ const EnvironmentList: React.FC<{
           <div className="p-4 rounded-lg bg-[#fffaeb] border border-[#fedf89] text-center my-3">
             <b className="block text-[28px] text-[#b54708] tabular">3</b>
             <span className="block text-[13px] font-semibold">项配置差异</span>
-            <small className="text-[12px] text-[#667085]">staging 与 prod</small>
+            <small className="text-[12px] text-[var(--text-secondary)]">staging 与 prod</small>
           </div>
           <button
             type="button"
@@ -298,6 +355,91 @@ const EnvironmentList: React.FC<{
           <div className="diff-line add"><span>+</span><span>RETRY_BACKOFF_MS: "350"</span></div>
         </div>
       </AppModal>
+      <ResourceFormModal
+        visible={editStage !== null}
+        title={`编辑环境阶段 · ${editStage?.label ?? ''}`}
+        subtitle={`环境标识：${editStage?.id ?? ''}`}
+        submitLabel="保存修改"
+        fields={[
+          { name: 'label', label: '显示名称', required: true, defaultValue: editStage?.label ?? '' },
+          { name: 'ver', label: '基线版本', required: true, defaultValue: editStage?.ver ?? '' },
+          { name: 'note', label: '准入说明', required: true, defaultValue: editStage?.note ?? '' },
+        ]}
+        onCancel={() => setEditStage(null)}
+        onSubmit={(vals) => {
+          if (!editStage) return;
+          setStages((prev) =>
+            prev.map((item) =>
+              item.id === editStage.id
+                ? {
+                    ...item,
+                    label: vals.label.trim() || item.label,
+                    ver: vals.ver.trim() || item.ver,
+                    note: vals.note.trim() || item.note,
+                  }
+                : item,
+            ),
+          );
+          onToast('环境阶段已更新', `${vals.label} (${editStage.id})`);
+          setEditStage(null);
+        }}
+      />
+
+      <AppModal
+        visible={deleteStage !== null}
+        size="sm"
+        title="确认删除环境阶段"
+        subtitle={deleteStage ? `即将移除环境阶段「${deleteStage.label} (${deleteStage.id})」` : ''}
+        onCancel={() => setDeleteStage(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteStage(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteStage) return;
+                setStages((prev) => prev.filter((item) => item.id !== deleteStage.id));
+                onToast('环境阶段已删除', `${deleteStage.label} (${deleteStage.id})`);
+                setDeleteStage(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除环境阶段仅调整业务域晋级链路定义，不会销毁该环境下运行的底层资源。
+        </p>
+      </AppModal>
+
+      <ResourceFormModal
+        visible={addGateOpen}
+        title="新增环境准入规则"
+        subtitle={`业务域：${domain}`}
+        submitLabel="保存规则"
+        fields={[
+          { name: 'path', label: '晋级阶段 / 窗口名称', required: true, placeholder: '例如：灰度 → 全量生产' },
+          { name: 'rule', label: '准入约束条件', required: true, placeholder: '例如：灰度错误率 < 0.1% 且观察满 15 分钟' },
+        ]}
+        onCancel={() => setAddGateOpen(false)}
+        onSubmit={(vals) => {
+          setGates((prev) => [
+            ...prev,
+            {
+              path: vals.path.trim(),
+              rule: vals.rule.trim(),
+              state: '已启用',
+              tone: 'ok',
+            },
+          ]);
+          setAddGateOpen(false);
+          onToast('已新增准入规则', vals.path);
+        }}
+      />
     </PageContainer>
   );
 };

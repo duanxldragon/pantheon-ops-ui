@@ -215,7 +215,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
             在受控文件库中查看源文件
           </button>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-y-2.5 gap-x-4 text-[12.5px]">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-y-2.5 gap-x-4 text-[13px]">
           <div>
             <span className="block text-[11px] text-[var(--text-muted)]">远端落盘路径</span>
             <strong className="mono">{job.remotePath}</strong>
@@ -249,7 +249,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
 
       {failCount > 0 && (
         <div className="card p-3 mb-3 border-[#fecdca] bg-[#fef3f2] flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 text-[12.5px] text-[#b42318]">
+          <div className="flex items-center gap-2 text-[13px] text-[#b42318]">
             <ShieldAlert size={15} className="shrink-0" />
             <span>
               <strong>检测到 SSH HostKey 指纹变更拦截：</strong>
@@ -334,7 +334,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
                         style={{ width: `${r.pct}%` }}
                       />
                     </div>
-                    <span className="mono text-[11.5px] w-9 text-right">
+                    <span className="mono text-[12px] w-9 text-right">
                       {r.pct}%
                     </span>
                   </div>
@@ -354,24 +354,19 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
               {
                 key: 'action',
                 title: '操作',
-                width: '110px',
-                align: 'right',
-                render: (r) =>
-                  r.tone !== 'ok' ? (
+                width: '180px',
+                render: (r) => (
+                  <div className="table-actions">
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
                       onClick={handleRetryFailed}
                     >
                       <Play size={11} />
-                      <span>单机重试</span>
+                      <span>{r.tone !== 'ok' ? '单机重试' : '重新校验'}</span>
                     </button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--success)]">
-                      <CheckCircle2 size={12} />
-                      <span>已落盘</span>
-                    </span>
-                  ),
+                  </div>
+                ),
               },
             ]}
           />
@@ -382,7 +377,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
             {timelineEvents.map((ev) => (
               <div
                 key={ev.id}
-                className="flex items-start justify-between gap-3 rounded border border-[var(--border)] p-3 text-[12.5px]"
+                className="flex items-start justify-between gap-3 rounded border border-[var(--border)] p-3 text-[13px]"
               >
                 <div className="flex items-start gap-2.5">
                   <Clock
@@ -399,7 +394,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="mono text-[11.5px] text-[var(--text-muted)]">
+                  <span className="mono text-[12px] text-[var(--text-muted)]">
                     {ev.time}
                   </span>
                   <StatusBadge tone={ev.tone}>
@@ -421,7 +416,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
         title="复核远端主机 SSH HostKey 指纹变更"
         onCancel={() => setFingerprintReviewOpen(false)}
       >
-        <div className="space-y-3 text-[12.5px]">
+        <div className="space-y-3 text-[13px]">
           <div className="rounded border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-1.5 mono text-[12px]">
             <div>目标节点：ops-prod-03 (10.24.6.23:22)</div>
             <div className="text-[var(--text-muted)]">
@@ -431,7 +426,7 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
               新探测指纹：SHA256:new4M7nB9vC2xZ5lK8jH1gF3dS6aP0oI9uY7tR4eW
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-start gap-2 pt-2">
             <button
               type="button"
               className="btn"

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
-import { AppModal, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
+import { Edit3, RefreshCw, Trash2 } from 'lucide-react';
+import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import { BusinessPageHeader, MetricCardGrid, ResourceFormModal, StatusBadge } from '../../shared';
 import { ClusterContextBar } from '../shared/ClusterContextBar';
@@ -79,6 +79,12 @@ const K8sSyncPage: React.FC<{
   const [syncSeqMap, setSyncSeqMap] = useState<Record<string, number>>({});
   const [createSourceOpen, setCreateSourceOpen] = useState(false);
   const [conflictTarget, setConflictTarget] = useState<ConflictItem | null>(null);
+  const [syncSources, setSyncSources] = useState([
+    { id: 'src-1', name: 'prod-k3s-api-discovery', kind: 'Kubernetes API', endpoint: 'https://10.24.0.10:6443', interval: '每 5 分钟', status: '同步正常' },
+    { id: 'src-2', name: 'prod-edge-agent-sync', kind: 'Kubernetes API', endpoint: 'https://edge-api.pantheon.internal:6443', interval: '每 15 分钟', status: '同步正常' },
+    { id: 'src-3', name: 'prom-sd-exporter', kind: 'Prometheus SD', endpoint: 'http://prom.prod.pantheon.internal:9090/api/v1/targets', interval: '每 5 分钟', status: '同步正常' },
+  ]);
+  const [editSourceTarget, setEditSourceTarget] = useState<(typeof syncSources)[number] | null>(null);
 
   const clusterConflicts = useMemo(
     () => conflicts.filter((c) => c.cluster === activeCluster.id),
@@ -154,7 +160,7 @@ const K8sSyncPage: React.FC<{
                       <strong className="text-[13px]">{c.name}</strong>
                       <StatusBadge tone={c.tone}>{c.risk}</StatusBadge>
                     </div>
-                    <p className="text-[12px] text-[#667085] mb-2">{c.msg}</p>
+                    <p className="text-[12px] text-[var(--text-secondary)] mb-2">{c.msg}</p>
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -179,7 +185,7 @@ const K8sSyncPage: React.FC<{
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <strong className="text-[15px]">{activeCluster.name} 资源发现流水线</strong>
-              <small className="block text-[12px] text-[#667085]">
+              <small className="block text-[12px] text-[var(--text-secondary)]">
                 {activeCluster.endpoint} · 每 5 分钟 {syncRunCount > 0 ? `· 刚刚手动同步 (#${syncRunCount})` : '· 最近运行 14:30'}
               </small>
             </div>
@@ -210,9 +216,73 @@ const K8sSyncPage: React.FC<{
             ].map((st) => (
               <div key={st.label} className="p-3.5 rounded-lg border border-[#edf1f6] text-center">
                 <strong className="block text-[20px]">{st.val}</strong>
-                <small className="text-[12px] text-[#667085]">{st.label}</small>
+                <small className="text-[12px] text-[var(--text-secondary)]">{st.label}</small>
               </div>
             ))}
+          </div>
+
+          <div className="panel mt-2">
+            <div className="card-head">
+              <div className="card-head-title">
+                <strong>已接入资源同步源 ({syncSources.length})</strong>
+                <small>定时拉取集群与云资源元数据并对齐 CMDB 资产标签</small>
+              </div>
+            </div>
+            <AppTable>
+              <thead>
+                <tr>
+                  <th>同步源名称</th>
+                  <th>数据源类型</th>
+                  <th>连接端点</th>
+                  <th>同步周期</th>
+                  <th>状态</th>
+                  <th className="whitespace-nowrap">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {syncSources.map((src) => (
+                  <tr key={src.id}>
+                    <td className="font-semibold mono">{src.name}</td>
+                    <td>{src.kind}</td>
+                    <td className="mono text-[12px]">{src.endpoint}</td>
+                    <td>{src.interval}</td>
+                    <td>
+                      <StatusBadge tone="ok">{src.status}</StatusBadge>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={triggerSyncNow}
+                        >
+                          同步
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setEditSourceTarget({ ...src })}
+                        >
+                          <Edit3 size={12} />
+                          <span>编辑</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm text-[var(--danger)]"
+                          onClick={() => {
+                            setSyncSources((prev) => prev.filter((item) => item.id !== src.id));
+                            onToast('已删除资源同步源', src.name);
+                          }}
+                        >
+                          <Trash2 size={12} />
+                          <span>删除</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </AppTable>
           </div>
         </section>
       </PageSplitLayout>
@@ -230,8 +300,51 @@ const K8sSyncPage: React.FC<{
         ]}
         onCancel={() => setCreateSourceOpen(false)}
         onSubmit={(vals) => {
+          setSyncSources((prev) => [
+            {
+              id: `src-${Date.now().toString().slice(-4)}`,
+              name: vals.name.trim(),
+              kind: vals.kind,
+              endpoint: vals.endpoint.trim(),
+              interval: vals.interval,
+              status: '同步正常',
+            },
+            ...prev,
+          ]);
           setCreateSourceOpen(false);
           onToast(`已接入同步源「${vals.name}」`, `${vals.kind} · ${vals.interval}自动发现`);
+        }}
+      />
+
+      <ResourceFormModal
+        visible={editSourceTarget !== null}
+        title={`编辑资源同步源 · ${editSourceTarget?.name ?? ''}`}
+        subtitle="调整同步端点或发现轮询周期"
+        submitLabel="保存修改"
+        fields={[
+          { name: 'name', label: '同步源名称', required: true, defaultValue: editSourceTarget?.name ?? '' },
+          { name: 'kind', label: '数据源类型', type: 'select', options: ['Kubernetes API', '阿里云 ECS / RDS', 'AWS EC2 / EKS', 'Prometheus SD'], defaultValue: editSourceTarget?.kind ?? 'Kubernetes API', required: true },
+          { name: 'endpoint', label: 'Endpoint / 凭据引用', required: true, defaultValue: editSourceTarget?.endpoint ?? '' },
+          { name: 'interval', label: '轮询同步周期', type: 'select', options: ['每 5 分钟', '每 15 分钟', '每小时'], defaultValue: editSourceTarget?.interval ?? '每 5 分钟', required: true },
+        ]}
+        onCancel={() => setEditSourceTarget(null)}
+        onSubmit={(vals) => {
+          if (!editSourceTarget) return;
+          setSyncSources((prev) =>
+            prev.map((item) =>
+              item.id === editSourceTarget.id
+                ? {
+                    ...item,
+                    name: vals.name.trim() || item.name,
+                    kind: vals.kind,
+                    endpoint: vals.endpoint.trim() || item.endpoint,
+                    interval: vals.interval,
+                  }
+                : item,
+            ),
+          );
+          onToast('同步源已更新', vals.name);
+          setEditSourceTarget(null);
         }}
       />
 
@@ -266,11 +379,11 @@ const K8sSyncPage: React.FC<{
         {conflictTarget && (
           <div className="flex flex-col gap-3">
             <div className="p-3 rounded-lg border border-[#e2e7ef] bg-[#f8fafc]">
-              <small className="block text-[11.5px] font-semibold text-[#667085] mb-1">CMDB 现有台账记录</small>
+              <small className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">CMDB 现有台账记录</small>
               <strong className="text-[13px] text-[#151e2e]">{conflictTarget.cmdbVal}</strong>
             </div>
             <div className="p-3 rounded-lg border border-[#98b9fa] bg-[#eef4ff]">
-              <small className="block text-[11.5px] font-semibold text-[#155eef] mb-1">集群最新自动发现（推荐合并）</small>
+              <small className="block text-[12px] font-semibold text-[#155eef] mb-1">集群最新自动发现（推荐合并）</small>
               <strong className="text-[13px] text-[#151e2e]">{conflictTarget.clusterVal}</strong>
             </div>
           </div>

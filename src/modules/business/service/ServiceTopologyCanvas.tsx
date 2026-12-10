@@ -160,7 +160,7 @@ const ServiceTopologyCanvas: React.FC<{
                 {layers[l.key] && <Check size={12} />}
               </span>
               <span className="flex-1">{l.label}</span>
-              <span className="text-[12px] text-[#667085] tabular">{l.count}</span>
+              <span className="text-[12px] text-[var(--text-secondary)] tabular">{l.count}</span>
             </button>
           ))}
 
@@ -194,7 +194,7 @@ const ServiceTopologyCanvas: React.FC<{
                 {autoRefresh ? '每 30 秒同步信号' : '已暂停自动刷新'}
               </small>
             </div>
-            <span className="text-[12.5px] font-semibold text-[#155eef]">
+            <span className="text-[13px] font-semibold text-[#155eef]">
               {autoRefresh ? '开启' : '关闭'}
             </span>
           </button>
@@ -353,7 +353,7 @@ const ServiceTopologyCanvas: React.FC<{
                 <strong>{ev.title}</strong>
                 <small>{ev.desc}</small>
               </div>
-              <ExternalLink size={14} className="text-[#667085]" />
+              <ExternalLink size={14} className="text-[var(--text-secondary)]" />
             </button>
           ))}
 
@@ -432,7 +432,7 @@ const ServiceTopologyCanvas: React.FC<{
                 '已检查 mysql-order (10.24.8.10) 活跃线程及长事务锁等待',
                 '已保留异常主机 (ops-prod-02) journalctl 现场堆栈日志',
               ].map((step) => (
-                <label key={step} className="flex items-start gap-2.5 text-[12.5px] cursor-pointer">
+                <label key={step} className="flex items-start gap-2.5 text-[13px] cursor-pointer">
                   <input
                     type="checkbox"
                     className="mt-0.5 w-4 h-4 accent-[var(--primary)]"
@@ -471,7 +471,7 @@ const ServiceTopologyCanvas: React.FC<{
                       复制
                     </button>
                   </div>
-                  <code className="block text-[11.5px] mono text-[#151e2e] break-all">{item.cmd}</code>
+                  <code className="block text-[12px] mono text-[#151e2e] break-all">{item.cmd}</code>
                 </div>
               ))}
             </div>

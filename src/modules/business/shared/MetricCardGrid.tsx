@@ -12,7 +12,7 @@ const MetricCardGrid: React.FC<MetricCardGridProps> = ({
 }) => {
   if (variant === 'strip') {
     return (
-      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-[12.5px]">
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-[13px]">
         {items.map((item, idx) => (
           <React.Fragment key={item.label}>
             {idx > 0 && (
@@ -27,7 +27,7 @@ const MetricCardGrid: React.FC<MetricCardGridProps> = ({
             >
               <span className="text-[var(--text-secondary)]">{item.label}</span>
               <strong
-                className={`mono text-[13.5px] font-bold ${
+                className={`mono text-[14px] font-bold ${
                   item.tone === 'danger'
                     ? 'text-[var(--danger)]'
                     : item.tone === 'warn'

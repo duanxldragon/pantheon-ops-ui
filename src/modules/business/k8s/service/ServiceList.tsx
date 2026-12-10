@@ -731,11 +731,11 @@ spec:
                 </small>
               </div>
 
-              <div className="flex flex-col gap-1.5 text-[12.5px] mb-3">
+              <div className="flex flex-col gap-1.5 text-[13px] mb-3">
                 <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-between gap-2">
                   <div>
-                    <span className="block text-[11.5px] text-[var(--text-muted)]">上游七层路由</span>
-                    <strong className="mono text-[12.5px]">
+                    <span className="block text-[12px] text-[var(--text-muted)]">上游七层路由</span>
+                    <strong className="mono text-[13px]">
                       {activeSvc.upstreamIngress ?? '仅集群内东西向调用'}
                     </strong>
                   </div>
@@ -751,31 +751,31 @@ spec:
                   )}
                 </div>
 
-                <div className="text-center text-[#98a2b3] leading-none">↓</div>
+                <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
 
                 <div className="p-2.5 rounded-lg bg-[var(--primary-soft)] border border-[#c7d9ff]">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11.5px] text-[var(--primary)] font-semibold">
+                    <span className="text-[12px] text-[var(--primary)] font-semibold">
                       Service ({activeSvc.type})
                     </span>
-                    <span className="mono text-[11.5px] text-[var(--text-secondary)]">
+                    <span className="mono text-[12px] text-[var(--text-secondary)]">
                       RV {activeSvc.resourceVersion}
                     </span>
                   </div>
-                  <strong className="block mono text-[12.5px] mt-0.5">
+                  <strong className="block mono text-[13px] mt-0.5">
                     {activeSvc.clusterIP}
                     {activeSvc.externalIP ? ` · ${activeSvc.externalIP}` : ''}
                   </strong>
-                  <small className="block mono text-[11.5px] text-[var(--text-secondary)] mt-0.5">
+                  <small className="block mono text-[12px] text-[var(--text-secondary)] mt-0.5">
                     Selector: {activeSvc.selector}
                   </small>
                 </div>
 
-                <div className="text-center text-[#98a2b3] leading-none">↓</div>
+                <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
 
                 <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[11.5px] text-[var(--text-muted)]">
+                    <span className="text-[12px] text-[var(--text-muted)]">
                       匹配的 Pod Endpoints
                     </span>
                     <strong className="tabular text-[12px]">
@@ -926,7 +926,7 @@ spec:
                   <th>端口映射</th>
                   <th>就绪端点</th>
                   <th>状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -945,7 +945,7 @@ spec:
                           </span>
                           <div className="min-w-0">
                             <strong className="block mono whitespace-nowrap">{svc.name}</strong>
-                            <small className="block mono text-[11.5px] text-[var(--text-muted)] truncate max-w-[210px]">
+                            <small className="block mono text-[12px] text-[var(--text-muted)] truncate max-w-[210px]">
                               {svc.ns} · {svc.selector}
                             </small>
                           </div>
@@ -965,7 +965,7 @@ spec:
                             {svc.type}
                           </StatusBadge>
                         </div>
-                        <small className="block mono text-[11.5px] text-[var(--text-secondary)] mt-1 whitespace-nowrap">
+                        <small className="block mono text-[12px] text-[var(--text-secondary)] mt-1 whitespace-nowrap">
                           {svc.externalIP ? `${svc.clusterIP} · ${svc.externalIP}` : svc.clusterIP}
                         </small>
                       </td>
@@ -991,7 +991,7 @@ spec:
                       <td className="whitespace-nowrap">
                         <StatusBadge tone={svc.tone}>{svc.state}</StatusBadge>
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
                           <button
                             type="button"
@@ -1186,7 +1186,7 @@ spec:
                       className="grid grid-cols-12 gap-2 items-center bg-[var(--surface)] p-2 rounded border border-[var(--border-subtle)]"
                     >
                       <input
-                        className="col-span-3 mono text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                        className="col-span-3 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                         value={portItem.name}
                         placeholder="端口名"
                         aria-label="端口名称"
@@ -1197,7 +1197,7 @@ spec:
                         }
                       />
                       <select
-                        className="col-span-2 text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                        className="col-span-2 text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                         value={portItem.protocol}
                         aria-label="协议"
                         onChange={(e) =>
@@ -1213,7 +1213,7 @@ spec:
                       </select>
                       <input
                         type="number"
-                        className="col-span-3 mono text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                        className="col-span-3 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                         value={portItem.port}
                         placeholder="Service Port"
                         aria-label="服务端口"
@@ -1227,7 +1227,7 @@ spec:
                       />
                       <input
                         type="number"
-                        className="col-span-3 mono text-[12.5px] px-2 py-1.5 border border-[var(--border)] rounded"
+                        className="col-span-3 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
                         value={portItem.targetPort}
                         placeholder="Target Port"
                         aria-label="容器端口"

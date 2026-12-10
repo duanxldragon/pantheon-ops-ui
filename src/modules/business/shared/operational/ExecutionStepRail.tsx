@@ -49,7 +49,7 @@ const ExecutionStepRail: React.FC<ExecutionStepRailProps> = ({
     ))}
 
     <div className="attempts">
-      <span className="text-[12px] text-[#667085] font-medium">执行批次</span>
+      <span className="text-[12px] text-[var(--text-secondary)] font-medium">执行批次</span>
       {(['#2', '#1'] as const).map((att) => (
         <button
           type="button"

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, FileCode, FolderUp, Plus, ShieldCheck } from 'lucide-react';
+import { Edit3, Eye, FileCode, FolderUp, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   AppModal,
   AppTable,
@@ -95,6 +95,8 @@ const FileLibraryPage: React.FC<{
   const [selectedId, setSelectedId] = useState<string>(INITIAL_FILES[0].id);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [editFileTarget, setEditFileTarget] = useState<ControlledFileItem | null>(null);
+  const [deleteFileTarget, setDeleteFileTarget] = useState<ControlledFileItem | null>(null);
 
   const filtered = files.filter((f) => {
     const q = query.trim().toLowerCase();
@@ -141,7 +143,7 @@ const FileLibraryPage: React.FC<{
                 <dt>文件大小</dt>
                 <dd className="mono">{active.size}</dd>
                 <dt>SHA-256</dt>
-                <dd className="mono text-[11.5px]">{active.sha256}</dd>
+                <dd className="mono text-[12px]">{active.sha256}</dd>
                 <dt>存储端点</dt>
                 <dd className="mono">{active.bucket}</dd>
                 <dt>引用场景</dt>
@@ -192,7 +194,7 @@ const FileLibraryPage: React.FC<{
                 <th>版本 / 大小</th>
                 <th>SHA-256 摘要</th>
                 <th>引用场景</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -207,19 +209,19 @@ const FileLibraryPage: React.FC<{
                       <span className="record-badge-icon">
                         <FileCode size={14} />
                       </span>
-                      <strong className="mono text-[12.5px]">{f.name}</strong>
+                      <strong className="mono text-[13px]">{f.name}</strong>
                     </div>
                   </td>
                   <td>{f.kind}</td>
                   <td className="mono text-[12px]">
                     {f.version} · {f.size}
                   </td>
-                  <td className="mono text-[11.5px] text-[var(--text-muted)]">
+                  <td className="mono text-[12px] text-[var(--text-muted)]">
                     <ShieldCheck size={12} className="inline mr-1 text-[#067647]" />
                     {f.sha256}
                   </td>
-                  <td className="text-[12.5px]">{f.usedBy}</td>
-                  <td className="text-right">
+                  <td className="text-[13px]">{f.usedBy}</td>
+                  <td className="whitespace-nowrap">
                     <div className="table-actions">
                       <button
                         type="button"
@@ -234,6 +236,17 @@ const FileLibraryPage: React.FC<{
                       </button>
                       <button
                         type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditFileTarget({ ...f });
+                        }}
+                      >
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
                         className="btn btn-primary btn-sm"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -241,6 +254,17 @@ const FileLibraryPage: React.FC<{
                         }}
                       >
                         去分发
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteFileTarget(f);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        <span>删除</span>
                       </button>
                     </div>
                   </td>
@@ -319,6 +343,71 @@ const FileLibraryPage: React.FC<{
           onToast(`已入库受控文件 ${item.name}`, `版本 ${item.version} · SHA-256 指纹已生成`);
         }}
       />
+      <ResourceFormModal
+        visible={editFileTarget !== null}
+        title={`编辑受控文件 · ${editFileTarget?.name ?? ''}`}
+        subtitle="更新配置基线内容与版本号后将自动重算 SHA-256 摘要"
+        submitLabel="保存新版本"
+        fields={[
+          { name: 'version', label: '版本号', required: true, defaultValue: editFileTarget?.version ?? 'v1' },
+          { name: 'usedBy', label: '引用场景说明', required: true, defaultValue: editFileTarget?.usedBy ?? '' },
+          {
+            name: 'content',
+            label: '配置内容',
+            type: 'code',
+            defaultValue: editFileTarget?.previewContent ?? '',
+          },
+        ]}
+        onCancel={() => setEditFileTarget(null)}
+        onSubmit={(vals) => {
+          if (!editFileTarget) return;
+          setFiles((prev) =>
+            prev.map((item) =>
+              item.id === editFileTarget.id
+                ? {
+                    ...item,
+                    version: vals.version.trim() || item.version,
+                    usedBy: vals.usedBy.trim() || item.usedBy,
+                    previewContent: vals.content || item.previewContent,
+                  }
+                : item,
+            ),
+          );
+          onToast('受控文件已更新', `${editFileTarget.name} (${vals.version})`);
+          setEditFileTarget(null);
+        }}
+      />
+
+      <AppModal
+        visible={deleteFileTarget !== null}
+        size="sm"
+        title="确认删除受控文件"
+        subtitle={deleteFileTarget ? `即将从受控文件库移除「${deleteFileTarget.name}」` : ''}
+        onCancel={() => setDeleteFileTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteFileTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteFileTarget) return;
+                setFiles((prev) => prev.filter((item) => item.id !== deleteFileTarget.id));
+                onToast('受控文件已删除', deleteFileTarget.name);
+                setDeleteFileTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除后该文件将从 prod-artifacts 分发候选库移除，已下发到远端主机的文件不受影响。
+        </p>
+      </AppModal>
     </PageContainer>
   );
 };

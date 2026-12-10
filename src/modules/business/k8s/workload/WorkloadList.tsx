@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Container, Download, Minus, Plus, Upload } from 'lucide-react';
+import { Container, Download, Edit3, Minus, Plus, Trash2, Upload } from 'lucide-react';
 import { AppModal, AppTable, PageContainer, PageSplitLayout, SideRailPanel } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -66,6 +66,8 @@ const WorkloadList: React.FC<{
   const [scaleOpen, setScaleOpen] = useState(false);
   const [targetReplicas, setTargetReplicas] = useState(3);
   const [yamlPreviewOpen, setYamlPreviewOpen] = useState(false);
+  const [editWorkloadTarget, setEditWorkloadTarget] = useState<WorkloadItem | null>(null);
+  const [deleteWorkloadTarget, setDeleteWorkloadTarget] = useState<WorkloadItem | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
 
@@ -176,7 +178,7 @@ const WorkloadList: React.FC<{
               >
                 <div className="flex-1 min-w-0">
                   <strong className="block truncate">全部命名空间</strong>
-                  <small className="text-[11.5px] text-[#667085]">{clusterWorkloads.length} workloads</small>
+                  <small className="text-[12px] text-[var(--text-secondary)]">{clusterWorkloads.length} workloads</small>
                 </div>
                 <StatusBadge tone={activeCluster.tone}>{activeCluster.name}</StatusBadge>
               </button>
@@ -189,7 +191,7 @@ const WorkloadList: React.FC<{
                 >
                   <div className="flex-1 min-w-0">
                     <strong className="block truncate">{n.name}</strong>
-                    <small className="text-[11.5px] text-[#667085]">{n.count}</small>
+                    <small className="text-[12px] text-[var(--text-secondary)]">{n.count}</small>
                   </div>
                   <StatusBadge tone={n.tone}>{n.status}</StatusBadge>
                 </button>
@@ -203,16 +205,16 @@ const WorkloadList: React.FC<{
             extra={<StatusBadge tone={activeW.tone}>{activeW.status}</StatusBadge>}
           >
             <h3 className="text-[16px] font-bold mb-1">{activeW.name}</h3>
-            <p className="text-[12.5px] text-[#667085] mb-3">
+            <p className="text-[13px] text-[var(--text-secondary)] mb-3">
               当前关联对象：{activeW.podName}
             </p>
 
-            <div className="flex flex-col gap-1.5 text-[12.5px] mb-3">
+            <div className="flex flex-col gap-1.5 text-[13px] mb-3">
               <div className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e2e7ef] flex justify-between">
-                <span className="text-[#667085]">{activeW.kind}</span>
+                <span className="text-[var(--text-secondary)]">{activeW.kind}</span>
                 <strong>{activeW.name}</strong>
               </div>
-              <div className="text-center text-[#98a2b3]">↓</div>
+              <div className="text-center text-[var(--text-muted)]">↓</div>
               <div className="p-2.5 rounded-lg bg-[#fef3f2] border border-[#fecdca] flex justify-between">
                 <span className="text-[#b42318]">Pod</span>
                 <strong className="mono">{activeW.podName}</strong>
@@ -303,7 +305,7 @@ const WorkloadList: React.FC<{
                 <th>镜像版本</th>
                 <th>副本</th>
                 <th>状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -320,7 +322,7 @@ const WorkloadList: React.FC<{
                       </span>
                       <div>
                         <strong className="block">{w.name}</strong>
-                        <small className="text-[11.5px] text-[#667085] mono">{w.podName}</small>
+                        <small className="text-[12px] text-[var(--text-secondary)] mono">{w.podName}</small>
                       </div>
                     </div>
                   </td>
@@ -331,7 +333,7 @@ const WorkloadList: React.FC<{
                   <td>
                     <StatusBadge tone={w.tone}>{w.status}</StatusBadge>
                   </td>
-                  <td className="text-right">
+                  <td className="whitespace-nowrap">
                     <div className="table-actions">
                       <button
                         type="button"
@@ -351,6 +353,17 @@ const WorkloadList: React.FC<{
                         className="btn btn-ghost btn-sm"
                         onClick={(e) => {
                           e.stopPropagation();
+                          setEditWorkloadTarget({ ...w });
+                        }}
+                      >
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setSelectedWorkload(w.name);
                           setYamlPreviewOpen(true);
                         }}
@@ -359,13 +372,14 @@ const WorkloadList: React.FC<{
                       </button>
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onView('logs');
+                          setDeleteWorkloadTarget(w);
                         }}
                       >
-                        日志
+                        <Trash2 size={12} />
+                        <span>删除</span>
                       </button>
                     </div>
                   </td>
@@ -495,8 +509,8 @@ const WorkloadList: React.FC<{
       >
         <div className="flex items-center justify-between p-4 rounded-lg bg-[#f8fafc] border border-[#e2e7ef]">
           <div>
-            <strong className="block text-[13.5px]">期望副本数 (Replicas)</strong>
-            <small className="text-[12px] text-[#667085]">将触发滚动扩缩容调度</small>
+            <strong className="block text-[14px]">期望副本数 (Replicas)</strong>
+            <small className="text-[12px] text-[var(--text-secondary)]">将触发滚动扩缩容调度</small>
           </div>
           <div className="counter-group">
             <button
@@ -603,6 +617,112 @@ spec:
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
+      <AppModal
+        visible={editWorkloadTarget !== null}
+        size="sm"
+        title={`编辑工作负载镜像与版本 · ${editWorkloadTarget?.name ?? ''}`}
+        subtitle={editWorkloadTarget ? `${activeCluster.name} / ${editWorkloadTarget.ns}` : ''}
+        onCancel={() => setEditWorkloadTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditWorkloadTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!editWorkloadTarget) return;
+                setWorkloads((prev) =>
+                  prev.map((item) =>
+                    item.cluster === editWorkloadTarget.cluster && item.name === editWorkloadTarget.name
+                      ? {
+                          ...item,
+                          ver: editWorkloadTarget.ver.trim() || item.ver,
+                          kind: editWorkloadTarget.kind,
+                          status: 'Running',
+                          tone: 'ok',
+                        }
+                      : item,
+                  ),
+                );
+                onToast('工作负载已滚动更新', `${editWorkloadTarget.name} -> ${editWorkloadTarget.ver}`);
+                setEditWorkloadTarget(null);
+              }}
+            >
+              保存并滚动更新
+            </button>
+          </>
+        }
+      >
+        {editWorkloadTarget && (
+          <div className="flex flex-col gap-3">
+            <label className="form-field m-0">
+              <span>控制器类型</span>
+              <select
+                value={editWorkloadTarget.kind}
+                onChange={(e) =>
+                  setEditWorkloadTarget({ ...editWorkloadTarget, kind: e.target.value })
+                }
+              >
+                <option value="Deployment">Deployment</option>
+                <option value="StatefulSet">StatefulSet</option>
+                <option value="DaemonSet">DaemonSet</option>
+                <option value="CronJob">CronJob</option>
+              </select>
+            </label>
+            <label className="form-field m-0">
+              <span>目标镜像版本 Tag *</span>
+              <input
+                className="mono"
+                value={editWorkloadTarget.ver}
+                onChange={(e) =>
+                  setEditWorkloadTarget({ ...editWorkloadTarget, ver: e.target.value })
+                }
+              />
+            </label>
+          </div>
+        )}
+      </AppModal>
+
+      <AppModal
+        visible={deleteWorkloadTarget !== null}
+        size="sm"
+        title="确认删除工作负载"
+        subtitle={deleteWorkloadTarget ? `即将销毁 ${deleteWorkloadTarget.kind}/${deleteWorkloadTarget.name}` : ''}
+        onCancel={() => setDeleteWorkloadTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteWorkloadTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteWorkloadTarget) return;
+                setWorkloads((prev) =>
+                  prev.filter(
+                    (item) =>
+                      !(
+                        item.cluster === deleteWorkloadTarget.cluster &&
+                        item.name === deleteWorkloadTarget.name
+                      ),
+                  ),
+                );
+                onToast('已删除工作负载', `${deleteWorkloadTarget.ns}/${deleteWorkloadTarget.name}`);
+                setDeleteWorkloadTarget(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除工作负载控制器将同步终止其管理的全部运行中 Pod 副本。
+        </p>
+      </AppModal>
     </PageContainer>
   );
 };

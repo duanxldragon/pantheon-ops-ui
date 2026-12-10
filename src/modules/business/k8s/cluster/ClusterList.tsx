@@ -287,7 +287,7 @@ const ClusterList: React.FC<{
                 </strong>
                 <StatusBadge tone="run">{activeCluster.envTag}</StatusBadge>
               </div>
-              <small className="block mono text-[11.5px] text-[#667085] break-all">
+              <small className="block mono text-[12px] text-[var(--text-secondary)] break-all">
                 {activeCluster.endpoint}
               </small>
             </div>
@@ -441,7 +441,7 @@ const ClusterList: React.FC<{
                 <th>业务范围</th>
                 <th>CPU / 内存</th>
                 <th>状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -475,7 +475,7 @@ const ClusterList: React.FC<{
                         <StatusBadge tone="idle">{c.envTag}</StatusBadge>
                         {isActive && <StatusBadge tone="run">当前上下文</StatusBadge>}
                       </div>
-                      <small className="block mono text-[11.5px] text-[#667085] mt-0.5">
+                      <small className="block mono text-[12px] text-[var(--text-secondary)] mt-0.5">
                         {c.endpoint}
                       </small>
                     </td>
@@ -484,14 +484,14 @@ const ClusterList: React.FC<{
                     <td className="tabular font-medium">
                       {c.nodesReady} / {c.nodesTotal}
                     </td>
-                    <td className="text-[12.5px] text-[#475467]">{c.domainScope}</td>
-                    <td className="tabular text-[12.5px]">
+                    <td className="text-[13px] text-[#475467]">{c.domainScope}</td>
+                    <td className="tabular text-[13px]">
                       {c.cpuUtil}% / {c.memUtil}%
                     </td>
                     <td>
                       <StatusBadge tone={c.tone}>{c.status}</StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
@@ -604,7 +604,7 @@ const ClusterList: React.FC<{
                   <th>Pod 密度</th>
                   <th>CPU / 内存水位</th>
                   <th>调度状态</th>
-                  <th className="text-right">节点运维</th>
+                  <th className="whitespace-nowrap">节点运维</th>
                 </tr>
               </thead>
               <tbody>
@@ -621,14 +621,14 @@ const ClusterList: React.FC<{
                     <tr key={node.name}>
                       <td>
                         <strong className="block mono">{node.name}</strong>
-                        <small className="block mono text-[11.5px] text-[var(--text-muted)]">
+                        <small className="block mono text-[12px] text-[var(--text-muted)]">
                           {node.ip}
                         </small>
                       </td>
                       <td className="mono text-[12px]">{node.role}</td>
                       <td className="mono text-[12px]">{activeCluster.version} · containerd</td>
                       <td className="tabular font-medium">{node.pods}</td>
-                      <td className="tabular text-[12.5px]">
+                      <td className="tabular text-[13px]">
                         {node.cpu}% / {node.mem}%
                       </td>
                       <td>
@@ -642,7 +642,7 @@ const ClusterList: React.FC<{
                               : 'Ready'}
                         </StatusBadge>
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
                           <button
                             type="button"
@@ -724,7 +724,7 @@ const ClusterList: React.FC<{
                     <th>CPU 配额水位 (Quota)</th>
                     <th>内存配额水位 (Quota)</th>
                     <th>健康态势</th>
-                    <th className="text-right">操作</th>
+                    <th className="whitespace-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -734,13 +734,13 @@ const ClusterList: React.FC<{
                   ].map((ns, idx) => (
                     <tr key={ns.name}>
                       <td className="mono font-semibold">{ns.name}</td>
-                      <td className="mono text-[12.5px]">{ns.count}</td>
-                      <td className="tabular text-[12.5px]">{12 + idx * 4} / 32 Cores</td>
-                      <td className="tabular text-[12.5px]">{24 + idx * 8} / 64 GiB</td>
+                      <td className="mono text-[13px]">{ns.count}</td>
+                      <td className="tabular text-[13px]">{12 + idx * 4} / 32 Cores</td>
+                      <td className="tabular text-[13px]">{24 + idx * 8} / 64 GiB</td>
                       <td>
                         <StatusBadge tone={ns.tone}>{ns.status}</StatusBadge>
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
                           <button
                             type="button"
@@ -871,7 +871,7 @@ const ClusterList: React.FC<{
           {authMode === 'kubeconfig' && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-[12.5px] font-medium text-[#344054]">
+                <span className="text-[13px] font-medium text-[#344054]">
                   Kubeconfig 配置内容（YAML）
                 </span>
                 <div className="flex items-center gap-2">
@@ -930,7 +930,7 @@ const ClusterList: React.FC<{
                   onChange={(e) => setTokenText(e.target.value)}
                 />
               </label>
-              <label className="flex items-center gap-2 text-[12.5px] cursor-pointer">
+              <label className="flex items-center gap-2 text-[13px] cursor-pointer">
                 <input
                   type="checkbox"
                   className="w-4 h-4 accent-[var(--primary)]"

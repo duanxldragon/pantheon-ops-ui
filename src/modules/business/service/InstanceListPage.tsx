@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Cpu,
   Database,
+  Edit3,
   ExternalLink,
   Link2,
   Network,
@@ -10,6 +11,7 @@ import {
   Plus,
   Rocket,
   Server,
+  Trash2,
   Unlink,
 } from 'lucide-react';
 import {
@@ -28,6 +30,7 @@ import {
   StatusBadge,
   useOpsWorkflow,
   type OpsAppInfraRefRecord,
+  type OpsServiceInstanceRecord,
 } from '../shared';
 
 const InstanceListPage: React.FC<{
@@ -42,8 +45,10 @@ const InstanceListPage: React.FC<{
     appInfraRefs,
     hosts,
     registerServiceInstance,
+    updateServiceInstance,
     removeServiceInstance,
     bindAppInfraRef,
+    updateAppInfraRef,
     unbindAppInfraRef,
     setWorkflowTargetIps,
   } = useOpsWorkflow();
@@ -68,6 +73,8 @@ const InstanceListPage: React.FC<{
     useState<OpsAppInfraRefRecord['category']>('数据库');
   const [refTargetId, setRefTargetId] = useState('');
   const [refPurpose, setRefPurpose] = useState('读写事务主库连接');
+  const [editProcTarget, setEditProcTarget] = useState<OpsServiceInstanceRecord | null>(null);
+  const [editRefTarget, setEditRefTarget] = useState<OpsAppInfraRefRecord | null>(null);
 
   const filteredProcesses = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -336,7 +343,7 @@ const InstanceListPage: React.FC<{
             </SideRailPanel>
           ) : (
             <SideRailPanel title="基础组件独立性约束">
-              <p className="text-[12.5px] text-[var(--text-secondary)] mt-0 mb-3 leading-relaxed">
+              <p className="text-[13px] text-[var(--text-secondary)] mt-0 mb-3 leading-relaxed">
                 数据库（MySQL/PG）、缓存（Redis）、消息队列（MQ）与接入网关作为<strong>独立基础服务</strong>在各自模块中自治维护；应用层仅保存轻量外键引用以组装依赖拓扑。
               </p>
               <div className="flex flex-col gap-2">
@@ -421,7 +428,7 @@ const InstanceListPage: React.FC<{
                     <th>监听端点</th>
                     <th>版本 (当前 / 基线)</th>
                     <th>状态</th>
-                    <th className="text-right">操作</th>
+                    <th className="whitespace-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -446,10 +453,10 @@ const InstanceListPage: React.FC<{
                           </div>
                         </div>
                       </td>
-                      <td className="font-medium text-[12.5px]">{inst.appName}</td>
-                      <td className="mono text-[12.5px]">{inst.hostOrPod}</td>
-                      <td className="mono text-[12.5px]">{inst.endpoint}</td>
-                      <td className="mono text-[12.5px]">
+                      <td className="font-medium text-[13px]">{inst.appName}</td>
+                      <td className="mono text-[13px]">{inst.hostOrPod}</td>
+                      <td className="mono text-[13px]">{inst.endpoint}</td>
+                      <td className="mono text-[13px]">
                         <span
                           className={
                             inst.version !== inst.baselineVersion
@@ -467,7 +474,7 @@ const InstanceListPage: React.FC<{
                       <td>
                         <StatusBadge tone={inst.tone}>{inst.status}</StatusBadge>
                       </td>
-                      <td className="text-right">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
                           {inst.version !== inst.baselineVersion && (
                             <button
@@ -486,11 +493,23 @@ const InstanceListPage: React.FC<{
                             className="btn btn-ghost btn-sm"
                             onClick={(e) => {
                               e.stopPropagation();
-                              removeServiceInstance(inst.id);
-                              onToast(`已解除业务实例登记 ${inst.serviceName}`, inst.hostOrPod);
+                              setEditProcTarget({ ...inst });
                             }}
                           >
-                            解绑
+                            <Edit3 size={12} />
+                            <span>编辑</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm text-[var(--danger)]"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeServiceInstance(inst.id);
+                              onToast(`已删除业务实例登记 ${inst.serviceName}`, inst.hostOrPod);
+                            }}
+                          >
+                            <Trash2 size={12} />
+                            <span>删除</span>
                           </button>
                         </div>
                       </td>
@@ -522,13 +541,13 @@ const InstanceListPage: React.FC<{
                   <th>被引用的独立实例</th>
                   <th>连接端点</th>
                   <th>业务依赖用途</th>
-                  <th className="text-right">操作（不删除底层实例）</th>
+                  <th className="whitespace-nowrap">操作（不删除底层实例）</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredDeps.map((ref) => (
                   <tr key={ref.id}>
-                    <td className="font-semibold text-[12.5px]">{ref.appName}</td>
+                    <td className="font-semibold text-[13px]">{ref.appName}</td>
                     <td>
                       <span className="badge badge-info">{ref.category}</span>
                     </td>
@@ -536,17 +555,25 @@ const InstanceListPage: React.FC<{
                       <strong className="mono text-[13px]">{ref.targetName}</strong>
                     </td>
                     <td className="mono text-[12px]">{ref.endpoint}</td>
-                    <td className="text-[12.5px] text-[var(--text-secondary)]">
+                    <td className="text-[13px] text-[var(--text-secondary)]">
                       {ref.purpose}
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
                           onClick={() => onView(ref.targetView)}
                         >
-                          独立组件控制台 ›
+                          独立控制台 ›
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setEditRefTarget({ ...ref })}
+                        >
+                          <Edit3 size={12} />
+                          <span>编辑用途</span>
                         </button>
                         <button
                           type="button"
@@ -554,12 +581,13 @@ const InstanceListPage: React.FC<{
                           onClick={() => {
                             unbindAppInfraRef(ref.id);
                             onToast(
-                              '已解除应用依赖引用',
+                              '已删除应用依赖引用',
                               `底层独立实例 ${ref.targetName} 不受影响，仍继续独立运行`,
                             );
                           }}
                         >
-                          解除引用
+                          <Trash2 size={12} />
+                          <span>删除引用</span>
                         </button>
                       </div>
                     </td>
@@ -734,6 +762,134 @@ const InstanceListPage: React.FC<{
             />
           </label>
         </form>
+      </AppModal>
+
+      <AppModal
+        visible={editProcTarget !== null}
+        size="md"
+        title={`编辑业务进程实例 · ${editProcTarget?.serviceName ?? ''}`}
+        subtitle={editProcTarget ? `实例编号 ${editProcTarget.id} · ${editProcTarget.hostOrPod}` : ''}
+        onCancel={() => setEditProcTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditProcTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!editProcTarget) return;
+                const isDrift = editProcTarget.version.trim() !== editProcTarget.baselineVersion.trim();
+                updateServiceInstance(editProcTarget.id, {
+                  appName: editProcTarget.appName,
+                  endpoint: editProcTarget.endpoint.trim(),
+                  version: editProcTarget.version.trim(),
+                  baselineVersion: editProcTarget.baselineVersion.trim(),
+                  status: isDrift ? '版本漂移' : '健康',
+                  tone: isDrift ? 'warn' : 'ok',
+                });
+                onToast('进程实例已更新', `${editProcTarget.serviceName} (${editProcTarget.endpoint})`);
+                setEditProcTarget(null);
+              }}
+            >
+              保存修改
+            </button>
+          </>
+        }
+      >
+        {editProcTarget && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="form-field m-0">
+              <span>归属应用</span>
+              <select
+                value={editProcTarget.appName}
+                onChange={(e) => setEditProcTarget({ ...editProcTarget, appName: e.target.value })}
+              >
+                <option value="订单应用">订单应用</option>
+                <option value="支付应用">支付应用</option>
+                <option value="库存应用">库存应用</option>
+                <option value="会员应用">会员应用</option>
+              </select>
+            </label>
+            <label className="form-field m-0">
+              <span>监听端点 (IP:Port)</span>
+              <input
+                className="mono"
+                value={editProcTarget.endpoint}
+                onChange={(e) => setEditProcTarget({ ...editProcTarget, endpoint: e.target.value })}
+              />
+            </label>
+            <label className="form-field m-0">
+              <span>当前版本</span>
+              <input
+                className="mono"
+                value={editProcTarget.version}
+                onChange={(e) => setEditProcTarget({ ...editProcTarget, version: e.target.value })}
+              />
+            </label>
+            <label className="form-field m-0">
+              <span>基线版本</span>
+              <input
+                className="mono"
+                value={editProcTarget.baselineVersion}
+                onChange={(e) =>
+                  setEditProcTarget({ ...editProcTarget, baselineVersion: e.target.value })
+                }
+              />
+            </label>
+          </div>
+        )}
+      </AppModal>
+
+      <AppModal
+        visible={editRefTarget !== null}
+        size="sm"
+        title={`编辑组件依赖用途 · ${editRefTarget?.targetName ?? ''}`}
+        subtitle={editRefTarget ? `消费方应用：${editRefTarget.appName}` : ''}
+        onCancel={() => setEditRefTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditRefTarget(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!editRefTarget) return;
+                updateAppInfraRef(editRefTarget.id, {
+                  purpose: editRefTarget.purpose.trim() || '业务依赖引用',
+                  endpoint: editRefTarget.endpoint.trim(),
+                });
+                onToast('依赖引用已更新', `${editRefTarget.appName} -> ${editRefTarget.targetName}`);
+                setEditRefTarget(null);
+              }}
+            >
+              保存修改
+            </button>
+          </>
+        }
+      >
+        {editRefTarget && (
+          <div className="flex flex-col gap-3">
+            <label className="form-field m-0">
+              <span>连接端点</span>
+              <input
+                className="mono"
+                value={editRefTarget.endpoint}
+                onChange={(e) => setEditRefTarget({ ...editRefTarget, endpoint: e.target.value })}
+              />
+            </label>
+            <label className="form-field m-0">
+              <span>依赖用途说明</span>
+              <input
+                value={editRefTarget.purpose}
+                onChange={(e) => setEditRefTarget({ ...editRefTarget, purpose: e.target.value })}
+              />
+            </label>
+          </div>
+        )}
       </AppModal>
     </PageContainer>
   );

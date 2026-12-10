@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, Download, Layers, Package, Search, Upload } from 'lucide-react';
+import { Activity, Download, Edit3, Layers, Package, Search, Trash2, Upload } from 'lucide-react';
 import { AppModal, AppTable, PageContainer } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -61,6 +61,8 @@ const BizScopeList: React.FC<{
   const [exportOpen, setExportOpen] = useState(false);
   const [diffModalOpen, setDiffModalOpen] = useState(false);
   const [capacityModalOpen, setCapacityModalOpen] = useState(false);
+  const [editDomain, setEditDomain] = useState<(typeof domainList)[number] | null>(null);
+  const [deleteDomain, setDeleteDomain] = useState<(typeof domainList)[number] | null>(null);
 
   const domains = domainList.filter((d) => {
     const matchQ = !query.trim() || d.name.includes(query.trim()) || d.desc.includes(query.trim());
@@ -178,7 +180,7 @@ const BizScopeList: React.FC<{
                   >
                     {d.name}
                   </button>
-                  <p className="text-[12px] text-[#667085] m-0">
+                  <p className="text-[12px] text-[var(--text-secondary)] m-0">
                     {d.desc} · 负责人 {d.owner}
                   </p>
                 </div>
@@ -191,22 +193,22 @@ const BizScopeList: React.FC<{
                   <strong className="block text-[16px]">
                     {liveDomainMetrics[d.name]?.hostIps.length ?? d.res}
                   </strong>
-                  <small className="text-[12px] text-[#667085]">已关联主机 (引用)</small>
+                  <small className="text-[12px] text-[var(--text-secondary)]">已关联主机 (引用)</small>
                 </div>
                 <div>
                   <strong className="block text-[16px]">
                     {liveDomainMetrics[d.name]?.svcs || d.svc}
                   </strong>
-                  <small className="text-[12px] text-[#667085]">关联主机实例</small>
+                  <small className="text-[12px] text-[var(--text-secondary)]">关联主机实例</small>
                 </div>
                 <div>
                   <strong className="block text-[16px]">dev / test / prod</strong>
-                  <small className="text-[12px] text-[#667085]">启用环境</small>
+                  <small className="text-[12px] text-[var(--text-secondary)]">启用环境</small>
                 </div>
               </div>
               <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[#edf1f6]">
                 <span className="text-[12px] text-[#475467]">{d.note}</span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
@@ -215,7 +217,15 @@ const BizScopeList: React.FC<{
                       onView('bizscopeDetail');
                     }}
                   >
-                    <span>域详情</span>
+                    <span>详情</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setEditDomain({ ...d })}
+                  >
+                    <Edit3 size={12} />
+                    <span>编辑</span>
                   </button>
                   <button
                     type="button"
@@ -223,7 +233,15 @@ const BizScopeList: React.FC<{
                     onClick={() => onView('ownership')}
                   >
                     <Layers size={12} />
-                    <span>资源归属绑定</span>
+                    <span>资源绑定</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm text-[var(--danger)]"
+                    onClick={() => setDeleteDomain(d)}
+                  >
+                    <Trash2 size={12} />
+                    <span>删除</span>
                   </button>
                 </div>
               </div>
@@ -242,7 +260,7 @@ const BizScopeList: React.FC<{
                 <th>服务数</th>
                 <th>健康度</th>
                 <th>状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -265,8 +283,29 @@ const BizScopeList: React.FC<{
                       {d.risk > 0 ? `${d.risk} 风险` : '健康'}
                     </StatusBadge>
                   </td>
-                  <td className="text-right">
+                  <td className="whitespace-nowrap">
                     <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveBizDomain(d.name);
+                          onView('bizscopeDetail');
+                        }}
+                      >
+                        详情
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditDomain({ ...d });
+                        }}
+                      >
+                        编辑
+                      </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
@@ -279,13 +318,13 @@ const BizScopeList: React.FC<{
                       </button>
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setDiffModalOpen(true);
+                          setDeleteDomain(d);
                         }}
                       >
-                        差异
+                        删除
                       </button>
                     </div>
                   </td>
@@ -311,7 +350,7 @@ const BizScopeList: React.FC<{
             <div>
               <strong className="mr-3">订单中心</strong>
               <span className="mono text-[#475467]">staging (v2.8.0) → prod (v2.7.1)</span>
-              <span className="ml-3 text-[#667085]">版本落后 · 配置项差异 3</span>
+              <span className="ml-3 text-[var(--text-secondary)]">版本落后 · 配置项差异 3</span>
             </div>
             <button
               type="button"
@@ -325,7 +364,7 @@ const BizScopeList: React.FC<{
             <div>
               <strong className="mr-3">履约中心</strong>
               <span className="mono text-[#475467]">test (5 实例) → prod (3 实例)</span>
-              <span className="ml-3 text-[#667085]">容量差异 · 生产副本低于测试</span>
+              <span className="ml-3 text-[var(--text-secondary)]">容量差异 · 生产副本低于测试</span>
             </div>
             <button
               type="button"
@@ -487,6 +526,80 @@ const BizScopeList: React.FC<{
             </tr>
           </tbody>
         </AppTable>
+      </AppModal>
+      <ResourceFormModal
+        visible={editDomain !== null}
+        title={`编辑业务域 · ${editDomain?.name ?? ''}`}
+        subtitle="修改业务域职责说明、责任人或启停状态"
+        submitLabel="保存修改"
+        fields={[
+          { name: 'desc', label: '职责定位', required: true, defaultValue: editDomain?.desc ?? '' },
+          {
+            name: 'owner',
+            label: '负责人',
+            type: 'select',
+            options: ['王晨', '李明', 'Administrator'],
+            defaultValue: editDomain?.owner ?? '王晨',
+            required: true,
+          },
+          {
+            name: 'health',
+            label: '业务域状态',
+            type: 'select',
+            options: ['启用', '只读冻结'],
+            defaultValue: editDomain?.health ?? '启用',
+            required: true,
+          },
+        ]}
+        onCancel={() => setEditDomain(null)}
+        onSubmit={(vals) => {
+          if (!editDomain) return;
+          setDomainList((prev) =>
+            prev.map((item) =>
+              item.name === editDomain.name
+                ? {
+                    ...item,
+                    desc: vals.desc.trim() || item.desc,
+                    owner: vals.owner,
+                    health: vals.health,
+                  }
+                : item,
+            ),
+          );
+          onToast(`已更新业务域「${editDomain.name}」`, `负责人：${vals.owner} · 状态：${vals.health}`);
+          setEditDomain(null);
+        }}
+      />
+
+      <AppModal
+        visible={deleteDomain !== null}
+        size="sm"
+        title="确认删除业务域"
+        subtitle={deleteDomain ? `即将移除业务域「${deleteDomain.name}」` : ''}
+        onCancel={() => setDeleteDomain(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteDomain(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteDomain) return;
+                setDomainList((prev) => prev.filter((item) => item.name !== deleteDomain.name));
+                onToast('已删除业务域', `业务域「${deleteDomain.name}」已移除，关联主机自动回退至未关联状态`);
+                setDeleteDomain(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          业务域与 CMDB 资产为松耦合关系，删除该业务域不会删除底层主机，仅解除主机归属标签。
+        </p>
       </AppModal>
     </PageContainer>
   );

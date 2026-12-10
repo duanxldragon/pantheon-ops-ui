@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Plus, RefreshCw, Tag } from 'lucide-react';
+import { CheckCircle2, Edit3, Plus, RefreshCw, Tag, Trash2 } from 'lucide-react';
 import {
   AppTable,
   PageContainer,
@@ -75,6 +75,7 @@ const CmdbLabelModelPage: React.FC<{
   const [schemas, setSchemas] = useState<LabelSchemaItem[]>(INITIAL_SCHEMAS);
   const [selectedKey, setSelectedKey] = useState<string>('env');
   const [createOpen, setCreateOpen] = useState(false);
+  const [editSchema, setEditSchema] = useState<LabelSchemaItem | null>(null);
 
   const coverageStats = useMemo(() => {
     return schemas.map((s) => {
@@ -187,9 +188,9 @@ const CmdbLabelModelPage: React.FC<{
             >
               <div className="flex items-center gap-2 mb-2">
                 <Tag size={15} className="text-[var(--primary)]" />
-                <strong className="mono text-[14.5px]">{active.schema.key}</strong>
+                <strong className="mono text-[15px]">{active.schema.key}</strong>
               </div>
-              <p className="text-[12.5px] text-[var(--text-secondary)] mt-0 mb-3">
+              <p className="text-[13px] text-[var(--text-secondary)] mt-0 mb-3">
                 {active.schema.purpose}
               </p>
 
@@ -201,7 +202,7 @@ const CmdbLabelModelPage: React.FC<{
                 <dt>是否必填</dt>
                 <dd>{active.schema.required ? '必填' : '选填（按需打标）'}</dd>
                 <dt>候选值清单</dt>
-                <dd className="mono text-[11.5px]">{active.schema.allowedValues}</dd>
+                <dd className="mono text-[12px]">{active.schema.allowedValues}</dd>
                 <dt>主机覆盖数</dt>
                 <dd>
                   {active.covered} / {hosts.length} 台
@@ -236,6 +237,7 @@ const CmdbLabelModelPage: React.FC<{
                 <th>候选值范围</th>
                 <th>必填约束</th>
                 <th>当前覆盖主机</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -250,7 +252,7 @@ const CmdbLabelModelPage: React.FC<{
                   </td>
                   <td>
                     <strong className="block text-[13px]">{item.schema.title}</strong>
-                    <small className="text-[11.5px] text-[var(--text-muted)]">
+                    <small className="text-[12px] text-[var(--text-muted)]">
                       {item.schema.purpose}
                     </small>
                   </td>
@@ -263,6 +265,37 @@ const CmdbLabelModelPage: React.FC<{
                   </td>
                   <td className="tabular">
                     {item.covered} / {hosts.length} ({item.pct}%)
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditSchema({ ...item.schema });
+                        }}
+                      >
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      {!item.schema.required && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm text-[var(--danger)]"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSchemas((prev) =>
+                              prev.filter((s) => s.key !== item.schema.key),
+                            );
+                            onToast('已删除标签规范', item.schema.key);
+                          }}
+                        >
+                          <Trash2 size={12} />
+                          <span>删除</span>
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -313,6 +346,54 @@ const CmdbLabelModelPage: React.FC<{
           setSelectedKey(added.key);
           setCreateOpen(false);
           onToast(`已新增标签规范 ${added.key}`, added.title);
+        }}
+      />
+
+      <ResourceFormModal
+        visible={editSchema !== null}
+        title={editSchema ? `编辑标签规范 · ${editSchema.key}` : ''}
+        subtitle="调整标签属性名称、候选值范围与用途说明"
+        submitLabel="保存修改"
+        initialValues={
+          editSchema
+            ? {
+                title: editSchema.title,
+                valueMode: editSchema.valueMode,
+                allowedValues: editSchema.allowedValues,
+                purpose: editSchema.purpose,
+              }
+            : undefined
+        }
+        fields={[
+          { name: 'title', label: '标签中文名称', required: true },
+          {
+            name: 'valueMode',
+            label: '取值模式',
+            type: 'select',
+            options: ['枚举约束 (enum)', '系统字典 (dict)', '自由输入 (free)'],
+            required: true,
+          },
+          { name: 'allowedValues', label: '候选值清单', required: true },
+          { name: 'purpose', label: '属性用途说明', required: true },
+        ]}
+        onCancel={() => setEditSchema(null)}
+        onSubmit={(vals) => {
+          if (!editSchema) return;
+          setSchemas((prev) =>
+            prev.map((s) =>
+              s.key === editSchema.key
+                ? {
+                    ...s,
+                    title: vals.title.trim(),
+                    valueMode: vals.valueMode as LabelSchemaItem['valueMode'],
+                    allowedValues: vals.allowedValues.trim(),
+                    purpose: vals.purpose.trim(),
+                  }
+                : s,
+            ),
+          );
+          onToast('标签规范已更新', editSchema.key);
+          setEditSchema(null);
         }}
       />
     </PageContainer>

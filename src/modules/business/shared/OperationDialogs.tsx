@@ -195,7 +195,7 @@ export const ConfirmActionModal: React.FC<{
         </span>
         <div>
           <h3 className="text-[16px] font-bold m-0 text-[#151e2e]">{title}</h3>
-          {subtitle && <p className="text-[12.5px] text-[#667085] mt-1 mb-0">{subtitle}</p>}
+          {subtitle && <p className="text-[13px] text-[var(--text-secondary)] mt-1 mb-0">{subtitle}</p>}
         </div>
       </div>
 
@@ -310,11 +310,11 @@ export const DetailAuditDrawer: React.FC<{
               ).map((rel) => (
                 <div
                   key={rel.name}
-                  className="p-2.5 rounded-lg border border-[#edf1f6] bg-[#f8fafc] flex items-center justify-between text-[12.5px]"
+                  className="p-2.5 rounded-lg border border-[#edf1f6] bg-[#f8fafc] flex items-center justify-between text-[13px]"
                 >
                   <div>
                     <strong className="block text-[#151e2e]">{rel.name}</strong>
-                    <small className="text-[#667085]">{rel.kind}</small>
+                    <small className="text-[var(--text-secondary)]">{rel.kind}</small>
                   </div>
                   <StatusBadge tone={rel.status.includes('告警') || rel.status.includes('受阻') ? 'warn' : 'ok'}>
                     {rel.status}
@@ -333,13 +333,13 @@ export const DetailAuditDrawer: React.FC<{
                   <Check size={14} className="text-[#16a34a]" />
                   <span>{item.action}</span>
                 </strong>
-                <span className="text-[11.5px] text-[#667085] flex items-center gap-1 tabular">
+                <span className="text-[12px] text-[var(--text-secondary)] flex items-center gap-1 tabular">
                   <Clock size={12} />
                   {item.time}
                 </span>
               </div>
-              <p className="text-[12.5px] text-[#475467] my-1">{item.detail}</p>
-              <div className="flex items-center justify-between text-[11.5px] text-[#667085] mt-2 pt-2 border-t border-[#edf1f6]">
+              <p className="text-[13px] text-[#475467] my-1">{item.detail}</p>
+              <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] mt-2 pt-2 border-t border-[#edf1f6]">
                 <span>操作人：{item.actor}</span>
                 {item.status && <StatusBadge tone="ok">{item.status}</StatusBadge>}
               </div>
@@ -524,7 +524,7 @@ export const DataImportModal: React.FC<{
         <div>
           <div className="flex items-center justify-between mb-2">
             <strong className="text-[13px]">待导入预览表格</strong>
-            <span className="text-[12px] text-[#667085] tabular">
+            <span className="text-[12px] text-[var(--text-secondary)] tabular">
               有效解析 {activeRows.length} 条
             </span>
           </div>
@@ -536,7 +536,7 @@ export const DataImportModal: React.FC<{
                     <th key={col}>{col}</th>
                   ))}
                   <th>校验</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -555,7 +555,7 @@ export const DataImportModal: React.FC<{
                           {valid ? (mode === 'upsert' ? '就绪/覆盖' : '就绪') : '缺主键'}
                         </StatusBadge>
                       </td>
-                      <td className="text-right">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
                           <button
                             type="button"
@@ -572,7 +572,7 @@ export const DataImportModal: React.FC<{
                 })}
                 {activeRows.length === 0 && (
                   <tr>
-                    <td colSpan={columns.length + 2} className="text-center text-[#667085] py-6">
+                    <td colSpan={columns.length + 2} className="text-center text-[var(--text-secondary)] py-6">
                       暂无可导入的解析行，请上传文件或输入 CSV / JSON 内容
                     </td>
                   </tr>
@@ -720,7 +720,7 @@ export const DataExportModal: React.FC<{
         <div className="flex items-center gap-2 flex-wrap p-3 rounded-lg bg-[#f8fafc] border border-[#e6ebf2]">
           <span className="text-[12px] font-semibold text-[#475467] mr-1">导出列：</span>
           {columns.map((col, idx) => (
-            <label key={col} className="inline-flex items-center gap-1.5 text-[12.5px] cursor-pointer mr-2">
+            <label key={col} className="inline-flex items-center gap-1.5 text-[13px] cursor-pointer mr-2">
               <input
                 type="checkbox"
                 className="w-3.5 h-3.5 accent-[var(--primary)]"
@@ -739,7 +739,7 @@ export const DataExportModal: React.FC<{
         <div>
           <div className="flex items-center justify-between mb-2">
             <strong className="text-[13px]">导出表格预览（前 {Math.min(sourceRows.length, 8)} 条）</strong>
-            <span className="text-[12px] text-[#667085] tabular">
+            <span className="text-[12px] text-[var(--text-secondary)] tabular">
               共 {sourceRows.length} 行 × {activeCols.length} 列
             </span>
           </div>

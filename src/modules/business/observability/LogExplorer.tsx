@@ -98,7 +98,7 @@ const LogExplorer: React.FC<{
       <div className="logs-layout">
         <aside className="log-fields">
           <div className="card-head">
-            <strong className="text-[13.5px]">日志级别筛选</strong>
+            <strong className="text-[14px]">日志级别筛选</strong>
           </div>
           {(
             [
@@ -118,7 +118,7 @@ const LogExplorer: React.FC<{
             </button>
           ))}
           <div className="card-head mt-2">
-            <strong className="text-[13.5px]">高频字段</strong>
+            <strong className="text-[14px]">高频字段</strong>
           </div>
           {[
             ['pod', '3 values'],
@@ -227,7 +227,7 @@ const LogExplorer: React.FC<{
               <StatusBadge tone={activeLog.level === 'ERROR' ? 'danger' : 'warn'}>
                 {activeLog.level}
               </StatusBadge>
-              <span className="mono text-[12px] text-[#667085]">trace_id: {activeLog.traceId}</span>
+              <span className="mono text-[12px] text-[var(--text-secondary)]">trace_id: {activeLog.traceId}</span>
             </div>
             <div className="panel p-3.5">
               <strong className="block text-[13px] mb-2">结构化标签字段</strong>

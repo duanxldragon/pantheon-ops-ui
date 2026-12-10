@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Layers, Plus, Server } from 'lucide-react';
+import { Copy, Edit3, Layers, Plus, Server, Trash2 } from 'lucide-react';
 import {
   AppModal,
   AppTable,
@@ -45,7 +45,14 @@ const CmdbGroupListPage: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
-  const { hosts, hostGroups, addHostGroup, setActiveHostId } = useOpsWorkflow();
+  const {
+    hosts,
+    hostGroups,
+    addHostGroup,
+    updateHostGroup,
+    removeHostGroup,
+    setActiveHostId,
+  } = useOpsWorkflow();
 
   const [query, setQuery] = useState('');
   const [kindFilter, setKindFilter] = useState('全部类型');
@@ -60,6 +67,8 @@ const CmdbGroupListPage: React.FC<{
   const [newOsTag, setNewOsTag] = useState('');
   const [newManualIps, setNewManualIps] = useState<string[]>([]);
   const [newDesc, setNewDesc] = useState('基于 CMDB 标签过滤条件持久化主机集合视图。');
+  const [editGroup, setEditGroup] = useState<OpsHostGroupRecord | null>(null);
+  const [deleteGroup, setDeleteGroup] = useState<OpsHostGroupRecord | null>(null);
 
   const groupsWithMatches = useMemo(
     () =>
@@ -187,7 +196,7 @@ const CmdbGroupListPage: React.FC<{
               }
             >
               <div className="flex items-center justify-between gap-2 mb-1">
-                <h3 className="text-[14.5px] font-bold m-0">{activeEntry.group.name}</h3>
+                <h3 className="text-[15px] font-bold m-0">{activeEntry.group.name}</h3>
                 <code className="mono text-[11px] text-[var(--text-muted)]">
                   {activeEntry.group.id}
                 </code>
@@ -197,7 +206,7 @@ const CmdbGroupListPage: React.FC<{
               </p>
 
               <span className="section-micro-label">标签过滤条件表达式</span>
-              <div className="p-2.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] mono text-[11.5px] mb-3">
+              <div className="p-2.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] mono text-[12px] mb-3">
                 {activeEntry.group.ruleExpr}
               </div>
 
@@ -273,7 +282,7 @@ const CmdbGroupListPage: React.FC<{
                 <th>标签过滤条件</th>
                 <th>实时成员数</th>
                 <th>说明</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -312,17 +321,41 @@ const CmdbGroupListPage: React.FC<{
                   <td className="text-[12px] text-[var(--text-secondary)] max-w-[240px] truncate">
                     {group.description}
                   </td>
-                  <td className="text-right">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedId(group.id);
-                      }}
-                    >
-                      查看成员
-                    </button>
+                  <td className="whitespace-nowrap">
+                    <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedId(group.id);
+                        }}
+                      >
+                        查看成员
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditGroup({ ...group });
+                        }}
+                      >
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteGroup(group);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        <span>删除</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -438,11 +471,118 @@ const CmdbGroupListPage: React.FC<{
                 实时预览命中：<strong className="ml-0.5">{previewHosts.length} 台</strong>
               </span>
             </span>
-            <code className="mono text-[11.5px] text-[var(--text-secondary)]">
+            <code className="mono text-[12px] text-[var(--text-secondary)]">
               {builtRuleExpr}
             </code>
           </div>
         </form>
+      </AppModal>
+
+      <AppModal
+        visible={editGroup !== null}
+        size="md"
+        title="编辑资产分组"
+        subtitle={editGroup ? `分组 ID：${editGroup.id}` : ''}
+        onCancel={() => setEditGroup(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditGroup(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!editGroup) return;
+                updateHostGroup(editGroup.id, {
+                  name: editGroup.name.trim() || editGroup.id,
+                  kind: editGroup.kind,
+                  ruleExpr: editGroup.ruleExpr.trim() || 'env="*"',
+                  description: editGroup.description.trim(),
+                });
+                onToast('分组已更新', `已保存「${editGroup.name}」的分组配置`);
+                setEditGroup(null);
+              }}
+            >
+              保存修改
+            </button>
+          </>
+        }
+      >
+        {editGroup && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="form-field m-0">
+                <span>分组名称 *</span>
+                <input
+                  value={editGroup.name}
+                  onChange={(e) => setEditGroup({ ...editGroup, name: e.target.value })}
+                />
+              </label>
+              <label className="form-field m-0">
+                <span>分组模式</span>
+                <select
+                  value={editGroup.kind}
+                  onChange={(e) =>
+                    setEditGroup({
+                      ...editGroup,
+                      kind: e.target.value as '动态规则分组' | '静态人工分组',
+                    })
+                  }
+                >
+                  <option value="动态规则分组">动态规则分组</option>
+                  <option value="静态人工分组">静态人工分组</option>
+                </select>
+              </label>
+            </div>
+            <label className="form-field m-0">
+              <span>标签过滤条件表达式 *</span>
+              <input
+                className="mono"
+                value={editGroup.ruleExpr}
+                onChange={(e) => setEditGroup({ ...editGroup, ruleExpr: e.target.value })}
+              />
+            </label>
+            <label className="form-field m-0">
+              <span>分组说明</span>
+              <input
+                value={editGroup.description}
+                onChange={(e) => setEditGroup({ ...editGroup, description: e.target.value })}
+              />
+            </label>
+          </div>
+        )}
+      </AppModal>
+
+      <AppModal
+        visible={deleteGroup !== null}
+        size="sm"
+        title="确认删除资产分组"
+        subtitle={deleteGroup ? `即将删除分组「${deleteGroup.name} (${deleteGroup.id})」` : ''}
+        onCancel={() => setDeleteGroup(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setDeleteGroup(null)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!deleteGroup) return;
+                removeHostGroup(deleteGroup.id);
+                onToast('已删除资产分组', `分组「${deleteGroup.name}」已移除，不影响主机资产本身`);
+                setDeleteGroup(null);
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+          删除资产分组仅移除分组视图定义，不会删除分组下匹配的 CMDB 主机资产。
+        </p>
       </AppModal>
     </PageContainer>
   );

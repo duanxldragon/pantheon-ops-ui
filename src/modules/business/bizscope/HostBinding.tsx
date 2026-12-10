@@ -198,7 +198,7 @@ const HostBinding: React.FC<{
         <div className="panel p-3 mb-3 border-[#abefc6] bg-[#ecfdf3] flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5 text-[#067647]">
             <CheckCircle2 size={17} className="shrink-0" />
-            <div className="text-[12.5px]">
+            <div className="text-[13px]">
               <strong>
                 已更新 {recentAllocated.ips.length} 台主机的业务归属引用 → {recentAllocated.domain}（
                 {recentAllocated.env}）
@@ -305,7 +305,7 @@ const HostBinding: React.FC<{
         <section className="col-main">
           {tab === 'allocated' && (
             <div className="card-head flex-wrap gap-2">
-              <span className="text-[12.5px] font-medium text-[var(--text-secondary)]">
+              <span className="text-[13px] font-medium text-[var(--text-secondary)]">
                 按业务域筛选：
               </span>
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -417,7 +417,7 @@ const HostBinding: React.FC<{
                       <th>自动采集硬件配置</th>
                       <th>操作系统</th>
                       <th>初始纳管凭据</th>
-                      <th className="text-right">单机快捷上架</th>
+                      <th className="whitespace-nowrap">单机快捷上架</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -456,7 +456,7 @@ const HostBinding: React.FC<{
                           <td className="mono text-[12px]">
                             {h.credentialName} ({h.sshUser})
                           </td>
-                          <td className="text-right">
+                          <td className="whitespace-nowrap">
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
@@ -501,7 +501,7 @@ const HostBinding: React.FC<{
                   <th>角色 / 负责人</th>
                   <th>承载服务实例</th>
                   <th>状态</th>
-                  <th className="text-right">治理操作</th>
+                  <th className="whitespace-nowrap">治理操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -513,20 +513,20 @@ const HostBinding: React.FC<{
                   >
                     <td>
                       <strong className="block text-[13px]">{h.name}</strong>
-                      <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                      <small className="mono text-[12px] text-[var(--text-muted)]">
                         {h.cpuCores}C/{h.memGb}G · {h.os}
                       </small>
                     </td>
                     <td className="mono">{h.ip}</td>
                     <td>
-                      <strong className="block text-[12.5px]">{h.domain}</strong>
-                      <small className="text-[11.5px] text-[var(--text-muted)]">
+                      <strong className="block text-[13px]">{h.domain}</strong>
+                      <small className="text-[12px] text-[var(--text-muted)]">
                         {h.env}
                       </small>
                     </td>
                     <td>
                       <span className="mono text-[12px] block">{h.role}</span>
-                      <small className="text-[11.5px] text-[var(--text-muted)]">{h.owner}</small>
+                      <small className="text-[12px] text-[var(--text-muted)]">{h.owner}</small>
                     </td>
                     <td>
                       {h.boundServices.length > 0 ? (
@@ -546,7 +546,7 @@ const HostBinding: React.FC<{
                     <td>
                       <StatusBadge tone={h.tone}>{h.status}</StatusBadge>
                     </td>
-                    <td className="text-right">
+                    <td className="whitespace-nowrap">
                       <div className="table-actions">
                         <button
                           type="button"

@@ -3,10 +3,12 @@ import {
   Bell,
   BellOff,
   Download,
+  Edit3,
   Play,
   Plus,
   Send,
   ShieldAlert,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import {
@@ -189,8 +191,12 @@ const AlertCenter: React.FC<{
   ]);
 
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
+  const [editRuleTarget, setEditRuleTarget] = useState<AlertRuleRecord | null>(null);
   const [silenceModalOpen, setSilenceModalOpen] = useState(false);
+  const [editSilenceTarget, setEditSilenceTarget] = useState<SilenceWindowRecord | null>(null);
   const [channelModalOpen, setChannelModalOpen] = useState(false);
+  const [editChannelTarget, setEditChannelTarget] = useState<NotifyChannelRecord | null>(null);
+  const [dismissedAlertNames, setDismissedAlertNames] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [ackTarget, setAckTarget] = useState<AlertItem | null>(null);
@@ -211,8 +217,10 @@ const AlertCenter: React.FC<{
           h.alert ||
           `宿主机 ${h.name} (${h.ip}) 资源水位超阈值或 SSH 心跳异常，请执行快速命令清理或扩容。`,
       }));
-    return [...cmdbHostAlerts, ...baseAlerts];
-  }, [hosts, baseAlerts]);
+    return [...cmdbHostAlerts, ...baseAlerts].filter(
+      (item) => !dismissedAlertNames.includes(item.name),
+    );
+  }, [hosts, baseAlerts, dismissedAlertNames]);
 
   // Combine manual silences with CMDB hosts currently in '维护中' status!
   const allSilences = useMemo(() => {
@@ -367,8 +375,8 @@ const AlertCenter: React.FC<{
                 </StatusBadge>
               }
             >
-              <h3 className="text-[15.5px] font-bold mb-2">{activeAlert.name}</h3>
-              <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed mb-4">
+              <h3 className="text-[16px] font-bold mb-2">{activeAlert.name}</h3>
+              <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed mb-4">
                 {activeAlert.desc}
               </p>
 
@@ -451,7 +459,7 @@ const AlertCenter: React.FC<{
                   <th>对象与持续时间</th>
                   <th>等级</th>
                   <th>处置状态</th>
-                  <th className="text-right">操作</th>
+                  <th className="whitespace-nowrap">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -468,7 +476,7 @@ const AlertCenter: React.FC<{
                       <td>
                         <strong>{a.name}</strong>
                       </td>
-                      <td className="text-[12.5px] text-[var(--text-secondary)]">{a.meta}</td>
+                      <td className="text-[13px] text-[var(--text-secondary)]">{a.meta}</td>
                       <td>
                         <StatusBadge tone={a.tone}>{a.state}</StatusBadge>
                       </td>
@@ -477,7 +485,7 @@ const AlertCenter: React.FC<{
                           {ack ? '处理中' : '待确认'}
                         </StatusBadge>
                       </td>
-                      <td className="text-right">
+                      <td className="whitespace-nowrap">
                         <div className="table-actions">
                           <button
                             type="button"
@@ -499,6 +507,28 @@ const AlertCenter: React.FC<{
                             }}
                           >
                             诊断
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSilenceModalOpen(true);
+                            }}
+                          >
+                            静默
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm text-[var(--danger)]"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDismissedAlertNames((prev) => [...prev, a.name]);
+                              onToast('已归档移除告警事件', a.name);
+                            }}
+                          >
+                            <Trash2 size={12} />
+                            <span>删除</span>
                           </button>
                         </div>
                       </td>
@@ -538,7 +568,7 @@ const AlertCenter: React.FC<{
                 <th>级别</th>
                 <th>分派通知渠道</th>
                 <th>状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -546,13 +576,13 @@ const AlertCenter: React.FC<{
                 <tr key={rule.id}>
                   <td>
                     <strong className="block text-[13px]">{rule.name}</strong>
-                    <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                    <small className="mono text-[12px] text-[var(--text-muted)]">
                       {rule.id}
                     </small>
                   </td>
                   <td>{rule.category}</td>
                   <td>
-                    <code className="block mono text-[11.5px] text-[var(--text-primary)] max-w-[360px] truncate">
+                    <code className="block mono text-[12px] text-[var(--text-primary)] max-w-[360px] truncate">
                       {rule.expr}
                     </code>
                     <small className="text-[11px] text-[var(--text-muted)]">
@@ -564,20 +594,41 @@ const AlertCenter: React.FC<{
                       {rule.severity}
                     </StatusBadge>
                   </td>
-                  <td className="text-[12.5px]">{rule.channel}</td>
+                  <td className="text-[13px]">{rule.channel}</td>
                   <td>
                     <StatusBadge tone={rule.enabled ? 'ok' : 'warn'}>
                       {rule.enabled ? '评估中' : '已停用'}
                     </StatusBadge>
                   </td>
-                  <td className="text-right">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => toggleRuleEnabled(rule.id)}
-                    >
-                      {rule.enabled ? '停用' : '启用'}
-                    </button>
+                  <td className="whitespace-nowrap">
+                    <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setEditRuleTarget({ ...rule })}
+                      >
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => toggleRuleEnabled(rule.id)}
+                      >
+                        {rule.enabled ? '停用' : '启用'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
+                        onClick={() => {
+                          setRules((prev) => prev.filter((item) => item.id !== rule.id));
+                          onToast('已删除告警规则', `${rule.id} · ${rule.name}`);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        <span>删除</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -601,6 +652,7 @@ const AlertCenter: React.FC<{
                 <th>生效窗口</th>
                 <th>来源</th>
                 <th>原因</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -608,11 +660,11 @@ const AlertCenter: React.FC<{
                 <tr key={s.id}>
                   <td>
                     <strong className="block text-[13px]">{s.scope}</strong>
-                    <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                    <small className="mono text-[12px] text-[var(--text-muted)]">
                       {s.matcher}
                     </small>
                   </td>
-                  <td className="text-[12.5px]">{s.window}</td>
+                  <td className="text-[13px]">{s.window}</td>
                   <td>
                     <StatusBadge
                       tone={s.source === 'CMDB 维护态自动联动' ? 'run' : 'warn'}
@@ -621,6 +673,41 @@ const AlertCenter: React.FC<{
                     </StatusBadge>
                   </td>
                   <td className="text-[12px] text-[var(--text-secondary)]">{s.reason}</td>
+                  <td className="whitespace-nowrap">
+                    <div className="table-actions">
+                      {s.source === '手动变更静默' ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setEditSilenceTarget({ ...s })}
+                          >
+                            <Edit3 size={12} />
+                            <span>编辑</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm text-[var(--danger)]"
+                            onClick={() => {
+                              setManualSilences((prev) => prev.filter((item) => item.id !== s.id));
+                              onToast('已解除并删除静默窗口', s.scope);
+                            }}
+                          >
+                            <Trash2 size={12} />
+                            <span>删除</span>
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => onView('cmdb')}
+                        >
+                          前往主机退出维护
+                        </button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -644,7 +731,7 @@ const AlertCenter: React.FC<{
                 <th>脱敏 Webhook 端点</th>
                 <th>订阅等级</th>
                 <th>最近投递状态</th>
-                <th className="text-right">操作</th>
+                <th className="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -657,22 +744,43 @@ const AlertCenter: React.FC<{
                   <td className="mono text-[12px] text-[var(--text-muted)]">
                     {ch.maskedEndpoint}
                   </td>
-                  <td className="text-[12.5px]">{ch.subscribedSeverity}</td>
+                  <td className="text-[13px]">{ch.subscribedSeverity}</td>
                   <td className="text-[12px] text-[var(--text-secondary)]">{ch.lastSent}</td>
-                  <td className="text-right">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() =>
-                        onToast(
-                          `测试告警已送达「${ch.name}」`,
-                          `${ch.kind} 返回 HTTP 200 OK（Webhook 密钥未回显）`,
-                        )
-                      }
-                    >
-                      <Send size={12} />
-                      <span>测试发送</span>
-                    </button>
+                  <td className="whitespace-nowrap">
+                    <div className="table-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() =>
+                          onToast(
+                            `测试告警已送达「${ch.name}」`,
+                            `${ch.kind} 返回 HTTP 200 OK（Webhook 密钥未回显）`,
+                          )
+                        }
+                      >
+                        <Send size={12} />
+                        <span>测试发送</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setEditChannelTarget({ ...ch })}
+                      >
+                        <Edit3 size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-[var(--danger)]"
+                        onClick={() => {
+                          setChannels((prev) => prev.filter((item) => item.id !== ch.id));
+                          onToast('已删除告警通知渠道', ch.name);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        <span>删除</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -934,6 +1042,129 @@ const AlertCenter: React.FC<{
         ])}
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
+      />
+      <ResourceFormModal
+        visible={editRuleTarget !== null}
+        title={`编辑告警规则 · ${editRuleTarget?.id ?? ''}`}
+        subtitle="调整规则触发阈值、等级或路由通知渠道"
+        submitLabel="保存规则"
+        fields={[
+          { name: 'name', label: '规则名称', required: true, defaultValue: editRuleTarget?.name ?? '' },
+          {
+            name: 'severity',
+            label: '告警等级',
+            type: 'select',
+            options: ['严重', '警告'],
+            defaultValue: editRuleTarget?.severity ?? '警告',
+            required: true,
+          },
+          { name: 'forDuration', label: '持续满足时长 (for)', required: true, defaultValue: editRuleTarget?.forDuration ?? '3m' },
+          { name: 'channel', label: '分派通知渠道', required: true, defaultValue: editRuleTarget?.channel ?? 'SRE 应急飞书群' },
+          { name: 'expr', label: '触发表达式', type: 'code', defaultValue: editRuleTarget?.expr ?? '', required: true },
+        ]}
+        onCancel={() => setEditRuleTarget(null)}
+        onSubmit={(vals) => {
+          if (!editRuleTarget) return;
+          setRules((prev) =>
+            prev.map((item) =>
+              item.id === editRuleTarget.id
+                ? {
+                    ...item,
+                    name: vals.name.trim() || item.name,
+                    severity: vals.severity as '严重' | '警告',
+                    forDuration: vals.forDuration.trim() || item.forDuration,
+                    channel: vals.channel.trim() || item.channel,
+                    expr: vals.expr || item.expr,
+                  }
+                : item,
+            ),
+          );
+          onToast('告警规则已更新', `${editRuleTarget.id} · ${vals.name}`);
+          setEditRuleTarget(null);
+        }}
+      />
+
+      <ResourceFormModal
+        visible={editSilenceTarget !== null}
+        title={`编辑静默窗口 · ${editSilenceTarget?.id ?? ''}`}
+        subtitle="修改标签匹配器、持续窗口或静默原因"
+        submitLabel="保存修改"
+        fields={[
+          { name: 'scope', label: '静默范围名称', required: true, defaultValue: editSilenceTarget?.scope ?? '' },
+          { name: 'matcher', label: '标签匹配器 (Matcher)', required: true, defaultValue: editSilenceTarget?.matcher ?? '' },
+          {
+            name: 'window',
+            label: '持续时长',
+            type: 'select',
+            options: ['今日 14:00 - 18:00 (4h)', '未来 1 小时', '未来 2 小时', '未来 4 小时'],
+            defaultValue: editSilenceTarget?.window ?? '未来 2 小时',
+            required: true,
+          },
+          { name: 'reason', label: '静默原因', required: true, defaultValue: editSilenceTarget?.reason ?? '' },
+        ]}
+        onCancel={() => setEditSilenceTarget(null)}
+        onSubmit={(vals) => {
+          if (!editSilenceTarget) return;
+          setManualSilences((prev) =>
+            prev.map((item) =>
+              item.id === editSilenceTarget.id
+                ? {
+                    ...item,
+                    scope: vals.scope.trim() || item.scope,
+                    matcher: vals.matcher.trim() || item.matcher,
+                    window: vals.window,
+                    reason: vals.reason.trim() || item.reason,
+                  }
+                : item,
+            ),
+          );
+          onToast('静默窗口已更新', vals.scope);
+          setEditSilenceTarget(null);
+        }}
+      />
+
+      <ResourceFormModal
+        visible={editChannelTarget !== null}
+        title={`编辑告警通知渠道 · ${editChannelTarget?.name ?? ''}`}
+        subtitle="支持调整渠道名称与订阅等级（Webhook Token 保持只写脱敏保护）"
+        submitLabel="保存修改"
+        fields={[
+          { name: 'name', label: '渠道名称', required: true, defaultValue: editChannelTarget?.name ?? '' },
+          {
+            name: 'kind',
+            label: '渠道类型',
+            type: 'select',
+            options: ['飞书群机器人', '钉钉告警群', '企业微信 Webhook', '值班电话 Pager'],
+            defaultValue: editChannelTarget?.kind ?? '飞书群机器人',
+            required: true,
+          },
+          {
+            name: 'subscribedSeverity',
+            label: '订阅告警等级',
+            type: 'select',
+            options: ['严重 + 警告', '仅严重 (P0/P1)'],
+            defaultValue: editChannelTarget?.subscribedSeverity ?? '严重 + 警告',
+            required: true,
+          },
+        ]}
+        onCancel={() => setEditChannelTarget(null)}
+        onSubmit={(vals) => {
+          if (!editChannelTarget) return;
+          setChannels((prev) =>
+            prev.map((item) =>
+              item.id === editChannelTarget.id
+                ? {
+                    ...item,
+                    name: vals.name.trim() || item.name,
+                    kind: vals.kind as NotifyChannelRecord['kind'],
+                    subscribedSeverity: vals.subscribedSeverity,
+                  }
+                : item,
+            ),
+          );
+          onToast('通知渠道已更新', `${vals.name} (${vals.subscribedSeverity})`);
+          setEditChannelTarget(null);
+        }}
       />
     </PageContainer>
   );
