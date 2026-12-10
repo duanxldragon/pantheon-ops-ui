@@ -279,9 +279,9 @@ const ClusterList: React.FC<{
             title="当前集群上下文"
             extra={<StatusBadge tone={activeCluster.tone}>{activeCluster.status}</StatusBadge>}
           >
-            <div className="p-3 rounded-xl bg-[#f8fafc] border border-[#e2e7ef] mb-3">
+            <div className="p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] mb-3">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <strong className="text-[15px] text-[#151e2e] flex items-center gap-1.5">
+                <strong className="text-[15px] text-[var(--text-primary)] flex items-center gap-1.5">
                   <Server size={15} className="text-[#155eef]" />
                   <span>{activeCluster.name}</span>
                 </strong>
@@ -457,13 +457,13 @@ const ClusterList: React.FC<{
                         `后续进入工作负载、服务、应用路由与存储管理页面将自动带入 ${c.name} 上下文`,
                       );
                     }}
-                    className={`cursor-pointer ${isActive ? 'bg-[#eef4ff]' : ''}`}
+                    className={`cursor-pointer ${isActive ? 'bg-[var(--primary-soft)]' : ''}`}
                   >
                     <td>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          className="font-semibold text-[#151e2e] hover:text-[var(--primary)] hover:underline"
+                          className="font-semibold text-[var(--text-primary)] hover:text-[var(--primary)] hover:underline"
                           onClick={(e) => {
                             e.stopPropagation();
                             setActiveClusterId(c.id);
@@ -484,7 +484,7 @@ const ClusterList: React.FC<{
                     <td className="tabular font-medium">
                       {c.nodesReady} / {c.nodesTotal}
                     </td>
-                    <td className="text-[13px] text-[#475467]">{c.domainScope}</td>
+                    <td className="text-[13px] text-[var(--text-secondary)]">{c.domainScope}</td>
                     <td className="tabular text-[13px]">
                       {c.cpuUtil}% / {c.memUtil}%
                     </td>
@@ -871,7 +871,7 @@ const ClusterList: React.FC<{
           {authMode === 'kubeconfig' && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-[13px] font-medium text-[#344054]">
+                <span className="text-[13px] font-medium text-[var(--text-secondary)]">
                   Kubeconfig 配置内容（YAML）
                 </span>
                 <div className="flex items-center gap-2">

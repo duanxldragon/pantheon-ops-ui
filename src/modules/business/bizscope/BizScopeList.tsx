@@ -188,7 +188,7 @@ const BizScopeList: React.FC<{
                   {d.risk > 0 ? `${d.risk} 风险` : '健康'}
                 </StatusBadge>
               </div>
-              <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-[#f8fafc] border border-[#edf1f6] mb-3 tabular">
+              <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] mb-3 tabular">
                 <div>
                   <strong className="block text-[16px]">
                     {liveDomainMetrics[d.name]?.hostIps.length ?? d.res}
@@ -206,8 +206,8 @@ const BizScopeList: React.FC<{
                   <small className="text-[12px] text-[var(--text-secondary)]">启用环境</small>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[#edf1f6]">
-                <span className="text-[12px] text-[#475467]">{d.note}</span>
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--border-subtle)]">
+                <span className="text-[12px] text-[var(--text-secondary)]">{d.note}</span>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -272,7 +272,7 @@ const BizScopeList: React.FC<{
                     onView('bizscopeDetail');
                   }}
                 >
-                  <td className="font-semibold text-[#151e2e]">{d.name}</td>
+                  <td className="font-semibold text-[var(--text-primary)]">{d.name}</td>
                   <td>{d.desc}</td>
                   <td>{d.owner}</td>
                   <td className="tabular">{d.res}</td>
@@ -345,11 +345,11 @@ const BizScopeList: React.FC<{
             查看全量差异
           </button>
         </div>
-        <div className="divide-y divide-[#edf1f6]">
+        <div className="divide-y divide-[var(--border-subtle)]">
           <div className="p-4 flex items-center justify-between gap-4 flex-wrap text-[13px]">
             <div>
               <strong className="mr-3">订单中心</strong>
-              <span className="mono text-[#475467]">staging (v2.8.0) → prod (v2.7.1)</span>
+              <span className="mono text-[var(--text-secondary)]">staging (v2.8.0) → prod (v2.7.1)</span>
               <span className="ml-3 text-[var(--text-secondary)]">版本落后 · 配置项差异 3</span>
             </div>
             <button
@@ -363,7 +363,7 @@ const BizScopeList: React.FC<{
           <div className="p-4 flex items-center justify-between gap-4 flex-wrap text-[13px]">
             <div>
               <strong className="mr-3">履约中心</strong>
-              <span className="mono text-[#475467]">test (5 实例) → prod (3 实例)</span>
+              <span className="mono text-[var(--text-secondary)]">test (5 实例) → prod (3 实例)</span>
               <span className="ml-3 text-[var(--text-secondary)]">容量差异 · 生产副本低于测试</span>
             </div>
             <button

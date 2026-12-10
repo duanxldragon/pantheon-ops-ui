@@ -759,7 +759,7 @@ const DeployExecutionWorkbench: React.FC<{
                           setViewMode('canvas');
                         }
                       }}
-                      className={`cursor-pointer ${isSelected ? 'bg-[#eef4ff]' : ''}`}
+                      className={`cursor-pointer ${isSelected ? 'bg-[var(--primary-soft)]' : ''}`}
                     >
                       <td className="mono font-semibold text-[#155eef] whitespace-nowrap">
                         #{task.id}
@@ -785,7 +785,7 @@ const DeployExecutionWorkbench: React.FC<{
                         <StatusBadge tone={getStatusTone(status)}>{status}</StatusBadge>
                       </td>
                       <td className="tabular text-[var(--text-secondary)] whitespace-nowrap">
-                        <span className="block text-[13px] text-[#151e2e]">{task.createdAt}</span>
+                        <span className="block text-[13px] text-[var(--text-primary)]">{task.createdAt}</span>
                         <small className="text-[12px]">{task.duration}</small>
                       </td>
                       <td className="whitespace-nowrap">
@@ -1386,8 +1386,8 @@ const DeployExecutionWorkbench: React.FC<{
                     key={h.id}
                     className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer text-[13px] transition-colors ${
                       checked
-                        ? 'bg-[#eef4ff] border-[#98b9fa] text-[#151e2e]'
-                        : 'bg-white border-[#e2e7ef] text-[#475467]'
+                        ? 'bg-[var(--primary-soft)] border-[#98b9fa] text-[var(--text-primary)]'
+                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
                     }`}
                   >
                     <input

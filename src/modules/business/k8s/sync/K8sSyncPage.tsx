@@ -155,7 +155,7 @@ const K8sSyncPage: React.FC<{
             <div className="flex flex-col gap-2.5">
               {clusterConflicts.length > 0 ? (
                 clusterConflicts.map((c) => (
-                  <div key={c.name} className="p-3 rounded-lg border border-[#e2e7ef]">
+                  <div key={c.name} className="p-3 rounded-lg border border-[var(--border)]">
                     <div className="flex items-center justify-between mb-1">
                       <strong className="text-[13px]">{c.name}</strong>
                       <StatusBadge tone={c.tone}>{c.risk}</StatusBadge>
@@ -200,7 +200,7 @@ const K8sSyncPage: React.FC<{
               { title: 'CMDB', desc: `更新 ${activeCluster.nodesTotal * 2 + 4} 个资产`, tone: 'run' as const },
               { title: '服务管理', desc: `绑定 ${activeCluster.namespaces.length} 个域`, tone: 'idle' as const },
             ].map((s) => (
-              <div key={s.title} className="p-3 rounded-lg border border-[#e2e7ef] bg-[#f8fafc]">
+              <div key={s.title} className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]">
                 <strong className="block text-[13px] mb-1">{s.title}</strong>
                 <StatusBadge tone={s.tone}>{s.desc}</StatusBadge>
               </div>
@@ -214,7 +214,7 @@ const K8sSyncPage: React.FC<{
               { val: String(unresolvedCount), label: '待解决冲突' },
               { val: String(activeCluster.namespaces.length * 8), label: '计划更新' },
             ].map((st) => (
-              <div key={st.label} className="p-3.5 rounded-lg border border-[#edf1f6] text-center">
+              <div key={st.label} className="p-3.5 rounded-lg border border-[var(--border-subtle)] text-center">
                 <strong className="block text-[20px]">{st.val}</strong>
                 <small className="text-[12px] text-[var(--text-secondary)]">{st.label}</small>
               </div>
@@ -378,13 +378,13 @@ const K8sSyncPage: React.FC<{
       >
         {conflictTarget && (
           <div className="flex flex-col gap-3">
-            <div className="p-3 rounded-lg border border-[#e2e7ef] bg-[#f8fafc]">
+            <div className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]">
               <small className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1">CMDB 现有台账记录</small>
-              <strong className="text-[13px] text-[#151e2e]">{conflictTarget.cmdbVal}</strong>
+              <strong className="text-[13px] text-[var(--text-primary)]">{conflictTarget.cmdbVal}</strong>
             </div>
-            <div className="p-3 rounded-lg border border-[#98b9fa] bg-[#eef4ff]">
+            <div className="p-3 rounded-lg border border-[#98b9fa] bg-[var(--primary-soft)]">
               <small className="block text-[12px] font-semibold text-[#155eef] mb-1">集群最新自动发现（推荐合并）</small>
-              <strong className="text-[13px] text-[#151e2e]">{conflictTarget.clusterVal}</strong>
+              <strong className="text-[13px] text-[var(--text-primary)]">{conflictTarget.clusterVal}</strong>
             </div>
           </div>
         )}

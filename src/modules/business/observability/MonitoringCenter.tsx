@@ -485,7 +485,7 @@ export const MonitoringOverview: React.FC<{
                 </button>
               </div>
               <div className="p-4">
-                <div className="flex items-center gap-4 text-[12px] text-[#475467] mb-2">
+                <div className="flex items-center gap-4 text-[12px] text-[var(--text-secondary)] mb-2">
                   <span>
                     <i className="legend-dot run" />
                     请求速率
@@ -554,7 +554,7 @@ export const MonitoringOverview: React.FC<{
                   <span>服务拓扑</span>
                 </button>
               </div>
-              <div className="divide-y divide-[#edf1f6]">
+              <div className="divide-y divide-[var(--border-subtle)]">
                 {[
                   {
                     tag: '部署',
@@ -590,7 +590,7 @@ export const MonitoringOverview: React.FC<{
                   <button
                     type="button"
                     key={row.tag}
-                    className="w-full p-3.5 flex items-center gap-3 text-left hover:bg-[#f8fafc] border-0 bg-white cursor-pointer"
+                    className="w-full p-3.5 flex items-center gap-3 text-left hover:bg-[var(--surface-subtle)] border-0 bg-[var(--surface)] cursor-pointer"
                     onClick={() => onView(row.view)}
                   >
                     <StatusBadge tone={row.tone}>{row.tag}</StatusBadge>
@@ -771,8 +771,8 @@ export const MonitoringCenter: React.FC<{
                   }
                   className={`p-3 rounded-lg border text-left flex items-center gap-3 cursor-pointer ${
                     visibleSeries[s.key]
-                      ? 'border-[#dce2ec] bg-white'
-                      : 'border-[#edf1f6] bg-[#f8fafc] opacity-55'
+                      ? 'border-[var(--border)] bg-[var(--surface)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] opacity-55'
                   }`}
                 >
                   <span

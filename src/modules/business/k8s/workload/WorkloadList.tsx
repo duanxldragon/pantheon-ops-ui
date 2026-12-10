@@ -210,7 +210,7 @@ const WorkloadList: React.FC<{
             </p>
 
             <div className="flex flex-col gap-1.5 text-[13px] mb-3">
-              <div className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e2e7ef] flex justify-between">
+              <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex justify-between">
                 <span className="text-[var(--text-secondary)]">{activeW.kind}</span>
                 <strong>{activeW.name}</strong>
               </div>
@@ -313,7 +313,7 @@ const WorkloadList: React.FC<{
                 <tr
                   key={w.name}
                   onClick={() => setSelectedWorkload(w.name)}
-                  className={`cursor-pointer ${activeW.name === w.name ? 'bg-[#eef4ff]' : ''}`}
+                  className={`cursor-pointer ${activeW.name === w.name ? 'bg-[var(--primary-soft)]' : ''}`}
                 >
                   <td>
                     <div className="flex items-center gap-2.5">
@@ -507,7 +507,7 @@ const WorkloadList: React.FC<{
           </>
         }
       >
-        <div className="flex items-center justify-between p-4 rounded-lg bg-[#f8fafc] border border-[#e2e7ef]">
+        <div className="flex items-center justify-between p-4 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
           <div>
             <strong className="block text-[14px]">期望副本数 (Replicas)</strong>
             <small className="text-[12px] text-[var(--text-secondary)]">将触发滚动扩缩容调度</small>

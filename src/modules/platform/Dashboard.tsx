@@ -228,7 +228,7 @@ const Dashboard: React.FC<{
           {streams.map((r) => (
             <div
               key={r.time + r.name}
-              className="stream-row cursor-pointer hover:bg-[#f8fafc]"
+              className="stream-row cursor-pointer hover:bg-[var(--surface-subtle)]"
               onClick={() => onView(r.view)}
             >
               <time>{r.time}</time>

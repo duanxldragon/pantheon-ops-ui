@@ -122,8 +122,8 @@ const ArgoCDList: React.FC<{
                     key={a.name}
                     className={`p-3 rounded-lg border text-left transition-colors ${
                       active.name === a.name
-                        ? 'bg-[#eef4ff] border-[#98b9fa]'
-                        : 'bg-white border-[#edf1f6] hover:bg-[#f8fafc]'
+                        ? 'bg-[var(--primary-soft)] border-[#98b9fa]'
+                        : 'bg-[var(--surface)] border-[var(--border-subtle)] hover:bg-[var(--surface-subtle)]'
                     }`}
                     onClick={() => setSelectedApp(a.name)}
                   >
@@ -148,7 +148,7 @@ const ArgoCDList: React.FC<{
         }
         rightRail={
           <SideRailPanel title="同步计划">
-            <div className="p-3 rounded-lg bg-[#f8fafc] border border-[#e6ebf2] flex items-center gap-3 mb-3">
+            <div className="p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center gap-3 mb-3">
               <span className="text-[24px] font-bold text-[#b54708] tabular">
                 {isSynced ? 0 : active.diffs}
               </span>
@@ -162,7 +162,7 @@ const ArgoCDList: React.FC<{
               { name: 'ConfigMap/payment-config', diff: '连接池 50 → 80' },
               { name: 'HPA/payment', diff: 'maxReplicas 6 → 10' },
             ].map((c) => (
-              <div key={c.name} className="py-2.5 border-b border-[#edf1f6] text-[13px]">
+              <div key={c.name} className="py-2.5 border-b border-[var(--border-subtle)] text-[13px]">
                 <strong className="block">{c.name}</strong>
                 <span className="text-[var(--text-secondary)]">{c.diff}</span>
               </div>
@@ -182,7 +182,7 @@ const ArgoCDList: React.FC<{
         }
       >
         <section className="col-main p-4 gap-4">
-          <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#edf1f6] flex-wrap">
+          <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)] flex-wrap">
             <div>
               <h2 className="text-[18px] font-bold m-0">{active.name}</h2>
               <p className="text-[13px] text-[var(--text-secondary)] mono m-0 mt-1">{active.rev}</p>
@@ -228,7 +228,7 @@ const ArgoCDList: React.FC<{
               { title: '同步状态', sub: isSynced ? '已下发到集群' : '等待同步确认', tone: isSynced ? ('ok' as const) : ('warn' as const) },
               { title: '健康检查', sub: active.health, tone: active.health === 'Healthy' ? ('ok' as const) : ('danger' as const) },
             ].map((s) => (
-              <div key={s.title} className="p-3 rounded-lg bg-[#f8fafc] border border-[#e6ebf2]">
+              <div key={s.title} className="p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
                 <strong className="block text-[13px] mb-1">{s.title}</strong>
                 <StatusBadge tone={s.tone}>{s.sub}</StatusBadge>
               </div>

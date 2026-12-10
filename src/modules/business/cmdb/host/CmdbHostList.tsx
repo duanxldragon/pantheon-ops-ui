@@ -1133,7 +1133,7 @@ const CmdbHostList: React.FC<{
             )}
 
             {batchInputMode === 'csv' && (
-              <div className="p-4 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
+              <div className="p-4 rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div>
                     <strong className="block text-[14px]">
@@ -1186,7 +1186,7 @@ const CmdbHostList: React.FC<{
               </div>
             )}
 
-            <div className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
+            <div className="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <strong className="text-[13px]">
                   统一默认 SSH 认证（当某行仅填写 IP 时自动使用此账号密码）
@@ -1829,7 +1829,7 @@ const CmdbHostList: React.FC<{
               <StatusBadge tone="ok">SSH 会话审计录制中</StatusBadge>
             </div>
 
-            <pre className="p-4 rounded-xl bg-[#0b1220] text-[#d6e0ee] mono text-[13px] leading-relaxed min-h-[340px] max-h-[460px] overflow-y-auto m-0">
+            <pre className="p-4 rounded-lg bg-[#0b1220] text-[#d6e0ee] mono text-[13px] leading-relaxed min-h-[340px] max-h-[460px] overflow-y-auto m-0">
               {terminalLines.join('\n')}
             </pre>
 

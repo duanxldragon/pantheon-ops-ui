@@ -79,15 +79,15 @@ const EnvironmentList: React.FC<{
             <div
               key={st.id}
               onClick={() => setSelectedEnv(st.id)}
-              className={`p-4 rounded-xl border cursor-pointer transition-colors ${
+              className={`p-4 rounded-lg border cursor-pointer transition-colors ${
                 selectedEnv === st.id
-                  ? 'border-[#155eef] bg-[#f8fbff]'
-                  : 'border-[#e2e7ef] bg-white hover:bg-[#f8fafc]'
+                  ? 'border-[#155eef] bg-[var(--primary-soft)]'
+                  : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)]'
               }`}
             >
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-[#eef4ff] text-[#155eef] text-[12px] font-bold grid place-items-center">
+                  <span className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[#155eef] text-[12px] font-bold grid place-items-center">
                     {idx + 1}
                   </span>
                   <div>
@@ -98,8 +98,8 @@ const EnvironmentList: React.FC<{
                 <StatusBadge tone={st.tone}>{st.state}</StatusBadge>
               </div>
               <div className="text-[18px] font-bold mono mb-1">{st.ver}</div>
-              <p className="text-[13px] text-[#475467] mb-3">{st.note}</p>
-              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#edf1f6] text-[12px] tabular">
+              <p className="text-[13px] text-[var(--text-secondary)] mb-3">{st.note}</p>
+              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[var(--border-subtle)] text-[12px] tabular">
                 <div>
                   <span className="text-[var(--text-secondary)] block">服务</span>
                   <b>{st.svc}</b>
@@ -117,7 +117,7 @@ const EnvironmentList: React.FC<{
                   </b>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 pt-2.5 mt-2.5 border-t border-[#edf1f6]">
+              <div className="flex items-center gap-1.5 pt-2.5 mt-2.5 border-t border-[var(--border-subtle)]">
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
@@ -145,7 +145,7 @@ const EnvironmentList: React.FC<{
           ))}
         </div>
         {onView && (
-          <div className="mt-3 pt-3 border-t border-[#edf1f6] flex items-center justify-between flex-wrap gap-2 text-[13px]">
+          <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between flex-wrap gap-2 text-[13px]">
             <span className="text-[var(--text-secondary)]">
               业务域「{domain}」当前通过松耦合引用关联 {hosts.filter((h) => h.domain === domain).length} 台主机
             </span>
@@ -181,7 +181,7 @@ const EnvironmentList: React.FC<{
               </button>
             </div>
           </div>
-          <div className="divide-y divide-[#edf1f6]">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {gates.map((g) => (
               <div key={g.path} className="p-4 flex items-center justify-between gap-4 text-[13px]">
                 <div>

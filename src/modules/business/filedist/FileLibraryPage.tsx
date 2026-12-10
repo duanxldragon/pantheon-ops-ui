@@ -294,7 +294,7 @@ const FileLibraryPage: React.FC<{
           </button>
         }
       >
-        <pre className="p-3.5 rounded-xl bg-[#0b1220] text-[#d6e0ee] mono text-[12px] leading-relaxed overflow-x-auto m-0">
+        <pre className="p-3.5 rounded-lg bg-[#0b1220] text-[#d6e0ee] mono text-[12px] leading-relaxed overflow-x-auto m-0">
           {active?.previewContent}
         </pre>
       </AppModal>

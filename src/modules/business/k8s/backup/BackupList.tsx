@@ -159,13 +159,13 @@ const BackupList: React.FC<{
                 {onlyRisk ? '全部' : '只看风险'}
               </button>
             </div>
-            <div className="divide-y divide-[#edf1f6]">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {plans.map((p) => (
                 <div
                   key={p.name}
                   onClick={() => setSelectedPlan(p.name)}
                   className={`p-3.5 flex items-center justify-between gap-2 cursor-pointer ${
-                    selectedPlan === p.name ? 'bg-[#eef4ff]' : 'hover:bg-[#f8fafc]'
+                    selectedPlan === p.name ? 'bg-[var(--primary-soft)]' : 'hover:bg-[var(--surface-subtle)]'
                   }`}
                 >
                   <div className="min-w-0">
@@ -226,7 +226,7 @@ const BackupList: React.FC<{
               </p>
             </div>
             <span className="section-micro-label">演练步骤</span>
-            <ol className="pl-5 text-[13px] text-[#475467] space-y-1.5 mb-4">
+            <ol className="pl-5 text-[13px] text-[var(--text-secondary)] space-y-1.5 mb-4">
               <li>恢复到临时隔离命名空间</li>
               <li>执行数据库一致性检查</li>
               <li>验证 Service 与关键接口</li>
@@ -265,7 +265,7 @@ const BackupList: React.FC<{
               { step: '隔离恢复', desc: isCurrentVerified ? '演练通过' : '尚未验证', ok: isCurrentVerified },
               { step: '应用校验', desc: isCurrentVerified ? '接口 200' : '等待恢复', ok: isCurrentVerified },
             ].map((s, idx) => (
-              <div key={s.step} className="p-3 rounded-lg border border-[#e2e7ef] bg-[#f8fafc]">
+              <div key={s.step} className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]">
                 <strong className="block text-[13px] mb-1">
                   {idx + 1}. {s.step}
                 </strong>

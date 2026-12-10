@@ -185,12 +185,12 @@ const ServiceTopologyCanvas: React.FC<{
 
           <button
             type="button"
-            className="w-full mt-5 p-3 rounded-lg bg-[#eef4ff] border border-[#c7d9ff] flex items-center justify-between text-left"
+            className="w-full mt-5 p-3 rounded-lg bg-[var(--primary-soft)] border border-[#c7d9ff] flex items-center justify-between text-left"
             onClick={() => setAutoRefresh((v) => !v)}
           >
             <div>
-              <strong className="block text-[13px] text-[#151e2e]">自动刷新</strong>
-              <small className="block text-[12px] text-[#475467]">
+              <strong className="block text-[13px] text-[var(--text-primary)]">自动刷新</strong>
+              <small className="block text-[12px] text-[var(--text-secondary)]">
                 {autoRefresh ? '每 30 秒同步信号' : '已暂停自动刷新'}
               </small>
             </div>
@@ -456,9 +456,9 @@ const ServiceTopologyCanvas: React.FC<{
                 { label: '查看 systemd 服务崩溃日志', cmd: 'journalctl -u payment-service.service -n 120 --no-pager' },
                 { label: '检查 MySQL 连接池活跃会话', cmd: "mysql -h 10.24.8.10 -e 'SHOW FULL PROCESSLIST;'" },
               ].map((item) => (
-                <div key={item.label} className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e6ebf2]">
+                <div key={item.label} className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-[12px] font-medium text-[#475467] flex items-center gap-1.5">
+                    <span className="text-[12px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
                       <Terminal size={13} />
                       {item.label}
                     </span>
@@ -471,7 +471,7 @@ const ServiceTopologyCanvas: React.FC<{
                       复制
                     </button>
                   </div>
-                  <code className="block text-[12px] mono text-[#151e2e] break-all">{item.cmd}</code>
+                  <code className="block text-[12px] mono text-[var(--text-primary)] break-all">{item.cmd}</code>
                 </div>
               ))}
             </div>

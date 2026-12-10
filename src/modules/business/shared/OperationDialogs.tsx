@@ -187,14 +187,14 @@ export const ConfirmActionModal: React.FC<{
             tone === 'danger'
               ? 'bg-[#fef3f2] text-[#d92d20] border border-[#fecdca]'
               : tone === 'info'
-                ? 'bg-[#eef4ff] text-[#155eef] border border-[#c7d9ff]'
+                ? 'bg-[var(--primary-soft)] text-[#155eef] border border-[#c7d9ff]'
                 : 'bg-[#fffaeb] text-[#b54708] border border-[#fedf89]'
           }`}
         >
           {tone === 'info' ? <ShieldCheck size={19} /> : <AlertTriangle size={19} />}
         </span>
         <div>
-          <h3 className="text-[16px] font-bold m-0 text-[#151e2e]">{title}</h3>
+          <h3 className="text-[16px] font-bold m-0 text-[var(--text-primary)]">{title}</h3>
           {subtitle && <p className="text-[13px] text-[var(--text-secondary)] mt-1 mb-0">{subtitle}</p>}
         </div>
       </div>
@@ -215,7 +215,7 @@ export const ConfirmActionModal: React.FC<{
       </div>
 
       {requireAck && (
-        <label className="flex items-start gap-2.5 text-[13px] text-[#344054] mt-4 cursor-pointer select-none">
+        <label className="flex items-start gap-2.5 text-[13px] text-[var(--text-secondary)] mt-4 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={acked}
@@ -310,10 +310,10 @@ export const DetailAuditDrawer: React.FC<{
               ).map((rel) => (
                 <div
                   key={rel.name}
-                  className="p-2.5 rounded-lg border border-[#edf1f6] bg-[#f8fafc] flex items-center justify-between text-[13px]"
+                  className="p-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] flex items-center justify-between text-[13px]"
                 >
                   <div>
-                    <strong className="block text-[#151e2e]">{rel.name}</strong>
+                    <strong className="block text-[var(--text-primary)]">{rel.name}</strong>
                     <small className="text-[var(--text-secondary)]">{rel.kind}</small>
                   </div>
                   <StatusBadge tone={rel.status.includes('告警') || rel.status.includes('受阻') ? 'warn' : 'ok'}>
@@ -327,9 +327,9 @@ export const DetailAuditDrawer: React.FC<{
       ) : (
         <div className="flex flex-col gap-3">
           {audits.map((item, idx) => (
-            <div key={idx} className="p-3.5 rounded-lg border border-[#e2e7ef] bg-white">
+            <div key={idx} className="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <strong className="text-[13px] text-[#151e2e] flex items-center gap-1.5">
+                <strong className="text-[13px] text-[var(--text-primary)] flex items-center gap-1.5">
                   <Check size={14} className="text-[#16a34a]" />
                   <span>{item.action}</span>
                 </strong>
@@ -338,8 +338,8 @@ export const DetailAuditDrawer: React.FC<{
                   {item.time}
                 </span>
               </div>
-              <p className="text-[13px] text-[#475467] my-1">{item.detail}</p>
-              <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] mt-2 pt-2 border-t border-[#edf1f6]">
+              <p className="text-[13px] text-[var(--text-secondary)] my-1">{item.detail}</p>
+              <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] mt-2 pt-2 border-t border-[var(--border-subtle)]">
                 <span>操作人：{item.actor}</span>
                 {item.status && <StatusBadge tone="ok">{item.status}</StatusBadge>}
               </div>
@@ -717,8 +717,8 @@ export const DataExportModal: React.FC<{
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap p-3 rounded-lg bg-[#f8fafc] border border-[#e6ebf2]">
-          <span className="text-[12px] font-semibold text-[#475467] mr-1">导出列：</span>
+        <div className="flex items-center gap-2 flex-wrap p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
+          <span className="text-[12px] font-semibold text-[var(--text-secondary)] mr-1">导出列：</span>
           {columns.map((col, idx) => (
             <label key={col} className="inline-flex items-center gap-1.5 text-[13px] cursor-pointer mr-2">
               <input

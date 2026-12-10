@@ -229,7 +229,7 @@ const TemplateDagCanvas: React.FC<{
     'bg-[#f4edff] text-[#6941c6]',
     'bg-[#fffaeb] text-[#b54708]',
     'bg-[#fef3f2] text-[#d92d20]',
-    'bg-[#eef4ff] text-[#3538cd]',
+    'bg-[var(--primary-soft)] text-[#3538cd]',
     'bg-[#fff8db] text-[#a15c07]',
   ];
 
@@ -925,10 +925,10 @@ const TemplateDagCanvas: React.FC<{
           ].map((chk) => (
             <div
               key={chk.item}
-              className="p-3 rounded-lg border border-[#e2e7ef] bg-[#f8fafc] flex items-center justify-between gap-3"
+              className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] flex items-center justify-between gap-3"
             >
               <div>
-                <strong className="block text-[13px] text-[#151e2e]">{chk.item}</strong>
+                <strong className="block text-[13px] text-[var(--text-primary)]">{chk.item}</strong>
                 <small className="text-[12px] text-[var(--text-secondary)]">{chk.detail}</small>
               </div>
               <StatusBadge tone="ok">{chk.status}</StatusBadge>

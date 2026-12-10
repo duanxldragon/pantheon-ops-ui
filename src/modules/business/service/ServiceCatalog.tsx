@@ -157,12 +157,12 @@ const ServiceCatalog: React.FC<{
                 { time: '14:20', kind: '主机部署', desc: '下发软件包 v2.7.1', tone: 'run' },
                 { time: '昨天', kind: '配置', desc: '更新 systemd 连接池环境变量 50 → 80', tone: 'ok' },
               ].map((e) => (
-                <div key={e.time + e.kind} className="p-2.5 rounded-lg border border-[#edf1f6] text-[13px]">
+                <div key={e.time + e.kind} className="p-2.5 rounded-lg border border-[var(--border-subtle)] text-[13px]">
                   <div className="flex items-center justify-between mb-1">
                     <strong>{e.kind}</strong>
                     <time className="text-[12px] text-[var(--text-secondary)] mono">{e.time}</time>
                   </div>
-                  <span className="text-[#475467]">{e.desc}</span>
+                  <span className="text-[var(--text-secondary)]">{e.desc}</span>
                 </div>
               ))}
             </div>
@@ -177,10 +177,10 @@ const ServiceCatalog: React.FC<{
         }
       >
         <section className="col-main p-4 gap-4">
-          <div className="p-4 rounded-xl border border-[#e2e7ef] bg-[#f8fafc]">
+          <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]">
             <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
               <div className="flex items-center gap-3">
-                <span className="w-11 h-11 rounded-xl bg-[#155eef] text-white font-bold text-[18px] grid place-items-center">
+                <span className="w-11 h-11 rounded-lg bg-[#155eef] text-white font-bold text-[18px] grid place-items-center">
                   {current.name[0].toUpperCase()}
                 </span>
                 <div>
@@ -224,19 +224,19 @@ const ServiceCatalog: React.FC<{
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular">
-              <div className="p-3 rounded-lg bg-white border border-[#e6ebf2]">
+              <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
                 <span className="text-[12px] text-[var(--text-secondary)]">生产版本</span>
                 <strong className="block text-[17px] mt-1">{current.ver}</strong>
               </div>
-              <div className="p-3 rounded-lg bg-white border border-[#e6ebf2]">
+              <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
                 <span className="text-[12px] text-[var(--text-secondary)]">实例健康</span>
                 <strong className="block text-[17px] mt-1">{current.inst}</strong>
               </div>
-              <div className="p-3 rounded-lg bg-white border border-[#e6ebf2]">
+              <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
                 <span className="text-[12px] text-[var(--text-secondary)]">可用性</span>
                 <strong className="block text-[17px] mt-1">{current.avail}</strong>
               </div>
-              <div className="p-3 rounded-lg bg-white border border-[#e6ebf2]">
+              <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
                 <span className="text-[12px] text-[var(--text-secondary)]">P95 延迟</span>
                 <strong className="block text-[17px] mt-1">{current.p95}</strong>
               </div>

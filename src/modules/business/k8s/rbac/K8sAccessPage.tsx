@@ -112,13 +112,13 @@ const K8sAccessPage: React.FC<{
               </div>
             </div>
             <div className="flex flex-col gap-1.5 text-[13px]">
-              <div className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e2e7ef]">用户：张伟</div>
+              <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">用户：张伟</div>
               <div className="text-center text-[var(--text-muted)]">↓</div>
-              <div className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e2e7ef]">用户组：订单研发组</div>
+              <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">用户组：订单研发组</div>
               <div className="text-center text-[var(--text-muted)]">↓</div>
-              <div className="p-2.5 rounded-lg bg-[#f8fafc] border border-[#e2e7ef]">角色：{active.name}</div>
+              <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">角色：{active.name}</div>
               <div className="text-center text-[var(--text-muted)]">↓</div>
-              <div className="p-2.5 rounded-lg bg-[#eef4ff] border border-[#c7d9ff] text-[#155eef] font-medium">
+              <div className="p-2.5 rounded-lg bg-[var(--primary-soft)] border border-[#c7d9ff] text-[#155eef] font-medium">
                 范围：{activeCluster.name} / {primaryNs}
               </div>
             </div>
@@ -140,7 +140,7 @@ const K8sAccessPage: React.FC<{
             </button>
           </div>
 
-          <div className="p-3 border-b border-[#edf1f6] flex items-center gap-2 flex-wrap text-[13px]">
+          <div className="p-3 border-b border-[var(--border-subtle)] flex items-center gap-2 flex-wrap text-[13px]">
             <span className="text-[var(--text-secondary)]">当前集群授权范围：</span>
             {activeCluster.namespaces.map((ns) => (
               <StatusBadge key={ns.name} tone="run">
@@ -163,7 +163,7 @@ const K8sAccessPage: React.FC<{
             <tbody>
               {active.perms.map((row) => (
                 <tr key={row[0]}>
-                  <td className="font-semibold text-[#151e2e]">{row[0]}</td>
+                  <td className="font-semibold text-[var(--text-primary)]">{row[0]}</td>
                   {row.slice(1).map((cell, i) => (
                     <td
                       key={i}
@@ -183,7 +183,7 @@ const K8sAccessPage: React.FC<{
             </tbody>
           </AppTable>
 
-          <div className="card-head border-t border-[#edf1f6]">
+          <div className="card-head border-t border-[var(--border-subtle)]">
             <div className="card-head-title">
               <strong>当前集群授权绑定台账 (RoleBindings · {bindings.length})</strong>
               <small>支持新增授权、调整绑定角色/有效期与回收访问权限</small>

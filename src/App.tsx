@@ -216,7 +216,7 @@ export default function App() {
 
   const workspaceSwitcher = (
     <div
-      className="inline-flex items-center rounded-[4px] border border-[var(--border)] bg-[#f1f4f9] p-0.5 mr-2 shrink-0"
+      className="inline-flex items-center rounded-[4px] border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5 mr-2 shrink-0"
       role="tablist"
       aria-label="切换业务工作区与后台管理"
     >
@@ -232,21 +232,23 @@ export default function App() {
         }`}
       >
         <Terminal size={12} />
-        <span>运维控制台</span>
+        <span className="hidden sm:inline">运维控制台</span>
+        <span className="sm:hidden">运维</span>
       </button>
       <button
         type="button"
         role="tab"
         aria-selected={workspaceMode === 'admin'}
         onClick={() => handleSwitchWorkspace('admin')}
-        className={`inline-flex items-center gap-1.5 rounded-[3px] border-0 px-2.5 py-1 text-[12px] transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-[4px] border-0 px-2.5 py-1 text-[12px] transition-colors ${
           workspaceMode === 'admin'
             ? 'bg-[var(--primary)] font-semibold text-white shadow-xs'
             : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
         <Shield size={12} />
-        <span>系统管理</span>
+        <span className="hidden sm:inline">系统管理</span>
+        <span className="sm:hidden">后台</span>
       </button>
     </div>
   );

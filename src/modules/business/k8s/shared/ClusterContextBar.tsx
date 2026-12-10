@@ -22,12 +22,12 @@ export const ClusterContextBar: React.FC<{
     <div className="panel p-3.5 mb-4 flex items-center justify-between gap-4 flex-wrap text-[13px]">
       <div className="flex items-center gap-4 flex-wrap min-w-0">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <span className="w-7 h-7 rounded-lg bg-[#eef4ff] text-[#155eef] grid place-items-center shrink-0">
+          <span className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[#155eef] grid place-items-center shrink-0">
             <Layers size={15} />
           </span>
           <span className="text-[var(--text-secondary)] whitespace-nowrap">当前集群上下文</span>
           <select
-            className="filter-select font-semibold text-[#151e2e] max-w-full"
+            className="filter-select font-semibold text-[var(--text-primary)] max-w-full"
             value={activeCluster.id}
             aria-label="切换当前 Kubernetes 集群"
             onChange={(e) => {
@@ -53,7 +53,7 @@ export const ClusterContextBar: React.FC<{
           </StatusBadge>
         </div>
 
-        <div className="hidden md:flex items-center gap-4 text-[13px] text-[#475467]">
+        <div className="hidden md:flex items-center gap-4 text-[13px] text-[var(--text-secondary)]">
           <span>
             <span className="text-[var(--text-secondary)] mr-1.5">接入方式</span>
             <strong>{authModeLabel}</strong>

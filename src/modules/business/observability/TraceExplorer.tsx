@@ -94,13 +94,13 @@ const TraceExplorer: React.FC<{
               命中 {filteredTraces.length} 条
             </span>
           </div>
-          <div className="divide-y divide-[#edf1f6]">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {filteredTraces.map((t) => (
               <div
                 key={t.id}
                 onClick={() => setSelectedTrace(t.id)}
                 className={`p-3.5 cursor-pointer ${
-                  activeT.id === t.id ? 'bg-[#eef4ff]' : 'hover:bg-[#f8fafc]'
+                  activeT.id === t.id ? 'bg-[var(--primary-soft)]' : 'hover:bg-[var(--surface-subtle)]'
                 }`}
               >
                 <div className="flex items-center justify-between mb-1">
@@ -128,15 +128,15 @@ const TraceExplorer: React.FC<{
               查看服务拓扑
             </button>
           </div>
-          <div className="divide-y divide-[#edf1f6]">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {activeT.spans.map(([svc, op, left, width, dur, isBad]) => (
               <div
                 key={op}
                 className="p-3.5 grid grid-cols-[110px_150px_1fr_70px] items-center gap-3 text-[13px]"
               >
-                <span className="text-[#475467] truncate">{svc}</span>
+                <span className="text-[var(--text-secondary)] truncate">{svc}</span>
                 <strong className="mono text-[13px] truncate">{op}</strong>
-                <div className="h-4 bg-[#f1f4f9] rounded relative overflow-hidden">
+                <div className="h-4 bg-[var(--surface-subtle)] rounded relative overflow-hidden">
                   <span
                     className={`absolute top-0 bottom-0 rounded ${
                       isBad ? 'bg-[#d92d20]' : 'bg-[#3b82f6]'

@@ -236,7 +236,7 @@ const HelmPanel: React.FC<{
                   className={active.name === r.name ? 'selected' : ''}
                   onClick={() => setSelectedName(r.name)}
                 >
-                  <td className="font-semibold text-[#151e2e]">{r.name}</td>
+                  <td className="font-semibold text-[var(--text-primary)]">{r.name}</td>
                   <td className="mono">{r.chart}</td>
                   <td>{r.scope}</td>
                   <td className="mono">{r.ver}</td>

@@ -178,7 +178,7 @@ const FiledistList: React.FC<{
       )}
 
       <div className="panel mb-4">
-        <div className="flex items-center justify-between border-b border-[#edf1f6] px-4 py-2.5">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
           <strong className="text-[13px]">分发任务历史单据 ({filedistJobs.length})</strong>
           <span className="text-[12px] text-[var(--text-muted)]">
             点击任意分发单号进入独立二级详情页核验逐机 SHA-256 与审计时间线
@@ -276,7 +276,7 @@ const FiledistList: React.FC<{
       </div>
 
       <div className="panel p-4 mb-4">
-        <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-[#edf1f6]">
+        <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-3">
             <span className="record-badge-icon">
               <FolderUp size={16} />
@@ -308,7 +308,7 @@ const FiledistList: React.FC<{
             { name: '远端校验', sub: '等待传输完成' },
             { name: '任务完成', sub: '结果汇总' },
           ].map((s, idx) => (
-            <div key={s.name} className="p-3 rounded-lg bg-[#f8fafc] border border-[#edf1f6]">
+            <div key={s.name} className="p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)]">
               <div className="flex items-center justify-center gap-1.5 mb-1">
                 {s.done ? (
                   <CheckCircle2 size={15} className="text-[#16a34a]" />
@@ -422,7 +422,7 @@ const FiledistList: React.FC<{
               {visibleTargets.map((r) => (
                 <tr key={r.host}>
                   <td>
-                    <strong className="block text-[#151e2e]">{r.host}</strong>
+                    <strong className="block text-[var(--text-primary)]">{r.host}</strong>
                     <small className="mono text-[12px] text-[var(--text-secondary)]">{r.ip}</small>
                   </td>
                   <td>
@@ -610,7 +610,7 @@ const FiledistList: React.FC<{
           </div>
         </div>
 
-        <label className="flex items-start gap-2.5 text-[13px] text-[#344054] cursor-pointer select-none">
+        <label className="flex items-start gap-2.5 text-[13px] text-[var(--text-secondary)] cursor-pointer select-none">
           <input
             type="checkbox"
             checked={fingerprintAck}
