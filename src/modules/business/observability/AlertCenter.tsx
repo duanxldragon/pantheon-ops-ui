@@ -66,13 +66,16 @@ interface NotifyChannelRecord {
   lastSent: string;
 }
 
+export type AlertCenterSubMode = 'events' | 'rules' | 'silences' | 'channels';
+
 const AlertCenter: React.FC<{
+  fixedTab?: AlertCenterSubMode;
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onView, onToast }) => {
+}> = ({ fixedTab = 'events', onView, onToast }) => {
   const { hosts, setWorkflowTargetIps } = useOpsWorkflow();
 
-  const [tab, setTab] = useState<'events' | 'rules' | 'silences'>('events');
+  const tab: AlertCenterSubMode = fixedTab;
   const [onlyUnacked, setOnlyUnacked] = useState(false);
   const [selectedAlert, setSelectedAlert] = useState('支付成功率低于 95%');
   const [ackedAlerts, setAckedAlerts] = useState<Record<string, boolean>>({});
@@ -254,22 +257,13 @@ const AlertCenter: React.FC<{
     }
   };
 
-  return (
-    <PageContainer>
-      <BusinessPageHeader
-        eyebrow="可观测中心 / 告警治理（对标 Nightingale / Alertmanager）"
-        title="告警事件、评估规则与维护静默中心"
-        description="统一闭环活跃告警认领诊断、多源告警规则启停管理、CMDB 维护态自动告警静默与飞书/钉钉/Webhook 脱敏通知路由"
-        extra={
-          <div className="head-buttons">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setSilenceModalOpen(true)}
-            >
-              <BellOff size={14} />
-              <span>新建维护静默</span>
-            </button>
+  const headerMeta =
+    tab === 'rules'
+      ? {
+          eyebrow: '可观测中心 / 告警中心 / 告警规则',
+          title: '告警规则治理',
+          desc: '维护 PromQL 指标、主机探针、Kubernetes 事件与 LogQL 日志告警评估规则及热启停状态',
+          btn: (
             <button
               type="button"
               className="btn btn-primary"
@@ -278,63 +272,89 @@ const AlertCenter: React.FC<{
               <Plus size={14} />
               <span>新建告警规则</span>
             </button>
-          </div>
+          ),
         }
+      : tab === 'silences'
+        ? {
+            eyebrow: '可观测中心 / 告警中心 / 静默屏蔽',
+            title: '维护窗口告警静默',
+            desc: '管理计划内变更静默屏蔽规则；CMDB 切换维护态的主机自动同步抑制非致命告警',
+            btn: (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setSilenceModalOpen(true)}
+              >
+                <BellOff size={14} />
+                <span>新增静默窗口</span>
+              </button>
+            ),
+          }
+        : tab === 'channels'
+          ? {
+              eyebrow: '可观测中心 / 告警中心 / 通知渠道',
+              title: '告警通知分派渠道',
+              desc: '管理飞书、钉钉、企业微信 Webhook 与值班电话通知渠道；机器人 Token 全程只写脱敏保护',
+              btn: (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setChannelModalOpen(true)}
+                >
+                  <Bell size={14} />
+                  <span>接入通知渠道</span>
+                </button>
+              ),
+            }
+          : {
+              eyebrow: '可观测中心 / 告警中心 / 告警事件',
+              title: '活跃与历史告警事件',
+              desc: '实时汇聚主机、数据库、中间件、应用与多集群触发的活跃告警，支持一键认领与根因联动止损',
+              btn: (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onView('alertSilences')}
+                >
+                  <BellOff size={14} />
+                  <span>配置维护静默</span>
+                </button>
+              ),
+            };
+
+  return (
+    <PageContainer>
+      <BusinessPageHeader
+        eyebrow={headerMeta.eyebrow}
+        title={headerMeta.title}
+        description={headerMeta.desc}
+        extra={<div className="head-buttons">{headerMeta.btn}</div>}
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
             label: '活跃触发告警',
             value: `${alerts.length} 条`,
-            note: `含 CMDB 异常主机实时联动告警`,
             tone: 'danger',
           },
           {
             label: '启用中评估规则',
             value: `${rules.filter((r) => r.enabled).length} / ${rules.length}`,
-            note: '覆盖 PromQL / 主机 / K8s / LogQL',
             tone: 'ok',
           },
           {
             label: '生效中静默屏蔽',
             value: `${allSilences.length} 项`,
-            note: 'CMDB 切换维护态主机自动纳入静默',
             tone: 'warn',
           },
           {
             label: '通知分派渠道',
             value: `${channels.length} 个`,
-            note: 'Webhook Token 全程掩码脱敏托管',
           },
         ]}
       />
-
-      <div className="panel p-2 mb-4 flex items-center justify-between gap-3 flex-wrap">
-        <div className="segmented">
-          <button
-            type="button"
-            className={`whitespace-nowrap px-3.5 ${tab === 'events' ? 'on-blue' : ''}`}
-            onClick={() => setTab('events')}
-          >
-            1. 活跃与历史告警 ({alerts.length})
-          </button>
-          <button
-            type="button"
-            className={`whitespace-nowrap px-3.5 ${tab === 'rules' ? 'on-blue' : ''}`}
-            onClick={() => setTab('rules')}
-          >
-            2. 告警规则治理 ({rules.length})
-          </button>
-          <button
-            type="button"
-            className={`whitespace-nowrap px-3.5 ${tab === 'silences' ? 'on-blue' : ''}`}
-            onClick={() => setTab('silences')}
-          >
-            3. 维护静默与通知 ({allSilences.length + channels.length})
-          </button>
-        </div>
-      </div>
 
       {tab === 'events' && activeAlert && (
         <PageSplitLayout
@@ -498,14 +518,16 @@ const AlertCenter: React.FC<{
               <strong>多源告警评估规则库</strong>
               <small>支持 PromQL / CMDB 主机水位 / Kubernetes 事件 / LogQL 统一治理与热启停</small>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => setRuleModalOpen(true)}
-            >
-              <Plus size={13} />
-              <span>新增评估规则</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
+                <Upload size={13} />
+                <span>导入规则</span>
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
+                <Download size={13} />
+                <span>导出规则</span>
+              </button>
+            </div>
           </div>
           <AppTable>
             <thead>
@@ -565,87 +587,79 @@ const AlertCenter: React.FC<{
       )}
 
       {tab === 'silences' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <section className="panel xl:col-span-7">
-            <div className="card-head">
-              <div className="card-head-title">
-                <strong>维护窗口告警静默 (Alert Silences)</strong>
-                <small>CMDB 切换为「维护中」的主机自动在此生成抑制规则，避免变更期误报风暴</small>
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => setSilenceModalOpen(true)}
-              >
-                <BellOff size={13} />
-                <span>新增静默窗口</span>
-              </button>
+        <section className="panel">
+          <div className="card-head">
+            <div className="card-head-title">
+              <strong>维护窗口告警静默列表 (Alert Silences)</strong>
+              <small>CMDB 切换为「维护中」的主机自动在此生成抑制规则，避免变更期误报风暴</small>
             </div>
-            <AppTable>
-              <thead>
-                <tr>
-                  <th>静默对象 / 标签匹配</th>
-                  <th>生效窗口</th>
-                  <th>来源</th>
-                  <th>原因</th>
+          </div>
+          <AppTable>
+            <thead>
+              <tr>
+                <th>静默对象 / 标签匹配</th>
+                <th>生效窗口</th>
+                <th>来源</th>
+                <th>原因</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allSilences.map((s) => (
+                <tr key={s.id}>
+                  <td>
+                    <strong className="block text-[13px]">{s.scope}</strong>
+                    <small className="mono text-[11.5px] text-[var(--text-muted)]">
+                      {s.matcher}
+                    </small>
+                  </td>
+                  <td className="text-[12.5px]">{s.window}</td>
+                  <td>
+                    <StatusBadge
+                      tone={s.source === 'CMDB 维护态自动联动' ? 'run' : 'warn'}
+                    >
+                      {s.source}
+                    </StatusBadge>
+                  </td>
+                  <td className="text-[12px] text-[var(--text-secondary)]">{s.reason}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {allSilences.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <strong className="block text-[13px]">{s.scope}</strong>
-                      <small className="mono text-[11.5px] text-[var(--text-muted)]">
-                        {s.matcher}
-                      </small>
-                    </td>
-                    <td className="text-[12.5px]">{s.window}</td>
-                    <td>
-                      <StatusBadge
-                        tone={s.source === 'CMDB 维护态自动联动' ? 'run' : 'warn'}
-                      >
-                        {s.source}
-                      </StatusBadge>
-                    </td>
-                    <td className="text-[12px] text-[var(--text-secondary)]">{s.reason}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </AppTable>
-          </section>
+              ))}
+            </tbody>
+          </AppTable>
+        </section>
+      )}
 
-          <section className="panel xl:col-span-5">
-            <div className="card-head">
-              <div className="card-head-title">
-                <strong>通知分派渠道（Token 已脱敏）</strong>
-                <small>支持一键发送测试告警验证连通性</small>
-              </div>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setChannelModalOpen(true)}
-              >
-                <Bell size={13} />
-                <span>新增渠道</span>
-              </button>
+      {tab === 'channels' && (
+        <section className="panel">
+          <div className="card-head">
+            <div className="card-head-title">
+              <strong>通知分派渠道列表（Webhook Token 已脱敏）</strong>
+              <small>支持按告警等级路由至飞书、钉钉、企微或值班电话，并支持一键连通性测试</small>
             </div>
-            <div className="p-4 flex flex-col gap-2.5">
+          </div>
+          <AppTable>
+            <thead>
+              <tr>
+                <th>渠道名称</th>
+                <th>渠道类型</th>
+                <th>脱敏 Webhook 端点</th>
+                <th>订阅等级</th>
+                <th>最近投递状态</th>
+                <th className="text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody>
               {channels.map((ch) => (
-                <div
-                  key={ch.id}
-                  className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-1.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <strong className="text-[13.5px]">{ch.name}</strong>
+                <tr key={ch.id}>
+                  <td className="font-semibold text-[13px]">{ch.name}</td>
+                  <td>
                     <StatusBadge tone="ok">{ch.kind}</StatusBadge>
-                  </div>
-                  <div className="mono text-[11.5px] text-[var(--text-muted)] truncate">
+                  </td>
+                  <td className="mono text-[12px] text-[var(--text-muted)]">
                     {ch.maskedEndpoint}
-                  </div>
-                  <div className="flex items-center justify-between pt-1 text-[12px]">
-                    <span className="text-[var(--text-secondary)]">
-                      订阅：{ch.subscribedSeverity} · {ch.lastSent}
-                    </span>
+                  </td>
+                  <td className="text-[12.5px]">{ch.subscribedSeverity}</td>
+                  <td className="text-[12px] text-[var(--text-secondary)]">{ch.lastSent}</td>
+                  <td className="text-right">
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -659,12 +673,12 @@ const AlertCenter: React.FC<{
                       <Send size={12} />
                       <span>测试发送</span>
                     </button>
-                  </div>
-                </div>
+                  </td>
+                </tr>
               ))}
-            </div>
-          </section>
-        </div>
+            </tbody>
+          </AppTable>
+        </section>
       )}
 
       <ResourceFormModal
@@ -774,7 +788,7 @@ const AlertCenter: React.FC<{
           };
           setManualSilences((prev) => [item, ...prev]);
           setSilenceModalOpen(false);
-          setTab('silences');
+          onView('alertSilences');
           onToast(`已生效告警静默「${item.scope}」`, `${item.window} 到期后自动解除`);
         }}
       />

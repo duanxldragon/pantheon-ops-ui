@@ -212,12 +212,13 @@ const INITIAL_SECRETS: K8sSecretItem[] = [
 ];
 
 const ConfigSecretList: React.FC<{
+  fixedTab?: ConfigTab;
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onView, onToast }) => {
+}> = ({ fixedTab = 'configmap', onView, onToast }) => {
   const { activeCluster } = useK8sClusters();
 
-  const [tab, setTab] = useState<ConfigTab>('configmap');
+  const tab: ConfigTab = fixedTab;
   const [configMaps, setConfigMaps] = useState<K8sConfigMapItem[]>(INITIAL_CONFIGMAPS);
   const [secrets, setSecrets] = useState<K8sSecretItem[]>(INITIAL_SECRETS);
 
@@ -379,7 +380,6 @@ const ConfigSecretList: React.FC<{
   };
 
   const openEditCmModal = (cm: K8sConfigMapItem) => {
-    setTab('configmap');
     setEditingCm(cm);
     setFormName(cm.name);
     setFormNs(cm.ns);
@@ -473,9 +473,21 @@ const ConfigSecretList: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow={`Kubernetes / ${activeCluster.name} / 配置与密文`}
-        title="配置项与保密字典 (ConfigMaps & Secrets)"
-        description="对标 Rancher / KubeSphere 配置治理：支持配置文件语法预览、挂载工作负载反查、Secret 默认掩码脱敏与 TLS 证书到期巡检"
+        eyebrow={
+          tab === 'configmap'
+            ? `Kubernetes / ${activeCluster.name} / 配置与密文 / 配置项`
+            : `Kubernetes / ${activeCluster.name} / 配置与密文 / 保密字典`
+        }
+        title={
+          tab === 'configmap'
+            ? '配置项治理 (ConfigMaps)'
+            : '保密字典与 TLS 证书治理 (Secrets)'
+        }
+        description={
+          tab === 'configmap'
+            ? '管理应用环境变量与多行配置文件挂载，支持配置语法预览、挂载工作负载反查与不可变防误改保护'
+            : '管理 Opaque 敏感参数、镜像凭据与 TLS 证书密文；敏感值全程只写脱敏保护并支持证书到期巡检'
+        }
         action={tab === 'configmap' ? '创建 ConfigMap' : '创建 Secret'}
         onAction={openCreateModal}
         onSecondaryAction={(msg) => onToast(msg, `配置与密文 (${activeCluster.name})`)}
@@ -484,6 +496,7 @@ const ConfigSecretList: React.FC<{
       <ClusterContextBar onView={onView} onToast={onToast} />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
             label: '配置项 (ConfigMaps)',
@@ -665,23 +678,6 @@ const ConfigSecretList: React.FC<{
         }
       >
         <section className="col-main">
-          <div className="tab-bar px-4 mb-0 mt-0">
-            <button
-              type="button"
-              className={tab === 'configmap' ? 'active' : ''}
-              onClick={() => setTab('configmap')}
-            >
-              配置项 ConfigMaps ({clusterCms.length})
-            </button>
-            <button
-              type="button"
-              className={tab === 'secret' ? 'active' : ''}
-              onClick={() => setTab('secret')}
-            >
-              保密字典 Secrets ({clusterSecrets.length})
-            </button>
-          </div>
-
           <SearchToolbar
             query={query}
             onQueryChange={setQuery}

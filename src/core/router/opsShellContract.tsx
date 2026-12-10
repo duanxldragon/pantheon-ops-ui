@@ -130,12 +130,7 @@ export const opsShellRouterContract: ShellRouterContract = {
   searchPlaceholder: '搜索主机 IP、服务、集群、系统菜单…',
   showQuickActionButton: true,
   quickActionLabel: '运维操作',
-  topViewSwitches: [
-    {
-      views: ['instances', 'topology'],
-      labels: ['组件与实例', '服务依赖图'],
-    },
-  ],
+  topViewSwitches: [],
   quickActions: sharedQuickActions,
   recentSearchEntries: sharedRecentSearch,
 };

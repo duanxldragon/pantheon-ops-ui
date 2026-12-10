@@ -25,9 +25,10 @@ import {
 } from '../shared';
 
 const DataSourceListPage: React.FC<{
+  fixedTab?: 'targets' | 'backends';
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onView, onToast }) => {
+}> = ({ fixedTab = 'backends', onView, onToast }) => {
   const {
     hosts,
     dataSources,
@@ -38,7 +39,7 @@ const DataSourceListPage: React.FC<{
     setWorkflowTargetIps,
   } = useOpsWorkflow();
 
-  const [tab, setTab] = useState<'targets' | 'backends'>('targets');
+  const tab = fixedTab;
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('全部状态');
   const [selectedDsId, setSelectedDsId] = useState<string>(
@@ -95,36 +96,74 @@ const DataSourceListPage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="可观测中心 / 数据源与主机采集覆盖"
-        title="观测后端数据源与 CMDB 采集目标管理"
-        description="持续核验 Prometheus / VictoriaMetrics / Loki / Tempo 存储后端健康度，并追踪每一台 CMDB 主机的监控采集器安装与抓取新鲜度"
+        eyebrow={
+          tab === 'targets'
+            ? '可观测中心 / 采集与数据源 / 采集探针覆盖'
+            : '可观测中心 / 采集与数据源 / 观测存储数据源'
+        }
+        title={
+          tab === 'targets'
+            ? 'CMDB 主机采集探针覆盖矩阵'
+            : '观测存储数据源连接治理'
+        }
+        description={
+          tab === 'targets'
+            ? '追踪每一台 CMDB 物理机/虚拟机的 Node Exporter、Promtail 与 OTel 采集探针安装覆盖率与指标抓取状态'
+            : '统一管理 Prometheus / VictoriaMetrics / Loki / Tempo / Alertmanager 存储后端端点、脱敏凭据与查询探针延迟'
+        }
         extra={
           <div className="head-buttons">
-            {unmonitoredHosts.length > 0 && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() =>
-                  handleQuickInstallAgent(unmonitoredHosts.map((h) => h.ip))
-                }
-              >
-                <Package size={14} />
-                <span>一键补齐未监控主机采集器 ({unmonitoredHosts.length} 台)</span>
-              </button>
+            {tab === 'targets' ? (
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onView('dataSources')}
+                >
+                  <Database size={14} />
+                  <span>观测存储数据源 ({dataSources.length})</span>
+                </button>
+                {unmonitoredHosts.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() =>
+                      handleQuickInstallAgent(unmonitoredHosts.map((h) => h.ip))
+                    }
+                  >
+                    <Package size={14} />
+                    <span>一键补齐未监控主机采集器 ({unmonitoredHosts.length} 台)</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onView('obsTargets')}
+                >
+                  <Server size={14} />
+                  <span>
+                    采集探针覆盖 ({monitoredHosts.length}/{hosts.length})
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setCreateDsOpen(true)}
+                >
+                  <Plus size={14} />
+                  <span>连接新数据源</span>
+                </button>
+              </>
             )}
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setCreateDsOpen(true)}
-            >
-              <Plus size={14} />
-              <span>连接新数据源</span>
-            </button>
           </div>
         }
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
             label: 'CMDB 监控采集覆盖',
@@ -155,25 +194,6 @@ const DataSourceListPage: React.FC<{
           },
         ]}
       />
-
-      <div className="panel p-2 mb-4 flex items-center justify-between gap-3 flex-wrap">
-        <div className="segmented">
-          <button
-            type="button"
-            className={`whitespace-nowrap px-3.5 ${tab === 'targets' ? 'on-blue' : ''}`}
-            onClick={() => setTab('targets')}
-          >
-            1. CMDB 主机采集覆盖矩阵 ({hosts.length} 台)
-          </button>
-          <button
-            type="button"
-            className={`whitespace-nowrap px-3.5 ${tab === 'backends' ? 'on-blue' : ''}`}
-            onClick={() => setTab('backends')}
-          >
-            2. 观测存储数据源连接 ({dataSources.length} 个)
-          </button>
-        </div>
-      </div>
 
       {tab === 'targets' ? (
         <section className="panel">
@@ -455,8 +475,10 @@ const DataSourceListPage: React.FC<{
             tone: 'ok',
           });
           setSelectedDsId(created.id);
-          setTab('backends');
           setCreateDsOpen(false);
+          if (tab !== 'backends') {
+            onView('dataSources');
+          }
           onToast(`已连接数据源「${created.name}」`, `${created.kind} · 探针握手 22ms`);
         }}
       />

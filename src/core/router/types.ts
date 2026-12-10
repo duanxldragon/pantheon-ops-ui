@@ -26,6 +26,7 @@ export type OpsBusinessView =
   | 'bizscopeDetail'
   | 'environments'
   | 'ownership'
+  | 'ownershipAllocated'
   | 'dbMysql'
   | 'dbPostgres'
   | 'mwRedis'
@@ -34,6 +35,7 @@ export type OpsBusinessView =
   | 'applications'
   | 'services'
   | 'instances'
+  | 'appDependencies'
   | 'topology'
   | 'adhoc'
   | 'components'
@@ -52,7 +54,10 @@ export type OpsBusinessView =
   | 'k8sService'
   | 'k8sIngress'
   | 'k8sConfig'
+  | 'k8sSecrets'
   | 'k8sStorage'
+  | 'k8sPv'
+  | 'k8sStorageClass'
   | 'k8sHelm'
   | 'k8sAccess'
   | 'k8sBackup'
@@ -61,11 +66,16 @@ export type OpsBusinessView =
   | 'argoRepos'
   | 'argoServers'
   | 'observability'
+  | 'obsTargets'
   | 'dataSources'
   | 'metrics'
+  | 'metricsApm'
   | 'logs'
   | 'traces'
-  | 'alerts';
+  | 'alerts'
+  | 'alertRules'
+  | 'alertSilences'
+  | 'alertChannels';
 
 /**
  * Unified Ops view union: 23 inherited `BaseView`s + 38 `OpsBusinessView`s = 61 total views.

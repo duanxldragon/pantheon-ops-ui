@@ -442,9 +442,10 @@ const pvcExportCols = [
 ];
 
 const StorageList: React.FC<{
+  fixedTab?: StorageTab;
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onView, onToast }) => {
+}> = ({ fixedTab = 'pvc', onView, onToast }) => {
   const { activeCluster } = useK8sClusters();
 
   const [pvcs, setPvcs] = useState<K8sPvcRow[]>(INITIAL_PVCS);
@@ -452,7 +453,8 @@ const StorageList: React.FC<{
   const [storageClasses, setStorageClasses] =
     useState<K8sStorageClassRow[]>(INITIAL_STORAGE_CLASSES);
 
-  const [tab, setTab] = useState<StorageTab>('pvc');
+  const tab: StorageTab = fixedTab;
+  const [createKind, setCreateKind] = useState<StorageTab>('pvc');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('全部');
   const [selectedNs, setSelectedNs] = useState('全部');
@@ -666,8 +668,10 @@ const StorageList: React.FC<{
     setFormAllowExpand(true);
     setFormError(null);
 
-    if (tab === 'pvc' || presetScName) {
-      if (presetScName) setTab('pvc');
+    const targetKind: StorageTab = presetScName ? 'pvc' : tab;
+    setCreateKind(targetKind);
+
+    if (targetKind === 'pvc') {
       setYamlDraft(`apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -680,7 +684,7 @@ spec:
   resources:
     requests:
       storage: 50Gi`);
-    } else if (tab === 'pv') {
+    } else if (targetKind === 'pv') {
       setYamlDraft(`apiVersion: v1
 kind: PersistentVolume
 metadata:
@@ -717,7 +721,7 @@ allowVolumeExpansion: true`);
       return;
     }
 
-    if (tab === 'pvc') {
+    if (createKind === 'pvc') {
       const targetSc = clusterScs.find((s) => s.name === formSc);
       const isWaitFirst = targetSc?.volumeBindingMode === 'WaitForFirstConsumer';
       const generatedPv = isWaitFirst
@@ -763,6 +767,9 @@ allowVolumeExpansion: true`);
       }
       setSelectedPvcName(createdPvc.name);
       setCreateOpen(false);
+      if (tab !== 'pvc') {
+        onView('k8sStorage');
+      }
       onToast(
         `已在 ${activeCluster.name} 创建 PVC/${createdPvc.name}`,
         `${createdPvc.ns} · ${createdPvc.capacityGi}Gi (${createdPvc.storageClass})`,
@@ -770,7 +777,7 @@ allowVolumeExpansion: true`);
       return;
     }
 
-    if (tab === 'pv') {
+    if (createKind === 'pv') {
       const createdPv: K8sPvRow = {
         cluster: activeCluster.id,
         name: resolvedName,
@@ -901,6 +908,12 @@ allowVolumeExpansion: true`);
 
   const primaryActionLabel =
     tab === 'pvc' ? '创建 PVC 声明' : tab === 'pv' ? '登记静态 PV' : '新建存储类';
+  const createModalLabel =
+    createKind === 'pvc'
+      ? '创建 PVC 声明'
+      : createKind === 'pv'
+        ? '登记静态 PV'
+        : '新建存储类';
 
   const pvcAudits = (pvc: K8sPvcRow): AuditRecord[] => [
     {
@@ -922,9 +935,27 @@ allowVolumeExpansion: true`);
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow={`Kubernetes / ${activeCluster.name} / 存储管理`}
-        title="持久化存储与卷生命周期"
-        description="统一治理 PVC 持久卷声明、PV 底层存储卷与 StorageClass 动态供给策略，支持容量水位巡检与在线热扩容"
+        eyebrow={
+          tab === 'pvc'
+            ? `Kubernetes / ${activeCluster.name} / 存储管理 / 持久卷声明`
+            : tab === 'pv'
+              ? `Kubernetes / ${activeCluster.name} / 存储管理 / 持久卷`
+              : `Kubernetes / ${activeCluster.name} / 存储管理 / 存储类`
+        }
+        title={
+          tab === 'pvc'
+            ? '持久卷声明治理 (PersistentVolumeClaims)'
+            : tab === 'pv'
+              ? '底层持久卷治理 (PersistentVolumes)'
+              : '动态供给存储类治理 (StorageClasses)'
+        }
+        description={
+          tab === 'pvc'
+            ? '管理命名空间级持久化存储声明，追踪挂载工作负载、空间水位与 CSI 在线热扩容'
+            : tab === 'pv'
+              ? '纳管集群底层静态与动态持久卷生命周期，支持 Released 残留卷清理释放与回收策略核验'
+              : '治理集群 CSI 存储驱动、默认 StorageClass 策略、延迟绑定时机与在线卷扩容开关'
+        }
         action={primaryActionLabel}
         onAction={() => openCreateForCurrentTab()}
         onSecondaryAction={(msg) => onToast(msg, `存储管理 (${activeCluster.name})`)}
@@ -946,6 +977,7 @@ allowVolumeExpansion: true`);
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
             label: 'PVC 存储声明',
@@ -1244,39 +1276,6 @@ allowVolumeExpansion: true`);
         }
       >
         <section className="col-main">
-          <div className="tab-bar px-4 mb-0 mt-0">
-            <button
-              type="button"
-              className={tab === 'pvc' ? 'active' : ''}
-              onClick={() => {
-                setTab('pvc');
-                setStatusFilter('全部');
-              }}
-            >
-              持久卷声明 PVC ({clusterPvcs.length})
-            </button>
-            <button
-              type="button"
-              className={tab === 'pv' ? 'active' : ''}
-              onClick={() => {
-                setTab('pv');
-                setStatusFilter('全部');
-              }}
-            >
-              持久卷 PV ({clusterPvs.length})
-            </button>
-            <button
-              type="button"
-              className={tab === 'sc' ? 'active' : ''}
-              onClick={() => {
-                setTab('sc');
-                setStatusFilter('全部');
-              }}
-            >
-              存储类 StorageClass ({clusterScs.length})
-            </button>
-          </div>
-
           <SearchToolbar
             query={query}
             onQueryChange={setQuery}
@@ -1708,7 +1707,7 @@ allowVolumeExpansion: true`);
       <AppModal
         visible={createOpen}
         size="lg"
-        title={`${primaryActionLabel} · ${activeCluster.name}`}
+        title={`${createModalLabel} · ${activeCluster.name}`}
         subtitle={`目标集群：${activeCluster.name} (${activeCluster.version})`}
         onCancel={() => setCreateOpen(false)}
         footer={
@@ -1747,7 +1746,7 @@ allowVolumeExpansion: true`);
           )}
 
           {editorMode === 'form' ? (
-            tab === 'pvc' ? (
+            createKind === 'pvc' ? (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="form-field m-0">
@@ -1808,7 +1807,7 @@ allowVolumeExpansion: true`);
                   </label>
                 </div>
               </>
-            ) : tab === 'pv' ? (
+            ) : createKind === 'pv' ? (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="form-field m-0">

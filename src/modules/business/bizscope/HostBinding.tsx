@@ -28,9 +28,10 @@ import {
 } from '../shared';
 
 const HostBinding: React.FC<{
+  fixedTab?: 'idle' | 'allocated';
   onView?: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onView, onToast }) => {
+}> = ({ fixedTab = 'idle', onView, onToast }) => {
   const {
     hosts,
     allocateHostsToDomain,
@@ -38,7 +39,7 @@ const HostBinding: React.FC<{
     setWorkflowTargetIps,
   } = useOpsWorkflow();
 
-  const [tab, setTab] = useState<'idle' | 'allocated'>('idle');
+  const tab = fixedTab;
   const [domainFilter, setDomainFilter] = useState('全部业务域');
   const [selectedIdleIps, setSelectedIdleIps] = useState<string[]>([]);
   const [focusedIp, setFocusedIp] = useState<string>(hosts[0]?.ip ?? '');
@@ -155,9 +156,21 @@ const HostBinding: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="业务域 / 资源归属绑定"
-        title="主机业务归属绑定与解绑"
-        description="通过松耦合快照关联 CMDB 主机与业务域边界；解绑主机仅清除业务域引用，不改变主机在 CMDB 中的客观存活状态与标签"
+        eyebrow={
+          tab === 'idle'
+            ? '业务域 / 资源归属 / 未绑域主机关联'
+            : '业务域 / 资源归属 / 已关联主机治理'
+        }
+        title={
+          tab === 'idle'
+            ? '未绑域主机批量归属关联'
+            : '已关联业务主机归属与解绑治理'
+        }
+        description={
+          tab === 'idle'
+            ? '通过松耦合引用快照将 CMDB 未绑定业务域主机关联至目标业务域与环境，不改动主机在 CMDB 的客观存活状态'
+            : '跨业务域调拨主机归属或解除业务域引用；解绑前自动校验活跃服务实例引用，防止误回收承载节点'
+        }
       />
 
       <MetricCardGrid
@@ -290,25 +303,11 @@ const HostBinding: React.FC<{
         }
       >
         <section className="col-main">
-          <div className="card-head flex-wrap gap-3">
-            <div className="segmented">
-              <button
-                type="button"
-                className={`whitespace-nowrap px-3.5 ${tab === 'idle' ? 'on-blue' : ''}`}
-                onClick={() => setTab('idle')}
-              >
-                未关联业务域主机 ({idleHosts.length})
-              </button>
-              <button
-                type="button"
-                className={`whitespace-nowrap px-3.5 ${tab === 'allocated' ? 'on-blue' : ''}`}
-                onClick={() => setTab('allocated')}
-              >
-                已关联业务域主机 ({allocatedHosts.length})
-              </button>
-            </div>
-
-            {tab === 'allocated' && (
+          {tab === 'allocated' && (
+            <div className="card-head flex-wrap gap-2">
+              <span className="text-[12.5px] font-medium text-[var(--text-secondary)]">
+                按业务域筛选：
+              </span>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {domains.map((d) => (
                   <button
@@ -321,8 +320,8 @@ const HostBinding: React.FC<{
                   </button>
                 ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {tab === 'idle' ? (
             <>

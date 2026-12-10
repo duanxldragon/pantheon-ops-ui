@@ -94,6 +94,7 @@ import { Dashboard } from './modules/platform';
 configureDefaultSiteBrand({
   siteName: 'Pantheon Ops',
   footerText: 'Pantheon Ops · Cloud-Native Operations & Governance Platform',
+  enableTabBar: false,
 });
 
 export type OpsWorkspaceMode = 'ops' | 'admin';
@@ -300,7 +301,10 @@ export default function App() {
     bizscope: <BizScopeList onView={setView} onToast={showToast} />,
     bizscopeDetail: <BizScopeDetail onView={setView} onToast={showToast} />,
     environments: <EnvironmentList onView={setView} onToast={showToast} />,
-    ownership: <HostBinding onView={setView} onToast={showToast} />,
+    ownership: <HostBinding fixedTab="idle" onView={setView} onToast={showToast} />,
+    ownershipAllocated: (
+      <HostBinding fixedTab="allocated" onView={setView} onToast={showToast} />
+    ),
 
     // Ops Business Overlay: Independent Stateful Database & Middleware Services
     dbMysql: <MysqlInstancePage onView={setView} onToast={showToast} />,
@@ -314,7 +318,12 @@ export default function App() {
     services: (
       <ServiceCatalog onView={setView} onOverlay={setOverlay} onToast={showToast} />
     ),
-    instances: <InstanceListPage onView={setView} onToast={showToast} />,
+    instances: (
+      <InstanceListPage fixedTab="process" onView={setView} onToast={showToast} />
+    ),
+    appDependencies: (
+      <InstanceListPage fixedTab="deps" onView={setView} onToast={showToast} />
+    ),
     topology: (
       <ServiceTopologyCanvas
         onView={setView}
@@ -335,15 +344,26 @@ export default function App() {
     filedistDetail: <FiledistDetail onView={setView} onToast={showToast} />,
     fileStorage: <FileStoragePage onToast={showToast} />,
 
-    // Ops Business Overlay: Kubernetes (11 dedicated sub-pages + ClusterDetail)
+    // Ops Business Overlay: Kubernetes (dedicated 2nd/3rd-level pages + ClusterDetail)
     clusters: <ClusterList onView={setView} onToast={showToast} />,
     clusterDetail: <ClusterDetail onView={setView} onToast={showToast} />,
     k8s: <WorkloadList onView={setView} onToast={showToast} />,
     k8sPods: <PodList onView={setView} onToast={showToast} />,
     k8sService: <ServiceList onView={setView} onToast={showToast} />,
     k8sIngress: <IngressList onView={setView} onToast={showToast} />,
-    k8sConfig: <ConfigSecretList onView={setView} onToast={showToast} />,
-    k8sStorage: <StorageList onView={setView} onToast={showToast} />,
+    k8sConfig: (
+      <ConfigSecretList fixedTab="configmap" onView={setView} onToast={showToast} />
+    ),
+    k8sSecrets: (
+      <ConfigSecretList fixedTab="secret" onView={setView} onToast={showToast} />
+    ),
+    k8sStorage: (
+      <StorageList fixedTab="pvc" onView={setView} onToast={showToast} />
+    ),
+    k8sPv: <StorageList fixedTab="pv" onView={setView} onToast={showToast} />,
+    k8sStorageClass: (
+      <StorageList fixedTab="sc" onView={setView} onToast={showToast} />
+    ),
     k8sHelm: <HelmPanel onView={setView} onToast={showToast} />,
     k8sBackup: <BackupList onView={setView} onToast={showToast} />,
     k8sSync: <K8sSyncPage onView={setView} onToast={showToast} />,
@@ -354,13 +374,32 @@ export default function App() {
     argoRepos: <ArgoRepoListPage onView={setView} onToast={showToast} />,
     argoServers: <ArgoServerListPage onView={setView} onToast={showToast} />,
 
-    // Ops Business Overlay: Observability (6 dedicated sub-pages)
-    observability: <MonitoringOverview onView={setView} onToast={showToast} />,
-    dataSources: <DataSourceListPage onView={setView} onToast={showToast} />,
+    // Ops Business Overlay: Observability (11 dedicated 2nd/3rd-level sub-pages)
+    observability: (
+      <MonitoringOverview fixedMode="host" onView={setView} onToast={showToast} />
+    ),
+    metricsApm: (
+      <MonitoringOverview fixedMode="service" onView={setView} onToast={showToast} />
+    ),
+    obsTargets: (
+      <DataSourceListPage fixedTab="targets" onView={setView} onToast={showToast} />
+    ),
+    dataSources: (
+      <DataSourceListPage fixedTab="backends" onView={setView} onToast={showToast} />
+    ),
     metrics: <MonitoringCenter onView={setView} onToast={showToast} />,
     logs: <LogExplorer onView={setView} onToast={showToast} />,
     traces: <TraceExplorer onView={setView} onToast={showToast} />,
-    alerts: <AlertCenter onView={setView} onToast={showToast} />,
+    alerts: <AlertCenter fixedTab="events" onView={setView} onToast={showToast} />,
+    alertRules: (
+      <AlertCenter fixedTab="rules" onView={setView} onToast={showToast} />
+    ),
+    alertSilences: (
+      <AlertCenter fixedTab="silences" onView={setView} onToast={showToast} />
+    ),
+    alertChannels: (
+      <AlertCenter fixedTab="channels" onView={setView} onToast={showToast} />
+    ),
   };
 
   const pages: Record<View, React.ReactNode> = {

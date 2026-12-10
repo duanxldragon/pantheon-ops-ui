@@ -25,9 +25,10 @@ import {
 } from '../shared';
 
 export const MonitoringOverview: React.FC<{
+  fixedMode?: 'host' | 'service';
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onView, onToast }) => {
+}> = ({ fixedMode = 'host', onView, onToast }) => {
   const {
     hosts,
     serviceInstances,
@@ -72,21 +73,38 @@ export const MonitoringOverview: React.FC<{
     };
   }, [observabilityFocus.serviceName]);
 
+  const effectiveMode = fixedMode;
+
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="可观测中心 / 统一概览（主机基础设施监控 ⇄ 业务服务 APM）"
-        title="基础设施与服务联合可观测工作台"
-        description="实时承接 CMDB 新上架并安装采集组件的服务器与微服务实例，在同一时间窗内联动主机 CPU/内存/磁盘指标、服务 RED 黄金信号、日志、链路与部署变更标记"
+        eyebrow={
+          effectiveMode === 'host'
+            ? '可观测中心 / 监控与指标 / 主机监控大盘'
+            : '可观测中心 / 监控与指标 / 应用 APM 大盘'
+        }
+        title={
+          effectiveMode === 'host'
+            ? '主机基础设施实时监控大盘'
+            : '业务服务 APM 黄金指标大盘'
+        }
+        description={
+          effectiveMode === 'host'
+            ? '聚焦虚拟机与物理机 CPU、内存、磁盘 I/O 与网络时序指标，联动采集探针状态与节点日志'
+            : '聚焦业务服务可用性、吞吐量 (RPM)、P95 响应延迟与错误率 (RED 信号)，叠加部署变更标记'
+        }
         extra={
           <div className="head-buttons">
             <button
               type="button"
               className="btn"
-              onClick={() => onView('dataSources')}
+              onClick={() => onView('obsTargets')}
             >
               <Server size={14} />
-              <span>采集覆盖 ({hosts.filter((h) => h.monitoringStatus === '采集中').length}/{hosts.length})</span>
+              <span>
+                采集覆盖 ({hosts.filter((h) => h.monitoringStatus === '采集中').length}/
+                {hosts.length})
+              </span>
             </button>
             <button
               type="button"
@@ -94,37 +112,19 @@ export const MonitoringOverview: React.FC<{
               onClick={() => onView('metrics')}
             >
               <Activity size={14} />
-              <span>PromQL 深度查询</span>
+              <span>PromQL 指标查询</span>
             </button>
           </div>
         }
       />
 
-      {/* Unified Perspective & Target Switcher */}
-      <div className="panel p-3.5 mb-4 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="segmented">
-            <button
-              type="button"
-              className={`whitespace-nowrap px-3.5 ${observabilityFocus.mode === 'host' ? 'on-blue' : ''}`}
-              onClick={() =>
-                setObservabilityFocus((prev) => ({ ...prev, mode: 'host' }))
-              }
-            >
-              基础设施主机监控 (Host)
-            </button>
-            <button
-              type="button"
-              className={`whitespace-nowrap px-3.5 ${observabilityFocus.mode === 'service' ? 'on-blue' : ''}`}
-              onClick={() =>
-                setObservabilityFocus((prev) => ({ ...prev, mode: 'service' }))
-              }
-            >
-              业务服务可观测 (APM)
-            </button>
-          </div>
-
-          {observabilityFocus.mode === 'host' ? (
+      {/* Clean single-purpose target & time window filter bar (no multi-tab switcher!) */}
+      <div className="panel p-3 mb-3.5 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="text-[12.5px] font-medium text-[var(--text-secondary)]">
+            {effectiveMode === 'host' ? '监控目标主机：' : '观测目标服务：'}
+          </span>
+          {effectiveMode === 'host' ? (
             <select
               className="filter-select mono"
               value={selectedHost?.ip ?? ''}
@@ -133,6 +133,7 @@ export const MonitoringOverview: React.FC<{
                 if (h) {
                   setObservabilityFocus((prev) => ({
                     ...prev,
+                    mode: 'host',
                     hostIp: h.ip,
                     domain: h.domain,
                   }));
@@ -153,6 +154,7 @@ export const MonitoringOverview: React.FC<{
               onChange={(e) =>
                 setObservabilityFocus((prev) => ({
                   ...prev,
+                  mode: 'service',
                   serviceName: e.target.value,
                 }))
               }
@@ -177,27 +179,9 @@ export const MonitoringOverview: React.FC<{
             <option value="最近 2 小时">最近 2 小时</option>
           </select>
         </div>
-
-        <div className="view-switch" role="tablist">
-          <button type="button" className="selected" onClick={() => onView('observability')}>
-            概览
-          </button>
-          <button type="button" onClick={() => onView('metrics')}>
-            指标
-          </button>
-          <button type="button" onClick={() => onView('logs')}>
-            日志
-          </button>
-          <button type="button" onClick={() => onView('traces')}>
-            链路
-          </button>
-          <button type="button" onClick={() => onView('alerts')}>
-            告警
-          </button>
-        </div>
       </div>
 
-      {observabilityFocus.mode === 'host' && selectedHost ? (
+      {effectiveMode === 'host' && selectedHost ? (
         <>
           {selectedHost.monitoringStatus === '未装采集器' && (
             <div className="panel p-4 mb-4 border-[#fedf89] bg-[#fffaeb] flex items-center justify-between gap-3 flex-wrap">

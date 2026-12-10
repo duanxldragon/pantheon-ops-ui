@@ -31,9 +31,10 @@ import {
 } from '../shared';
 
 const InstanceListPage: React.FC<{
+  fixedTab?: 'process' | 'deps';
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
-}> = ({ onView, onToast }) => {
+}> = ({ fixedTab = 'process', onView, onToast }) => {
   const {
     serviceInstances,
     databaseInstances,
@@ -47,7 +48,7 @@ const InstanceListPage: React.FC<{
     setWorkflowTargetIps,
   } = useOpsWorkflow();
 
-  const [tab, setTab] = useState<'process' | 'deps'>('process');
+  const tab = fixedTab;
   const [query, setQuery] = useState('');
   const [appFilter, setAppFilter] = useState('全部应用');
   const [selectedId, setSelectedId] = useState<string>(serviceInstances[0]?.id ?? '');
@@ -207,23 +208,38 @@ const InstanceListPage: React.FC<{
   return (
     <PageContainer>
       <BusinessPageHeader
-        eyebrow="应用管理 / 组件与实例（应用层组装与基础组件引用）"
-        title="应用业务实例与底层组件组装"
-        description="管理应用自身的无状态业务进程实例，并以只读外键引用已独立纳管的数据库、Redis、MQ 与网关实例，严格保持基础组件的独立性"
+        eyebrow={
+          tab === 'process'
+            ? '应用管理 / 组件与实例 / 业务进程实例'
+            : '应用管理 / 组件与实例 / 外部组件引用'
+        }
+        title={
+          tab === 'process'
+            ? '应用业务进程实例管理'
+            : '应用外部基础组件依赖引用'
+        }
+        description={
+          tab === 'process'
+            ? '管理应用自身的无状态业务进程实例（systemd / 宿主机端口），追踪基线版本漂移与升级对齐'
+            : '以只读外键引用已独立纳管的数据库、Redis、MQ 与网关实例，组装依赖拓扑且严格保持底层组件独立性'
+        }
         extra={
           <div className="head-buttons">
             <button type="button" className="btn" onClick={() => onView('topology')}>
               <Network size={14} />
               <span>查看服务依赖图</span>
             </button>
-            <button type="button" className="btn" onClick={openRefModal}>
-              <Link2 size={14} />
-              <span>引用独立 DB / 中间件</span>
-            </button>
-            <button type="button" className="btn btn-primary" onClick={openProcessModal}>
-              <Plus size={14} />
-              <span>登记业务进程实例</span>
-            </button>
+            {tab === 'process' ? (
+              <button type="button" className="btn btn-primary" onClick={openProcessModal}>
+                <Plus size={14} />
+                <span>登记业务进程实例</span>
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={openRefModal}>
+                <Link2 size={14} />
+                <span>引用独立 DB / 中间件</span>
+              </button>
+            )}
           </div>
         }
       />
@@ -363,25 +379,6 @@ const InstanceListPage: React.FC<{
         }
       >
         <section className="col-main">
-          <div className="card-head flex-wrap gap-2">
-            <div className="segmented">
-              <button
-                type="button"
-                className={`whitespace-nowrap px-3.5 ${tab === 'process' ? 'on-blue' : ''}`}
-                onClick={() => setTab('process')}
-              >
-                应用自身业务进程实例 ({serviceInstances.length})
-              </button>
-              <button
-                type="button"
-                className={`whitespace-nowrap px-3.5 ${tab === 'deps' ? 'on-blue' : ''}`}
-                onClick={() => setTab('deps')}
-              >
-                引用的独立数据库与中间件 ({appInfraRefs.length})
-              </button>
-            </div>
-          </div>
-
           <SearchToolbar
             query={query}
             onQueryChange={setQuery}
