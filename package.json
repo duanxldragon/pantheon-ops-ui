@@ -8,7 +8,11 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "check:ui": "node ../pantheon-base-ui/scripts/check-ui.mjs --root .",
+    "test:visual": "node ../pantheon-base-ui/scripts/ui-render-audit.mjs --root .",
+    "prebuild": "npm run check:ui",
+    "verify:ui": "npm run lint && npm run check:ui && npm run build && npm run test:visual"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

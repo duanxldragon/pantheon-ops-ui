@@ -14,7 +14,9 @@ import {
   getStoredPantheonTheme,
   Login,
   updateAuthUser,
+  resolveInitialView,
   useBasePagesController,
+  useViewUrlSync,
 } from '@pantheon/base-ui';
 import { businessOverlayComponentKeys } from './core/router/businessOverlayComponentRegistry';
 import {
@@ -106,11 +108,19 @@ export default function App() {
   const [tenantViewpoint, setTenantViewpoint] = useState('platform');
   const [locked, setLocked] = useState(false);
 
-  const [workspaceMode, setWorkspaceMode] = useState<OpsWorkspaceMode>('ops');
-  const [lastOpsView, setLastOpsView] = useState<View>('dashboard');
-  const [lastAdminView, setLastAdminView] = useState<View>('dashboard');
+  const [initialView] = useState<View>(() => resolveInitialView<View>(viewPaths, 'dashboard'));
+  const [workspaceMode, setWorkspaceMode] = useState<OpsWorkspaceMode>(() =>
+    isSystemAdminView(initialView) ? 'admin' : 'ops',
+  );
+  const [lastOpsView, setLastOpsView] = useState<View>(() =>
+    isSystemAdminView(initialView) ? 'dashboard' : initialView,
+  );
+  const [lastAdminView, setLastAdminView] = useState<View>(() =>
+    isSystemAdminView(initialView) ? initialView : 'dashboard',
+  );
 
-  const [view, setRawView] = useState<View>('dashboard');
+  const [view, setRawView] = useState<View>(initialView);
+  useViewUrlSync(view, viewPaths);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [deployAck, setDeployAck] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
