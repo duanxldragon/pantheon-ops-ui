@@ -1,13 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Download, FileText, Upload } from 'lucide-react';
 import {
-  LegacyAppPagination,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Select,
+  Space,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import { IconDownload, IconFile, IconUpload } from '@arco-design/web-react/icon';
+import {
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
 } from '../../../components';
 import { catalogConfigs, type CatalogView } from '../../../core/router/modules';
 import type { Tone } from '../../../core/router/types';
@@ -43,6 +53,11 @@ function statusToneOf(text: string): Tone {
   return 'warn';
 }
 
+interface CatalogTableRow {
+  rowKey: string;
+  cells: string[];
+}
+
 export const CatalogResourcePage: React.FC<{
   kind: CatalogView;
   onToast: (title: string, desc: string) => void;
@@ -53,7 +68,7 @@ export const CatalogResourcePage: React.FC<{
   const [statusFilter, setStatusFilter] = useState('全部');
   const [selectedRow, setSelectedRow] = useState<string>(c.rows[0]?.[0] ?? '');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -83,7 +98,8 @@ export const CatalogResourcePage: React.FC<{
 
   const formFields = useMemo<FormFieldDef[]>(() => {
     const uniqStatuses = Array.from(new Set(c.rows.map((r) => r[r.length - 1])));
-    const statusChoices = uniqStatuses.length > 0 ? uniqStatuses : ['健康', '待检查', '异常'];
+    const statusChoices =
+      uniqStatuses.length > 0 ? uniqStatuses : ['健康', '待检查', '异常'];
     return c.columns.map((col, idx) => {
       if (idx === c.columns.length - 1) {
         return {
@@ -116,10 +132,14 @@ export const CatalogResourcePage: React.FC<{
   }, [rows, query, statusFilter]);
 
   const activeRow =
-    filteredRows.find((r) => r[0] === selectedRow) ?? filteredRows[0] ?? rows[0];
+    filteredRows.find((r) => r[0] === selectedRow) ??
+    filteredRows[0] ??
+    rows[0];
 
   const handleCreate = (values: Record<string, string>) => {
-    const nextRow = c.columns.map((_, idx) => values[`col_${idx}`]?.trim() || '—');
+    const nextRow = c.columns.map(
+      (_, idx) => values[`col_${idx}`]?.trim() || '—',
+    );
     setRows((prev) => [nextRow, ...prev]);
     setSelectedRow(nextRow[0]);
     setCreateOpen(false);
@@ -128,7 +148,9 @@ export const CatalogResourcePage: React.FC<{
 
   const handleEdit = (values: Record<string, string>) => {
     if (!editTarget) return;
-    const updated = c.columns.map((_, idx) => values[`col_${idx}`]?.trim() || editTarget[idx]);
+    const updated = c.columns.map(
+      (_, idx) => values[`col_${idx}`]?.trim() || editTarget[idx],
+    );
     setRows((prev) => prev.map((r) => (r[0] === editTarget[0] ? updated : r)));
     setSelectedRow(updated[0]);
     setEditTarget(null);
@@ -143,7 +165,10 @@ export const CatalogResourcePage: React.FC<{
     onToast(`已移除 ${removedName}`, `该条${c.title}记录已归档`);
   };
 
-  const handleImport = (importedRows: string[][], mode: 'append' | 'upsert') => {
+  const handleImport = (
+    importedRows: string[][],
+    mode: 'append' | 'upsert',
+  ) => {
     setRows((prev) => {
       if (mode === 'upsert') {
         const next = [...prev];
@@ -158,7 +183,10 @@ export const CatalogResourcePage: React.FC<{
     });
     if (importedRows[0]?.[0]) setSelectedRow(importedRows[0][0]);
     setImportOpen(false);
-    onToast(`已导入 ${importedRows.length} 条记录`, `${c.title} · 模式：${mode === 'upsert' ? '同主键覆盖' : '新增追加'}`);
+    onToast(
+      `已导入 ${importedRows.length} 条记录`,
+      `${c.title} · 模式：${mode === 'upsert' ? '同主键覆盖' : '新增追加'}`,
+    );
   };
 
   const editInitialValues = useMemo(() => {
@@ -170,8 +198,111 @@ export const CatalogResourcePage: React.FC<{
     return out;
   }, [editTarget, c.columns]);
 
+  const tableData = useMemo<CatalogTableRow[]>(
+    () =>
+      filteredRows.map((cells, idx) => ({
+        rowKey: `${cells[0]}-${idx}`,
+        cells,
+      })),
+    [filteredRows],
+  );
+
+  const tableColumns = useMemo<ColumnProps<CatalogTableRow>[]>(
+    () => [
+      ...c.columns.map((col, idx) => {
+        const isFirst = idx === 0;
+        const isLast = idx === c.columns.length - 1;
+        return {
+          title: col,
+          key: `col-${idx}`,
+          width: isFirst
+            ? TABLE_COLUMN_WIDTH.lg
+            : isLast
+              ? TABLE_COLUMN_WIDTH.sm
+              : TABLE_COLUMN_WIDTH.md,
+          ellipsis: !isLast,
+          render: (_: unknown, record: CatalogTableRow) => {
+            const cell = record.cells[idx] ?? '—';
+            if (isFirst) {
+              return (
+                <Tooltip content={cell}>
+                  <span className="inline-flex items-center gap-2 max-w-full">
+                    <IconFile className="text-[var(--brand-primary)] shrink-0" />
+                    <span className="font-medium text-[var(--text-primary)] truncate">
+                      {cell}
+                    </span>
+                  </span>
+                </Tooltip>
+              );
+            }
+            if (isLast) {
+              return <StatusBadge tone={statusToneOf(cell)}>{cell}</StatusBadge>;
+            }
+            return (
+              <Tooltip content={cell}>
+                <span className="tabular">{cell}</span>
+              </Tooltip>
+            );
+          },
+        };
+      }),
+      {
+        title: '操作',
+        key: 'actions',
+        width: TABLE_ACTION_COLUMN_WIDTH.compact,
+        fixed: 'right',
+        render: (_: unknown, record: CatalogTableRow) => (
+          <Space size={4}>
+            <Button
+              type="text"
+              size="mini"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedRow(record.cells[0]);
+                setDrawerMode('detail');
+              }}
+            >
+              详情
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedRow(record.cells[0]);
+                setEditTarget(record.cells);
+              }}
+            >
+              编辑
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedRow(record.cells[0]);
+                setDeleteTarget(record.cells);
+              }}
+            >
+              移除
+            </Button>
+          </Space>
+        ),
+      },
+    ],
+    [c.columns],
+  );
+
+  const insightAlertType =
+    c.insight.tone === 'danger'
+      ? 'error'
+      : c.insight.tone === 'info'
+        ? 'info'
+        : 'warning';
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={c.eyebrow}
         title={c.title}
@@ -183,193 +314,136 @@ export const CatalogResourcePage: React.FC<{
 
       <MetricCardGrid variant="strip" items={c.stats} />
 
-      <LegacyPageSplitLayout
-        rightRail={
-          <LegacySideRailPanel
+      <PageSplitLayout
+        rail={
+          <SideRailPanel
             title={c.insight.heading}
-            extra={<span className="text-[12px] text-[var(--text-secondary)] font-normal">{activeRow?.[0]}</span>}
+            extra={
+              <span className="text-caption text-[var(--text-secondary)] font-normal">
+                {activeRow?.[0]}
+              </span>
+            }
           >
-            <div className={`insight-box ${c.insight.tone || ''}`}>
-              <div className="flex items-center gap-2 mb-1">
-                <AlertTriangle size={15} className="shrink-0" />
-                <strong>{c.insight.title}</strong>
+            <div className="flex flex-col gap-3">
+              <Alert
+                type={insightAlertType}
+                showIcon
+                title={c.insight.title}
+                content={c.insight.body}
+              />
+
+              {activeRow ? (
+                <Descriptions
+                  column={1}
+                  size="small"
+                  border
+                  data={c.columns.map((col, idx) => ({
+                    label: col,
+                    value: <span className="tabular">{activeRow[idx]}</span>,
+                  }))}
+                />
+              ) : null}
+
+              <div className="flex flex-col gap-2 pt-1">
+                <Button
+                  type="primary"
+                  long
+                  disabled={!activeRow}
+                  onClick={() => setDrawerMode('detail')}
+                >
+                  查看详情与影响
+                </Button>
+                <Button
+                  long
+                  disabled={!activeRow}
+                  onClick={() => setDrawerMode('audit')}
+                >
+                  打开审计记录
+                </Button>
               </div>
-              <p>{c.insight.body}</p>
             </div>
-
-            {activeRow && (
-              <dl className="kv-dl">
-                {c.columns.map((col, idx) => (
-                  <React.Fragment key={col}>
-                    <dt>{col}</dt>
-                    <dd className="tabular">{activeRow[idx]}</dd>
-                  </React.Fragment>
-                ))}
-              </dl>
-            )}
-
-            <div className="flex flex-col gap-2 mt-4">
-              <button
-                type="button"
-                className="btn btn-primary btn-wide"
-                disabled={!activeRow}
-                onClick={() => setDrawerMode('detail')}
-              >
-                查看详情与影响
-              </button>
-              <button
-                type="button"
-                className="btn btn-wide"
-                disabled={!activeRow}
-                onClick={() => setDrawerMode('audit')}
-              >
-                打开审计记录
-              </button>
-            </div>
-          </LegacySideRailPanel>
+          </SideRailPanel>
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={(val) => {
+        <div className="flex flex-col gap-4">
+          <SearchToolbar
+            keyword={query}
+            keywordPlaceholder={`搜索${c.title}关键词...`}
+            onKeywordChange={(val) => {
               setQuery(val);
               setPage(1);
             }}
-            filterOptions={statusOptions}
-            filterValue={statusFilter}
-            onFilterChange={(val) => {
-              setStatusFilter(val);
-              setPage(1);
-            }}
-            onReset={() => {
+            inlineFilters={
+              <Select
+                allowClear
+                placeholder="全部状态"
+                style={{ width: 144 }}
+                value={statusFilter === '全部' ? undefined : statusFilter}
+                options={statusOptions
+                  .filter((opt) => opt !== '全部')
+                  .map((opt) => ({ label: opt, value: opt }))}
+                onChange={(val) => {
+                  setStatusFilter(val ? String(val) : '全部');
+                  setPage(1);
+                }}
+              />
+            }
+            hasActiveFilters={Boolean(
+              query.trim() || statusFilter !== '全部',
+            )}
+            onClearAll={() => {
               setQuery('');
               setStatusFilter('全部');
+              setPage(1);
             }}
             extra={
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm"
+              <Space size={8}>
+                <Button
+                  icon={<IconUpload />}
                   onClick={() => setImportOpen(true)}
                 >
-                  <Upload size={13} />
-                  <span>导入</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                  导入
+                </Button>
+                <Button
+                  icon={<IconDownload />}
                   onClick={() => setExportOpen(true)}
                 >
-                  <Download size={13} />
-                  <span>导出</span>
-                </button>
-              </>
+                  导出
+                </Button>
+              </Space>
             }
           />
 
-          {filteredRows.length === 0 ? (
-            <LegacyPageEmpty
-              title={`未找到匹配的${c.title}记录`}
-              description="尝试调整关键词或清除状态筛选条件"
-              action={
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setQuery('');
-                    setStatusFilter('全部');
-                  }}
-                >
-                  重置筛选
-                </button>
-              }
+          <Card className="page-panel">
+            <AppTable<CatalogTableRow>
+              rowKey="rowKey"
+              data={tableData}
+              columns={tableColumns}
+              scroll={{ x: 'max-content' }}
+              emptyText={`未找到匹配的${c.title}记录`}
+              onRow={(record) => ({
+                onClick: () => setSelectedRow(record.cells[0]),
+                className:
+                  activeRow?.[0] === record.cells[0]
+                    ? 'cursor-pointer bg-[var(--brand-primary-muted)]'
+                    : 'cursor-pointer',
+              })}
+              pagination={{
+                current: page,
+                pageSize,
+                total: tableData.length,
+                sizeCanChange: true,
+                showTotal: true,
+                size: 'small',
+                onChange: (nextPage, nextSize) => {
+                  setPage(nextPage);
+                  setPageSize(nextSize);
+                },
+              }}
             />
-          ) : (
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  {c.columns.map((col) => (
-                    <th key={col}>{col}</th>
-                  ))}
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRows.map((row) => (
-                  <tr
-                    key={row[0]}
-                    className={activeRow?.[0] === row[0] ? 'selected' : ''}
-                    onClick={() => setSelectedRow(row[0])}
-                  >
-                    {row.map((cell, idx) => (
-                      <td key={`${row[0]}-${idx}`} className="tabular">
-                        {idx === 0 ? (
-                          <div className="cell-primary">
-                            <span className="record-badge-icon">
-                              <FileText size={14} />
-                            </span>
-                            <span>{cell}</span>
-                          </div>
-                        ) : idx === row.length - 1 ? (
-                          <StatusBadge tone={statusToneOf(cell)}>{cell}</StatusBadge>
-                        ) : (
-                          cell
-                        )}
-                      </td>
-                    ))}
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedRow(row[0]);
-                            setDrawerMode('detail');
-                          }}
-                        >
-                          详情
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedRow(row[0]);
-                            setEditTarget(row);
-                          }}
-                        >
-                          编辑
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[#b42318]"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedRow(row[0]);
-                            setDeleteTarget(row);
-                          }}
-                        >
-                          移除
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </LegacyAppTable>
-          )}
-
-          <LegacyAppPagination
-            total={filteredRows.length}
-            page={page}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        </section>
-      </LegacyPageSplitLayout>
+          </Card>
+        </div>
+      </PageSplitLayout>
 
       <ResourceFormModal
         visible={createOpen}
@@ -382,7 +456,7 @@ export const CatalogResourcePage: React.FC<{
       />
 
       <ResourceFormModal
-        visible={!!editTarget}
+        visible={Boolean(editTarget)}
         title={`编辑 ${editTarget?.[0] ?? ''}`}
         subtitle={`${c.title} · 更新字段后将记录变更审计`}
         submitLabel="保存变更"
@@ -415,13 +489,15 @@ export const CatalogResourcePage: React.FC<{
       />
 
       <ConfirmActionModal
-        visible={!!deleteTarget}
+        visible={Boolean(deleteTarget)}
         tone="danger"
         title={`确认移除「${deleteTarget?.[0] ?? ''}」`}
         subtitle={`${c.title} · 高风险变更确认`}
         summaryRows={
           deleteTarget
-            ? c.columns.slice(0, 3).map((col, idx) => ({ label: col, value: deleteTarget[idx] }))
+            ? c.columns
+                .slice(0, 3)
+                .map((col, idx) => ({ label: col, value: deleteTarget[idx] }))
             : []
         }
         warningText="移除记录会解除当前对象与关联流水线/业务域的绑定关系，请确认无运行中依赖后再执行。"
@@ -431,21 +507,24 @@ export const CatalogResourcePage: React.FC<{
         onConfirm={handleDelete}
       />
 
-      {activeRow && (
+      {activeRow ? (
         <DetailAuditDrawer
           visible={drawerMode !== null}
           mode={drawerMode ?? 'detail'}
           title={activeRow[0]}
           subtitle={`${c.title} · ${drawerMode === 'audit' ? '最近 30 天审计轨迹' : '关联拓扑与影响分析'}`}
-          kvList={c.columns.map((col, idx) => ({ label: col, value: activeRow[idx] }))}
+          kvList={c.columns.map((col, idx) => ({
+            label: col,
+            value: activeRow[idx],
+          }))}
           onClose={() => setDrawerMode(null)}
           onEdit={() => {
             setDrawerMode(null);
             setEditTarget(activeRow);
           }}
         />
-      )}
-    </LegacyPageContainer>
+      ) : null}
+    </PageContainer>
   );
 };
 

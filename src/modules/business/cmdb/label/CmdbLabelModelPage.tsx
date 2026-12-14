@@ -1,11 +1,26 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Edit3, Plus, RefreshCw, Tag, Trash2 } from 'lucide-react';
 import {
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacySideRailPanel,
-} from '../../../../components';
+  Alert,
+  Button,
+  Card,
+  Space,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import {
+  IconDelete,
+  IconEdit,
+  IconPlus,
+  IconRefresh,
+  IconTag,
+} from '@arco-design/web-react/icon';
+import {
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
+} from '@pantheon/base-ui';
 import type { View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -22,6 +37,14 @@ interface LabelSchemaItem {
   allowedValues: string;
   required: boolean;
   purpose: string;
+}
+
+interface LabelCoverageRow {
+  key: string;
+  schema: LabelSchemaItem;
+  covered: number;
+  missing: number;
+  pct: number;
 }
 
 const INITIAL_SCHEMAS: LabelSchemaItem[] = [
@@ -77,11 +100,12 @@ const CmdbLabelModelPage: React.FC<{
   const [createOpen, setCreateOpen] = useState(false);
   const [editSchema, setEditSchema] = useState<LabelSchemaItem | null>(null);
 
-  const coverageStats = useMemo(() => {
+  const coverageStats = useMemo<LabelCoverageRow[]>(() => {
     return schemas.map((s) => {
       const covered = hosts.filter((h) => Boolean(h.labels?.[s.key])).length;
       const pct = Math.round((covered / Math.max(1, hosts.length)) * 100);
       return {
+        key: s.key,
         schema: s,
         covered,
         missing: Math.max(0, hosts.length - covered),
@@ -120,31 +144,135 @@ const CmdbLabelModelPage: React.FC<{
     );
   };
 
+  const columns: ColumnProps<LabelCoverageRow>[] = [
+    {
+      title: '标签键 (Key)',
+      dataIndex: 'key',
+      width: 128,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <Tooltip content={item.schema.key}>
+          <span className="block truncate mono font-medium text-[var(--brand-primary)]">
+            {item.schema.key}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '属性说明',
+      dataIndex: 'title',
+      width: 280,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <Tooltip content={`${item.schema.title}：${item.schema.purpose}`}>
+          <div className="min-w-0">
+            <div className="font-medium text-[var(--text-primary)] truncate">
+              {item.schema.title}
+            </div>
+            <div className="text-caption text-[var(--text-tertiary)] truncate">
+              {item.schema.purpose}
+            </div>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '取值模式',
+      dataIndex: 'valueMode',
+      width: 148,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <span className="whitespace-nowrap text-body-sm text-[var(--text-primary)]">
+          {item.schema.valueMode}
+        </span>
+      ),
+    },
+    {
+      title: '候选值范围',
+      dataIndex: 'allowedValues',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <Tooltip content={item.schema.allowedValues}>
+          <span className="block truncate mono text-caption text-[var(--text-secondary)]">
+            {item.schema.allowedValues}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '必填约束',
+      dataIndex: 'required',
+      width: 100,
+      render: (_: unknown, item) => (
+        <StatusBadge tone={item.schema.required ? 'run' : 'idle'}>
+          {item.schema.required ? '必填' : '选填'}
+        </StatusBadge>
+      ),
+    },
+    {
+      title: '当前覆盖主机',
+      dataIndex: 'covered',
+      width: 148,
+      render: (_: unknown, item) => (
+        <span className="whitespace-nowrap tabular text-body-sm">
+          {item.covered} / {hosts.length} ({item.pct}%)
+        </span>
+      ),
+    },
+    {
+      title: '操作',
+      dataIndex: 'actions',
+      width: TABLE_ACTION_COLUMN_WIDTH.compact,
+      fixed: 'right',
+      render: (_: unknown, item) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconEdit />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditSchema({ ...item.schema });
+            }}
+          >
+            编辑
+          </Button>
+          {!item.schema.required && (
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              icon={<IconDelete />}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSchemas((prev) => prev.filter((s) => s.key !== item.schema.key));
+                onToast('已删除标签规范', item.schema.key);
+              }}
+            >
+              删除
+            </Button>
+          )}
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="CMDB / 标签模型"
         title="标签规范治理 (LabelSchema)"
         description="统一约束主机键值对标签的键名与候选值域，避免语义漂移；标签仅描述客观资源属性，不耦合业务域或发布流程"
         extra={
-          <div className="head-buttons">
-            <button
-              type="button"
-              className="btn"
-              onClick={handleAutoNormalizeOsArch}
-            >
-              <RefreshCw size={14} />
-              <span>从主机硬件事实同步基础标签</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setCreateOpen(true)}
-            >
-              <Plus size={14} />
-              <span>新增标签规范</span>
-            </button>
-          </div>
+          <Space size={8} wrap>
+            <Button icon={<IconRefresh />} onClick={handleAutoNormalizeOsArch}>
+              从主机硬件事实同步基础标签
+            </Button>
+            <Button type="primary" icon={<IconPlus />} onClick={() => setCreateOpen(true)}>
+              新增标签规范
+            </Button>
+          </Space>
         }
       />
 
@@ -171,30 +299,30 @@ const CmdbLabelModelPage: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           active ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title="标签规范详情"
               extra={
                 <StatusBadge
-                  tone={
-                    !active.schema.required || active.missing === 0 ? 'ok' : 'warn'
-                  }
+                  tone={!active.schema.required || active.missing === 0 ? 'ok' : 'warn'}
                 >
                   覆盖 {active.pct}%
                 </StatusBadge>
               }
             >
-              <div className="flex items-center gap-2 mb-2">
-                <Tag size={15} className="text-[var(--primary)]" />
-                <strong className="mono text-[15px]">{active.schema.key}</strong>
+              <div className="flex items-center gap-2">
+                <IconTag className="text-[var(--brand-primary)]" />
+                <strong className="mono text-body font-semibold text-[var(--text-primary)]">
+                  {active.schema.key}
+                </strong>
               </div>
-              <p className="text-[13px] text-[var(--text-secondary)] mt-0 mb-3">
+              <p className="text-body-sm text-[var(--text-secondary)] m-0">
                 {active.schema.purpose}
               </p>
 
-              <dl className="kv-dl">
+              <dl className="kv-dl m-0">
                 <dt>规范名称</dt>
                 <dd>{active.schema.title}</dd>
                 <dt>取值模式</dt>
@@ -202,107 +330,57 @@ const CmdbLabelModelPage: React.FC<{
                 <dt>是否必填</dt>
                 <dd>{active.schema.required ? '必填' : '选填（按需打标）'}</dd>
                 <dt>候选值清单</dt>
-                <dd className="mono text-[12px]">{active.schema.allowedValues}</dd>
+                <dd className="mono text-caption">{active.schema.allowedValues}</dd>
                 <dt>主机覆盖数</dt>
-                <dd>
+                <dd className="tabular">
                   {active.covered} / {hosts.length} 台
                 </dd>
               </dl>
 
               {active.missing === 0 ? (
-                <div className="p-3 rounded-lg bg-[#ecfdf3] border border-[#abefc6] text-[#067647] text-[12px] flex items-center gap-2 mt-3">
-                  <CheckCircle2 size={15} />
-                  <span>全部主机均已设置 `{active.schema.key}` 标签</span>
-                </div>
+                <Alert
+                  type="success"
+                  showIcon
+                  content={`全部主机均已设置 \`${active.schema.key}\` 标签`}
+                />
               ) : (
-                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[12px] text-[var(--text-secondary)] mt-3">
-                  当前有 <strong>{active.missing}</strong> 台主机未设置 `{active.schema.key}` 标签
-                  {active.schema.required
-                    ? '（建议在主机台账编辑补齐）'
-                    : '（选填属性，不影响主机独立纳管）'}
-                  。
-                </div>
+                <Alert
+                  type={active.schema.required ? 'warning' : 'info'}
+                  showIcon
+                  content={
+                    <span>
+                      当前有 <strong className="tabular">{active.missing}</strong> 台主机未设置 `
+                      {active.schema.key}` 标签
+                      {active.schema.required
+                        ? '（建议在主机台账编辑补齐）'
+                        : '（选填属性，不影响主机独立纳管）'}
+                      。
+                    </span>
+                  }
+                />
               )}
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>标签键 (Key)</th>
-                <th>属性说明</th>
-                <th>取值模式</th>
-                <th>候选值范围</th>
-                <th>必填约束</th>
-                <th>当前覆盖主机</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {coverageStats.map((item) => (
-                <tr
-                  key={item.schema.key}
-                  className={active?.schema.key === item.schema.key ? 'selected' : ''}
-                  onClick={() => setSelectedKey(item.schema.key)}
-                >
-                  <td className="mono font-semibold text-[var(--primary)]">
-                    {item.schema.key}
-                  </td>
-                  <td>
-                    <strong className="block text-[13px]">{item.schema.title}</strong>
-                    <small className="text-[12px] text-[var(--text-muted)]">
-                      {item.schema.purpose}
-                    </small>
-                  </td>
-                  <td>{item.schema.valueMode}</td>
-                  <td className="mono text-[12px]">{item.schema.allowedValues}</td>
-                  <td>
-                    <StatusBadge tone={item.schema.required ? 'run' : 'idle'}>
-                      {item.schema.required ? '必填' : '选填'}
-                    </StatusBadge>
-                  </td>
-                  <td className="tabular">
-                    {item.covered} / {hosts.length} ({item.pct}%)
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditSchema({ ...item.schema });
-                        }}
-                      >
-                        <Edit3 size={12} />
-                        <span>编辑</span>
-                      </button>
-                      {!item.schema.required && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSchemas((prev) =>
-                              prev.filter((s) => s.key !== item.schema.key),
-                            );
-                            onToast('已删除标签规范', item.schema.key);
-                          }}
-                        >
-                          <Trash2 size={12} />
-                          <span>删除</span>
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
-        </section>
-      </LegacyPageSplitLayout>
+        <Card className="page-panel">
+          <AppTable<LabelCoverageRow>
+            rowKey="key"
+            columns={columns}
+            data={coverageStats}
+            emptyText="暂无标签规范"
+            scroll={{ x: 'max-content' }}
+            pagination={false}
+            rowClassName={(item) =>
+              active?.schema.key === item.schema.key ? 'arco-table-tr-hover' : ''
+            }
+            onRow={(item) => ({
+              onClick: () => setSelectedKey(item.schema.key),
+              style: { cursor: 'pointer' },
+            })}
+          />
+        </Card>
+      </PageSplitLayout>
 
       <ResourceFormModal
         visible={createOpen}
@@ -396,7 +474,7 @@ const CmdbLabelModelPage: React.FC<{
           setEditSchema(null);
         }}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 

@@ -1,31 +1,45 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  Eye,
-  EyeOff,
-  FileCode2,
-  KeyRound,
-  Lock,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Form,
+  Input,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconCheck,
+  IconCopy,
+  IconDelete,
+  IconEdit,
+  IconFile,
+  IconLaunch,
+  IconLock,
+  IconPlus,
+  IconSafe,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SensitiveText,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
   ConfirmActionModal,
   MetricCardGrid,
-  StatusBadge,
 } from '../../shared';
 import { ClusterContextBar } from '../shared/ClusterContextBar';
 import { useK8sClusters } from '../shared/K8sClusterContext';
@@ -59,6 +73,16 @@ export interface K8sSecretItem {
   resourceVersion: string;
   tone: Tone;
   state: string;
+}
+
+const SELECTED_ROW_CLASS = '[&>td]:bg-[var(--brand-primary-muted)]!';
+
+function toneToTagColor(tone: Tone): string {
+  if (tone === 'ok') return 'green';
+  if (tone === 'warn') return 'orange';
+  if (tone === 'danger') return 'red';
+  if (tone === 'run') return 'arcoblue';
+  return 'gray';
 }
 
 const INITIAL_CONFIGMAPS: K8sConfigMapItem[] = [
@@ -211,6 +235,34 @@ const INITIAL_SECRETS: K8sSecretItem[] = [
   },
 ];
 
+function renderKeyTagGroup(keys: string[], countPrefix?: string) {
+  if (keys.length === 0) {
+    return <span className="text-[var(--text-tertiary)]">-</span>;
+  }
+  const tooltipText = `${countPrefix ? `${countPrefix}：` : ''}${keys.join(', ')}`;
+  return (
+    <Tooltip content={tooltipText}>
+      <div className="flex items-center gap-1 whitespace-nowrap">
+        {countPrefix ? (
+          <span className="tabular text-caption text-[var(--text-secondary)] shrink-0 mr-0.5">
+            {countPrefix}
+          </span>
+        ) : null}
+        {keys.slice(0, 2).map((k) => (
+          <Tag key={k} size="small">
+            <span className="inline-block max-w-[68px] truncate align-bottom mono">{k}</span>
+          </Tag>
+        ))}
+        {keys.length > 2 ? (
+          <Tag size="small" color="arcoblue">
+            +{keys.length - 2}
+          </Tag>
+        ) : null}
+      </div>
+    </Tooltip>
+  );
+}
+
 const ConfigSecretList: React.FC<{
   fixedTab?: ConfigTab;
   onView: (v: View) => void;
@@ -334,7 +386,8 @@ const ConfigSecretList: React.FC<{
       return (
         s.name.toLowerCase().includes(q) ||
         s.ns.toLowerCase().includes(q) ||
-        s.secretType.toLowerCase().includes(q)
+        s.secretType.toLowerCase().includes(q) ||
+        s.keys.some((k) => k.key.toLowerCase().includes(q))
       );
     });
   }, [clusterSecrets, query, selectedNs]);
@@ -403,8 +456,7 @@ const ConfigSecretList: React.FC<{
     setCreateOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = () => {
     const cleanName = formName.trim();
     if (!cleanName) {
       setFormError('请填写资源名称');
@@ -511,8 +563,270 @@ const ConfigSecretList: React.FC<{
     );
   };
 
+  const cmColumns: ColumnProps<K8sConfigMapItem>[] = [
+    {
+      title: 'ConfigMap 名称 / 命名空间',
+      dataIndex: 'name',
+      width: 184,
+      render: (_: unknown, cm) => (
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-7 h-7 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] text-[var(--brand-primary)] grid place-items-center shrink-0">
+            <IconFile />
+          </span>
+          <div className="min-w-0">
+            <Tooltip content={cm.name}>
+              <div className="font-medium truncate">{cm.name}</div>
+            </Tooltip>
+            <Tooltip content={cm.ns}>
+              <div className="text-caption text-[var(--text-tertiary)] truncate">{cm.ns}</div>
+            </Tooltip>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '包含键 (Keys)',
+      key: 'keys',
+      width: 220,
+      render: (_: unknown, cm) => renderKeyTagGroup(Object.keys(cm.data)),
+    },
+    {
+      title: '挂载消费负载',
+      key: 'mountedWorkloads',
+      width: 160,
+      ellipsis: true,
+      render: (_: unknown, cm) => {
+        const summary =
+          cm.mountedWorkloads.length > 0
+            ? `${cm.mountedWorkloads[0]}${
+                cm.mountedWorkloads.length > 1 ? ` +${cm.mountedWorkloads.length - 1}` : ''
+              }`
+            : '未挂载';
+        return (
+          <Tooltip content={cm.mountedWorkloads.join(', ') || '未挂载'}>
+            <span className="block truncate mono text-caption">{summary}</span>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: '锁定策略',
+      dataIndex: 'immutable',
+      width: 92,
+      render: (immutable: boolean) => (
+        <Tag size="small" color={immutable ? 'arcoblue' : 'green'}>
+          {immutable ? 'Immutable' : '可变'}
+        </Tag>
+      ),
+    },
+    {
+      title: '最近更新',
+      dataIndex: 'updatedAt',
+      width: 88,
+      render: (updatedAt: string) => (
+        <span className="whitespace-nowrap text-[var(--text-secondary)]">{updatedAt}</span>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.compact,
+      render: (_: unknown, cm) => (
+        <div
+          className="inline-flex items-center gap-1 whitespace-nowrap"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {!cm.immutable ? (
+            <Button
+              type="text"
+              size="mini"
+              className="px-1.5!"
+              onClick={() => openEditCmModal(cm)}
+            >
+              编辑
+            </Button>
+          ) : null}
+          <Button
+            type="text"
+            size="mini"
+            className="px-1.5!"
+            onClick={() => {
+              const yamlLines = Object.entries(cm.data)
+                .map(([k, v]) =>
+                  v.includes('\n')
+                    ? `  ${k}: |\n${v
+                        .split('\n')
+                        .map((l) => `    ${l}`)
+                        .join('\n')}`
+                    : `  ${k}: "${v}"`,
+                )
+                .join('\n');
+              setYamlTarget({
+                title: `ConfigMap/${cm.name}`,
+                yaml: `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${cm.name}\n  namespace: ${cm.ns}\nimmutable: ${cm.immutable}\ndata:\n${yamlLines}`,
+              });
+            }}
+          >
+            YAML
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            className="px-1.5!"
+            onClick={() =>
+              setRemoveTarget({
+                kind: 'ConfigMap',
+                name: cm.name,
+                ns: cm.ns,
+                refs: cm.mountedWorkloads,
+              })
+            }
+          >
+            移除
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const secretColumns: ColumnProps<K8sSecretItem>[] = [
+    {
+      title: 'Secret 名称 / 命名空间',
+      dataIndex: 'name',
+      width: 188,
+      render: (_: unknown, sec) => (
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-7 h-7 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] text-[var(--brand-primary)] grid place-items-center shrink-0">
+            {sec.secretType === 'kubernetes.io/tls' ? <IconLock /> : <IconSafe />}
+          </span>
+          <div className="min-w-0">
+            <Tooltip content={sec.name}>
+              <div className="font-medium truncate">{sec.name}</div>
+            </Tooltip>
+            <Tooltip content={sec.ns}>
+              <div className="text-caption text-[var(--text-tertiary)] truncate">{sec.ns}</div>
+            </Tooltip>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '类型 (Type)',
+      dataIndex: 'secretType',
+      width: 148,
+      ellipsis: true,
+      render: (secretType: string) => (
+        <Tooltip content={secretType}>
+          <span className="block truncate mono text-caption">{secretType}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '密文键数量',
+      key: 'keys',
+      width: 224,
+      render: (_: unknown, sec) =>
+        renderKeyTagGroup(
+          sec.keys.map((k) => k.key),
+          `${sec.keys.length} 个`,
+        ),
+    },
+    {
+      title: '消费引用',
+      key: 'mountedWorkloads',
+      width: 152,
+      ellipsis: true,
+      render: (_: unknown, sec) => {
+        const summary =
+          sec.mountedWorkloads.length > 0
+            ? `${sec.mountedWorkloads[0]}${
+                sec.mountedWorkloads.length > 1 ? ` +${sec.mountedWorkloads.length - 1}` : ''
+              }`
+            : '未绑定';
+        return (
+          <Tooltip content={sec.mountedWorkloads.join(', ') || '未绑定'}>
+            <span className="block truncate mono text-caption">{summary}</span>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: '状态',
+      dataIndex: 'state',
+      width: 140,
+      render: (_: unknown, sec) => (
+        <Tag size="small" color={toneToTagColor(sec.tone)}>
+          {sec.state}
+        </Tag>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: 184,
+      render: (_: unknown, sec) => (
+        <div
+          className="inline-flex items-center gap-1 whitespace-nowrap"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button
+            type="text"
+            size="mini"
+            className="px-1.5!"
+            onClick={() => openEditSecretModal(sec)}
+          >
+            编辑轮换
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            className="px-1.5!"
+            onClick={() =>
+              setYamlTarget({
+                title: `Secret/${sec.name} (已脱敏)`,
+                yaml: `apiVersion: v1\nkind: Secret\nmetadata:\n  name: ${sec.name}\n  namespace: ${sec.ns}\ntype: ${sec.secretType}\ndata:\n${sec.keys
+                  .map((k) => `  ${k.key}: <REDACTED_${k.byteSize}_BYTES>`)
+                  .join('\n')}`,
+              })
+            }
+          >
+            YAML
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            className="px-1.5!"
+            onClick={() =>
+              setRemoveTarget({
+                kind: 'Secret',
+                name: sec.name,
+                ns: sec.ns,
+                refs: sec.mountedWorkloads,
+              })
+            }
+          >
+            删除
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const formNamespaceOptions = useMemo(
+    () =>
+      (activeCluster.namespaces.length > 0
+        ? activeCluster.namespaces.map((n) => n.name)
+        : ['default']
+      ).map((ns) => ({ label: ns, value: ns })),
+    [activeCluster],
+  );
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={
           tab === 'configmap'
@@ -563,97 +877,111 @@ const ConfigSecretList: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
-          <LegacySideRailPanel
+      <PageSplitLayout
+        rail={
+          <SideRailPanel
             title={tab === 'configmap' ? '配置内容与挂载引用' : '密文元数据与脱敏核验'}
             extra={
               tab === 'configmap' && activeCm ? (
-                <StatusBadge tone={activeCm.immutable ? 'run' : 'ok'}>
+                <Tag size="small" color={activeCm.immutable ? 'arcoblue' : 'green'}>
                   {activeCm.immutable ? 'Immutable' : '可热更新'}
-                </StatusBadge>
+                </Tag>
               ) : activeSecret ? (
-                <StatusBadge tone={activeSecret.tone}>{activeSecret.state}</StatusBadge>
+                <Tag size="small" color={toneToTagColor(activeSecret.tone)}>
+                  {activeSecret.state}
+                </Tag>
               ) : undefined
             }
           >
-            {tab === 'configmap' && activeCm && (
+            {tab === 'configmap' && activeCm ? (
               <>
                 <div className="mb-3">
-                  <strong className="block text-[15px] mono">{activeCm.name}</strong>
-                  <small className="text-[12px] text-[var(--text-muted)]">
+                  <Typography.Text className="block text-body-lg font-semibold">
+                    {activeCm.name}
+                  </Typography.Text>
+                  <span className="text-caption text-[var(--text-tertiary)]">
                     {activeCluster.name} / {activeCm.ns} · RV {activeCm.resourceVersion}
-                  </small>
+                  </span>
                 </div>
 
-                <span className="section-micro-label mt-0">挂载消费工作负载</span>
+                <div className="text-caption font-medium text-[var(--text-secondary)] mb-1.5">
+                  挂载消费工作负载
+                </div>
                 <div className="flex flex-col gap-1.5 mb-3">
                   {activeCm.mountedWorkloads.length > 0 ? (
                     activeCm.mountedWorkloads.map((wl) => (
-                      <button
-                        type="button"
+                      <Button
                         key={wl}
+                        long
+                        size="small"
                         onClick={() => onView('k8s')}
-                        className="p-2 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-between text-left hover:bg-[var(--surface-hover)]"
+                        className="flex! items-center justify-between text-left"
                       >
-                        <span className="mono text-[12px]">{wl}</span>
-                        <ArrowUpRight size={13} className="text-[var(--primary)]" />
-                      </button>
+                        <span className="mono text-caption truncate">{wl}</span>
+                        <IconLaunch className="text-[var(--brand-primary)] shrink-0" />
+                      </Button>
                     ))
                   ) : (
-                    <small className="text-[12px] text-[var(--text-muted)]">
+                    <span className="text-caption text-[var(--text-tertiary)]">
                       暂未被工作负载挂载引用
-                    </small>
+                    </span>
                   )}
                 </div>
 
-                <span className="section-micro-label">配置键值预览 ({Object.keys(activeCm.data).length})</span>
+                <div className="text-caption font-medium text-[var(--text-secondary)] mb-1.5">
+                  配置键值预览 ({Object.keys(activeCm.data).length})
+                </div>
                 <div className="flex flex-col gap-2">
                   {Object.entries(activeCm.data).map(([k, v]) => (
                     <div
                       key={k}
-                      className="rounded-lg border border-[var(--border)] overflow-hidden"
+                      className="rounded-[var(--radius-md)] border border-[var(--panel-border)] overflow-hidden"
                     >
-                      <div className="px-2.5 py-1.5 bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] flex items-center justify-between">
-                        <strong className="mono text-[12px]">{k}</strong>
-                        <small className="text-[11px] text-[var(--text-muted)]">
+                      <div className="px-2.5 py-1.5 bg-[var(--panel-muted)] border-b border-[var(--panel-border)] flex items-center justify-between gap-2">
+                        <span className="font-medium mono text-caption truncate">{k}</span>
+                        <Tag size="small" color="gray">
                           {v.includes('\n') ? '多行文件' : '环境变量'}
-                        </small>
+                        </Tag>
                       </div>
-                      <pre className="p-2.5 bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0 max-h-[160px]">
+                      <pre className="p-2.5 bg-[var(--panel-bg)] text-[var(--text-primary)] mono text-caption leading-relaxed overflow-x-auto m-0 max-h-40">
                         {v}
                       </pre>
                     </div>
                   ))}
                 </div>
 
-                {!activeCm.immutable && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-wide mt-3"
+                {!activeCm.immutable ? (
+                  <Button
+                    type="primary"
+                    long
+                    icon={<IconEdit />}
+                    className="mt-3"
                     onClick={() => openEditCmModal(activeCm)}
                   >
                     编辑配置键值
-                  </button>
-                )}
+                  </Button>
+                ) : null}
               </>
-            )}
+            ) : null}
 
-            {tab === 'secret' && activeSecret && (
+            {tab === 'secret' && activeSecret ? (
               <>
                 <div className="mb-3">
-                  <strong className="block text-[15px] mono">{activeSecret.name}</strong>
-                  <small className="block mono text-[12px] text-[var(--text-muted)]">
+                  <Typography.Text className="block text-body-lg font-semibold">
+                    {activeSecret.name}
+                  </Typography.Text>
+                  <span className="block mono text-caption text-[var(--text-tertiary)]">
                     {activeSecret.ns} · {activeSecret.secretType}
-                  </small>
+                  </span>
                 </div>
 
-                <div className="insight-box info mt-0 mb-3">
-                  <strong>最小权限脱敏保护</strong>
-                  <p>
-                    遵循凭据卫生红线，控制台不回显私钥与口令明文；点击眼睛图标仅展示安全元数据摘要并记录审计。
-                  </p>
-                </div>
+                <Alert
+                  type="info"
+                  showIcon
+                  className="mb-3"
+                  title="最小权限脱敏保护"
+                  content="遵循凭据卫生红线，控制台不回显私钥与口令明文；点击眼睛图标仅展示安全元数据摘要并记录审计。"
+                />
 
                 <div className="flex flex-col gap-2 mb-3">
                   {activeSecret.keys.map((item) => {
@@ -662,326 +990,138 @@ const ConfigSecretList: React.FC<{
                     return (
                       <div
                         key={item.key}
-                        className="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]"
+                        className="p-2.5 rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)]"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <strong className="mono text-[12px]">{item.key}</strong>
-                          <div className="flex items-center gap-1.5">
-                            <small className="tabular text-[11px] text-[var(--text-muted)]">
-                              {item.byteSize} B
-                            </small>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => {
-                                const next = !shown;
-                                setRevealedKeys((prev) => ({ ...prev, [rk]: next }));
-                                if (next) {
-                                  onToast(
-                                    '已记录敏感字段摘要查阅审计',
-                                    `${activeSecret.ns}/${activeSecret.name} (${item.key})`,
-                                  );
-                                }
-                              }}
-                              aria-label={shown ? '隐藏摘要' : '查看安全摘要'}
-                            >
-                              {shown ? <EyeOff size={13} /> : <Eye size={13} />}
-                            </button>
-                          </div>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="font-medium mono text-caption truncate">{item.key}</span>
+                          <span className="tabular text-caption text-[var(--text-tertiary)] shrink-0">
+                            {item.byteSize} B
+                          </span>
                         </div>
-                        <div className="mono text-[12px] text-[var(--text-secondary)] mt-1 break-all">
-                          {shown ? item.maskedPreview : '••••••••••••••••••••••••'}
+                        <div
+                          onClickCapture={(e) => {
+                            const target = e.target as HTMLElement | null;
+                            if (target?.closest('.sensitive-text__toggle')) {
+                              const next = !shown;
+                              setRevealedKeys((prev) => ({ ...prev, [rk]: next }));
+                              if (next) {
+                                onToast(
+                                  '已记录敏感字段摘要查阅审计',
+                                  `${activeSecret.ns}/${activeSecret.name} (${item.key})`,
+                                );
+                              }
+                            }
+                          }}
+                        >
+                          <SensitiveText
+                            key={rk}
+                            value={item.maskedPreview}
+                            type="generic"
+                            className="mono text-caption text-[var(--text-secondary)] break-all"
+                          />
                         </div>
                       </div>
                     );
                   })}
                 </div>
 
-                <span className="section-micro-label">消费该密文的资源</span>
+                <div className="text-caption font-medium text-[var(--text-secondary)] mb-1.5">
+                  消费该密文的资源
+                </div>
                 <div className="flex flex-col gap-1.5">
-                  {activeSecret.mountedWorkloads.map((ref) => (
-                    <button
-                      type="button"
-                      key={ref}
-                      onClick={() =>
-                        onView(ref.startsWith('Ingress/') ? 'k8sIngress' : 'k8s')
-                      }
-                      className="p-2 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-between text-left hover:bg-[var(--surface-hover)]"
-                    >
-                      <span className="mono text-[12px]">{ref}</span>
-                      <ArrowUpRight size={13} className="text-[var(--primary)]" />
-                    </button>
-                  ))}
+                  {activeSecret.mountedWorkloads.length > 0 ? (
+                    activeSecret.mountedWorkloads.map((ref) => (
+                      <Button
+                        key={ref}
+                        long
+                        size="small"
+                        onClick={() =>
+                          onView(ref.startsWith('Ingress/') ? 'k8sIngress' : 'k8s')
+                        }
+                        className="flex! items-center justify-between text-left"
+                      >
+                        <span className="mono text-caption truncate">{ref}</span>
+                        <IconLaunch className="text-[var(--brand-primary)] shrink-0" />
+                      </Button>
+                    ))
+                  ) : (
+                    <span className="text-caption text-[var(--text-tertiary)]">
+                      暂无资源绑定引用
+                    </span>
+                  )}
                 </div>
               </>
-            )}
-          </LegacySideRailPanel>
+            ) : null}
+          </SideRailPanel>
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder={
-              tab === 'configmap'
-                ? '搜索 ConfigMap 名称、命名空间或配置键名 (如 application.yaml)'
-                : '搜索 Secret 名称、命名空间或类型 (tls / Opaque / dockerconfigjson)'
-            }
-            onReset={() => {
-              setQuery('');
-              setSelectedNs('全部');
-            }}
-            extra={
-              <select
-                className="filter-select"
-                value={selectedNs}
-                onChange={(e) => setSelectedNs(e.target.value)}
-                aria-label="按命名空间筛选配置"
-              >
-                {namespaceOptions.map((ns) => (
-                  <option key={ns} value={ns}>
-                    {ns === '全部' ? '命名空间：全部' : `NS: ${ns}`}
-                  </option>
-                ))}
-              </select>
-            }
-          />
+        <SearchToolbar
+          keyword={query}
+          onKeywordChange={setQuery}
+          keywordPlaceholder={
+            tab === 'configmap'
+              ? '搜索 ConfigMap 名称、命名空间或配置键名 (如 application.yaml)'
+              : '搜索 Secret 名称、命名空间或类型 (tls / Opaque / dockerconfigjson)'
+          }
+          inlineFilters={
+            <Select
+              className="w-48"
+              value={selectedNs}
+              onChange={setSelectedNs}
+              aria-label="按命名空间筛选配置"
+              options={namespaceOptions.map((ns) => ({
+                label: ns === '全部' ? '命名空间：全部' : `NS: ${ns}`,
+                value: ns,
+              }))}
+            />
+          }
+          hasActiveFilters={Boolean(query) || selectedNs !== '全部'}
+          onClearAll={() => {
+            setQuery('');
+            setSelectedNs('全部');
+          }}
+        />
 
+        <Card className="page-panel" bodyStyle={{ padding: '12px 14px' }}>
           {tab === 'configmap' ? (
-            visibleCms.length === 0 ? (
-              <LegacyPageEmpty
-                title="没有匹配的 ConfigMap"
-                description="请重置筛选条件或新建配置项。"
-              />
-            ) : (
-              <LegacyAppTable>
-                <thead>
-                  <tr>
-                    <th>ConfigMap 名称 / 命名空间</th>
-                    <th>包含键 (Keys)</th>
-                    <th>挂载消费负载</th>
-                    <th>锁定策略</th>
-                    <th>最近更新</th>
-                    <th className="whitespace-nowrap">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleCms.map((cm) => {
-                    const isSelected =
-                      activeCm?.name === cm.name && activeCm?.ns === cm.ns;
-                    const keyNames = Object.keys(cm.data);
-                    return (
-                      <tr
-                        key={`${cm.ns}-${cm.name}`}
-                        onClick={() => setSelectedCmName(cm.name)}
-                        className={`cursor-pointer ${isSelected ? 'bg-[var(--surface-selected)]' : ''}`}
-                      >
-                        <td>
-                          <div className="flex items-center gap-2.5">
-                            <span className="record-badge-icon">
-                              <FileCode2 size={14} />
-                            </span>
-                            <div>
-                              <strong className="block mono whitespace-nowrap">{cm.name}</strong>
-                              <small className="block mono text-[12px] text-[var(--text-muted)]">
-                                {cm.ns}
-                              </small>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span className="mono text-[12px]">{keyNames.slice(0, 3).join(', ')}</span>
-                          {keyNames.length > 3 && (
-                            <small className="ml-1 text-[12px] text-[var(--primary)]">
-                              +{keyNames.length - 3}
-                            </small>
-                          )}
-                        </td>
-                        <td className="mono text-[12px]">
-                          {cm.mountedWorkloads.length > 0
-                            ? `${cm.mountedWorkloads[0]}${
-                                cm.mountedWorkloads.length > 1
-                                  ? ` +${cm.mountedWorkloads.length - 1}`
-                                  : ''
-                              }`
-                            : '未挂载'}
-                        </td>
-                        <td>
-                          <StatusBadge tone={cm.immutable ? 'run' : 'ok'}>
-                            {cm.immutable ? 'Immutable' : '可变'}
-                          </StatusBadge>
-                        </td>
-                        <td className="text-[13px] text-[var(--text-muted)] whitespace-nowrap">
-                          {cm.updatedAt}
-                        </td>
-                        <td className="whitespace-nowrap">
-                          <div className="table-actions">
-                            {!cm.immutable && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openEditCmModal(cm);
-                                }}
-                              >
-                                编辑
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const yamlLines = Object.entries(cm.data)
-                                  .map(([k, v]) =>
-                                    v.includes('\n')
-                                      ? `  ${k}: |\n${v
-                                          .split('\n')
-                                          .map((l) => `    ${l}`)
-                                          .join('\n')}`
-                                      : `  ${k}: "${v}"`,
-                                  )
-                                  .join('\n');
-                                setYamlTarget({
-                                  title: `ConfigMap/${cm.name}`,
-                                  yaml: `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${cm.name}\n  namespace: ${cm.ns}\nimmutable: ${cm.immutable}\ndata:\n${yamlLines}`,
-                                });
-                              }}
-                            >
-                              YAML
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm text-[var(--danger)]"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setRemoveTarget({
-                                  kind: 'ConfigMap',
-                                  name: cm.name,
-                                  ns: cm.ns,
-                                  refs: cm.mountedWorkloads,
-                                });
-                              }}
-                            >
-                              移除
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </LegacyAppTable>
-            )
-          ) : visibleSecrets.length === 0 ? (
-            <LegacyPageEmpty
-              title="没有匹配的 Secret"
-              description="请重置筛选条件或创建新的保密字典。"
+            <AppTable<K8sConfigMapItem>
+              rowKey={(cm) => `${cm.ns}-${cm.name}`}
+              columns={cmColumns}
+              data={visibleCms}
+              pagination={false}
+              scroll={{ x: 'max-content' }}
+              emptyText="没有匹配的 ConfigMap，请重置筛选条件或新建配置项。"
+              rowClassName={(cm) =>
+                activeCm?.name === cm.name && activeCm?.ns === cm.ns ? SELECTED_ROW_CLASS : ''
+              }
+              onRow={(cm) => ({
+                onClick: () => setSelectedCmName(cm.name),
+                className: 'cursor-pointer',
+              })}
             />
           ) : (
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>Secret 名称 / 命名空间</th>
-                  <th>类型 (Type)</th>
-                  <th>密文键数量</th>
-                  <th>消费引用</th>
-                  <th>状态</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleSecrets.map((sec) => {
-                  const isSelected =
-                    activeSecret?.name === sec.name && activeSecret?.ns === sec.ns;
-                  return (
-                    <tr
-                      key={`${sec.ns}-${sec.name}`}
-                      onClick={() => setSelectedSecretName(sec.name)}
-                      className={`cursor-pointer ${isSelected ? 'bg-[var(--surface-selected)]' : ''}`}
-                    >
-                      <td>
-                        <div className="flex items-center gap-2.5">
-                          <span className="record-badge-icon">
-                            {sec.secretType === 'kubernetes.io/tls' ? (
-                              <Lock size={14} />
-                            ) : (
-                              <KeyRound size={14} />
-                            )}
-                          </span>
-                          <div>
-                            <strong className="block mono whitespace-nowrap">{sec.name}</strong>
-                            <small className="block mono text-[12px] text-[var(--text-muted)]">
-                              {sec.ns}
-                            </small>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="mono text-[12px] whitespace-nowrap">{sec.secretType}</td>
-                      <td className="tabular font-medium">
-                        {sec.keys.length} 个 ({sec.keys.map((k) => k.key).join(', ')})
-                      </td>
-                      <td className="mono text-[12px]">
-                        {sec.mountedWorkloads[0] ?? '未绑定'}
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <StatusBadge tone={sec.tone}>{sec.state}</StatusBadge>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <div className="table-actions">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditSecretModal(sec);
-                            }}
-                          >
-                            编辑轮换
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setYamlTarget({
-                                title: `Secret/${sec.name} (已脱敏)`,
-                                yaml: `apiVersion: v1\nkind: Secret\nmetadata:\n  name: ${sec.name}\n  namespace: ${sec.ns}\ntype: ${sec.secretType}\ndata:\n${sec.keys
-                                  .map((k) => `  ${k.key}: <REDACTED_${k.byteSize}_BYTES>`)
-                                  .join('\n')}`,
-                              });
-                            }}
-                          >
-                            脱敏 YAML
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-[var(--danger)]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setRemoveTarget({
-                                kind: 'Secret',
-                                name: sec.name,
-                                ns: sec.ns,
-                                refs: sec.mountedWorkloads,
-                              });
-                            }}
-                          >
-                            删除
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </LegacyAppTable>
+            <AppTable<K8sSecretItem>
+              rowKey={(sec) => `${sec.ns}-${sec.name}`}
+              columns={secretColumns}
+              data={visibleSecrets}
+              pagination={false}
+              scroll={{ x: 'max-content' }}
+              emptyText="没有匹配的 Secret，请重置筛选条件或创建新的保密字典。"
+              rowClassName={(sec) =>
+                activeSecret?.name === sec.name && activeSecret?.ns === sec.ns
+                  ? SELECTED_ROW_CLASS
+                  : ''
+              }
+              onRow={(sec) => ({
+                onClick: () => setSelectedSecretName(sec.name),
+                className: 'cursor-pointer',
+              })}
+            />
           )}
-        </section>
-      </LegacyPageSplitLayout>
+        </Card>
+      </PageSplitLayout>
 
-      <LegacyAppModal
+      <AppModal
         visible={createOpen}
         size="lg"
         title={
@@ -993,196 +1133,189 @@ const ConfigSecretList: React.FC<{
                 ? `创建 ConfigMap · ${activeCluster.name}`
                 : `创建 Secret 保密字典 · ${activeCluster.name}`
         }
-        subtitle={`目标集群：${activeCluster.name} (${activeCluster.version})`}
         onCancel={() => setCreateOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setCreateOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="k8s-cm-secret-form" className="btn btn-primary">
-              保存并下发
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setCreateOpen(false)}
+            onSubmit={handleSave}
+            submitText="保存并下发"
+          />
         }
       >
-        <form id="k8s-cm-secret-form" onSubmit={handleSave} className="flex flex-col gap-3">
-          {formError && (
-            <div className="insight-box danger m-0">
-              <p className="text-[var(--danger)]">{formError}</p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="form-field m-0">
-              <span>资源名称</span>
-              <input
-                value={formName}
-                disabled={Boolean(editingCm || editingSecret)}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder={tab === 'configmap' ? 'app-runtime-config' : 'app-api-secret'}
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>所属命名空间</span>
-              <select
-                value={formNs}
-                disabled={Boolean(editingCm || editingSecret)}
-                onChange={(e) => setFormNs(e.target.value)}
-              >
-                {(activeCluster.namespaces.length > 0
-                  ? activeCluster.namespaces.map((n) => n.name)
-                  : ['default']
-                ).map((ns) => (
-                  <option key={ns} value={ns}>
-                    {ns}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {tab === 'configmap' ? (
-              <label className="flex items-center gap-2 text-[13px] pt-6 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={formImmutable}
-                  onChange={(e) => setFormImmutable(e.target.checked)}
-                  className="w-4 h-4 accent-[var(--primary)]"
-                />
-                <span>设为不可变 (immutable)</span>
-              </label>
-            ) : (
-              <label className="form-field m-0">
-                <span>Secret 类型</span>
-                <select
-                  value={formSecretType}
-                  onChange={(e) => setFormSecretType(e.target.value as K8sSecretType)}
-                >
-                  <option value="Opaque">Opaque（通用键值密文）</option>
-                  <option value="kubernetes.io/tls">kubernetes.io/tls（TLS 证书对）</option>
-                  <option value="kubernetes.io/dockerconfigjson">
-                    dockerconfigjson（镜像仓凭据）
-                  </option>
-                </select>
-              </label>
-            )}
+        <div className="flex flex-col gap-3">
+          <div className="text-caption text-[var(--text-secondary)]">
+            目标集群：{activeCluster.name} ({activeCluster.version})
           </div>
 
-          <div className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]">
+          {formError ? <Alert type="error" showIcon content={formError} /> : null}
+
+          <Form layout="vertical">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Form.Item label="资源名称" required className="mb-0!">
+                <Input
+                  value={formName}
+                  disabled={Boolean(editingCm || editingSecret)}
+                  onChange={setFormName}
+                  placeholder={tab === 'configmap' ? 'app-runtime-config' : 'app-api-secret'}
+                />
+              </Form.Item>
+              <Form.Item label="所属命名空间" required className="mb-0!">
+                <Select
+                  value={formNs}
+                  disabled={Boolean(editingCm || editingSecret)}
+                  onChange={setFormNs}
+                  options={formNamespaceOptions}
+                />
+              </Form.Item>
+              {tab === 'configmap' ? (
+                <Form.Item label="防误改锁定" className="mb-0!">
+                  <div className="h-8 flex items-center">
+                    <Checkbox checked={formImmutable} onChange={setFormImmutable}>
+                      设为不可变 (immutable)
+                    </Checkbox>
+                  </div>
+                </Form.Item>
+              ) : (
+                <Form.Item label="Secret 类型" className="mb-0!">
+                  <Select
+                    value={formSecretType}
+                    onChange={(v) => setFormSecretType(v as K8sSecretType)}
+                    options={[
+                      { label: 'Opaque（通用键值密文）', value: 'Opaque' },
+                      { label: 'kubernetes.io/tls（TLS 证书对）', value: 'kubernetes.io/tls' },
+                      {
+                        label: 'dockerconfigjson（镜像仓凭据）',
+                        value: 'kubernetes.io/dockerconfigjson',
+                      },
+                    ]}
+                  />
+                </Form.Item>
+              )}
+            </div>
+          </Form>
+
+          <div className="p-3 rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)]">
             <div className="flex items-center justify-between mb-2">
-              <strong className="text-[13px]">
-                {tab === 'configmap' ? '配置项键值 / 配置文件内容' : '只写加密键值（保存后自动掩码脱敏）'}
-              </strong>
-              <button
-                type="button"
-                className="btn btn-sm"
+              <span className="font-medium text-body-sm">
+                {tab === 'configmap'
+                  ? '配置项键值 / 配置文件内容'
+                  : '只写加密键值（保存后自动掩码脱敏）'}
+              </span>
+              <Button
+                size="small"
+                icon={<IconPlus />}
                 onClick={() =>
                   setFormEntries((prev) => [...prev, { k: `KEY_${prev.length + 1}`, v: '' }])
                 }
               >
-                <Plus size={13} />
-                <span>新增键值</span>
-              </button>
+                新增键值
+              </Button>
             </div>
 
             <div className="flex flex-col gap-2">
               {formEntries.map((entry, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 gap-2 items-start bg-[var(--surface)] p-2 rounded border border-[var(--border-subtle)]"
+                  className="grid grid-cols-12 gap-2 items-start bg-[var(--panel-bg)] p-2 rounded-[var(--radius-md)] border border-[var(--panel-border)]"
                 >
-                  <input
-                    className="col-span-4 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                    value={entry.k}
-                    placeholder="键名 (Key)"
-                    onChange={(e) =>
-                      setFormEntries((prev) =>
-                        prev.map((x, i) => (i === idx ? { ...x, k: e.target.value } : x)),
-                      )
-                    }
-                  />
-                  {tab === 'secret' ? (
-                    <input
-                      type="password"
-                      className="col-span-7 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                      value={entry.v}
-                      placeholder="输入敏感值（只写不回显）"
-                      onChange={(e) =>
+                  <div className="col-span-4">
+                    <Input
+                      className="mono"
+                      value={entry.k}
+                      placeholder="键名 (Key)"
+                      onChange={(val) =>
                         setFormEntries((prev) =>
-                          prev.map((x, i) => (i === idx ? { ...x, v: e.target.value } : x)),
+                          prev.map((x, i) => (i === idx ? { ...x, k: val } : x)),
                         )
                       }
                     />
-                  ) : (
-                    <textarea
-                      rows={entry.v.includes('\n') ? 4 : 1}
-                      className="col-span-7 mono text-[12px] px-2 py-1.5 border border-[var(--border)] rounded"
-                      value={entry.v}
-                      placeholder="配置值或多行 YAML/Properties 内容"
-                      onChange={(e) =>
-                        setFormEntries((prev) =>
-                          prev.map((x, i) => (i === idx ? { ...x, v: e.target.value } : x)),
-                        )
+                  </div>
+                  <div className="col-span-7">
+                    {tab === 'secret' ? (
+                      <Input.Password
+                        className="mono"
+                        value={entry.v}
+                        placeholder="输入敏感值（只写不回显）"
+                        onChange={(val) =>
+                          setFormEntries((prev) =>
+                            prev.map((x, i) => (i === idx ? { ...x, v: val } : x)),
+                          )
+                        }
+                      />
+                    ) : (
+                      <Input.TextArea
+                        className="mono text-caption"
+                        autoSize={{ minRows: entry.v.includes('\n') ? 3 : 1, maxRows: 6 }}
+                        value={entry.v}
+                        placeholder="配置值或多行 YAML/Properties 内容"
+                        onChange={(val) =>
+                          setFormEntries((prev) =>
+                            prev.map((x, i) => (i === idx ? { ...x, v: val } : x)),
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                  <div className="col-span-1 flex justify-center">
+                    <Button
+                      type="text"
+                      status="danger"
+                      size="small"
+                      icon={<IconDelete />}
+                      disabled={formEntries.length <= 1}
+                      aria-label="删除该键值"
+                      onClick={() =>
+                        setFormEntries((prev) => prev.filter((_, i) => i !== idx))
                       }
                     />
-                  )}
-                  <button
-                    type="button"
-                    className="col-span-1 btn btn-ghost btn-sm text-[var(--danger)] justify-center"
-                    disabled={formEntries.length <= 1}
-                    onClick={() =>
-                      setFormEntries((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
-        </form>
-      </LegacyAppModal>
+        </div>
+      </AppModal>
 
-      {yamlTarget && (
-        <LegacyAppModal
-          visible
-          size="lg"
-          title={`Manifest YAML · ${yamlTarget.title}`}
-          subtitle={`集群上下文：${activeCluster.name}`}
-          onCancel={() => {
-            setYamlTarget(null);
-            setCopiedYaml(false);
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(yamlTarget.yaml);
-                  setCopiedYaml(true);
-                  window.setTimeout(() => setCopiedYaml(false), 1600);
-                }}
-              >
-                {copiedYaml ? <Check size={13} /> : <Copy size={13} />}
-                <span>{copiedYaml ? '已复制' : '复制 YAML'}</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => setYamlTarget(null)}
-              >
-                关闭
-              </button>
-            </>
-          }
-        >
-          <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0">
-            {yamlTarget.yaml}
-          </pre>
-        </LegacyAppModal>
-      )}
+      <AppModal
+        visible={Boolean(yamlTarget)}
+        size="lg"
+        title={yamlTarget ? `Manifest YAML · ${yamlTarget.title}` : 'Manifest YAML'}
+        onCancel={() => {
+          setYamlTarget(null);
+          setCopiedYaml(false);
+        }}
+        footer={
+          <Space>
+            <Button
+              icon={copiedYaml ? <IconCheck /> : <IconCopy />}
+              onClick={() => {
+                if (!yamlTarget) return;
+                void navigator.clipboard?.writeText(yamlTarget.yaml);
+                setCopiedYaml(true);
+                window.setTimeout(() => setCopiedYaml(false), 1600);
+              }}
+            >
+              {copiedYaml ? '已复制' : '复制 YAML'}
+            </Button>
+            <Button type="primary" onClick={() => setYamlTarget(null)}>
+              关闭
+            </Button>
+          </Space>
+        }
+      >
+        {yamlTarget ? (
+          <div className="flex flex-col gap-2">
+            <div className="text-caption text-[var(--text-secondary)]">
+              集群上下文：{activeCluster.name}
+            </div>
+            <pre className="p-4 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] text-[var(--text-primary)] mono text-caption leading-relaxed overflow-x-auto m-0">
+              {yamlTarget.yaml}
+            </pre>
+          </div>
+        ) : null}
+      </AppModal>
 
-      {removeTarget && (
+      {removeTarget ? (
         <ConfirmActionModal
           visible
           tone="danger"
@@ -1233,8 +1366,8 @@ const ConfigSecretList: React.FC<{
             setRemoveTarget(null);
           }}
         />
-      )}
-    </LegacyPageContainer>
+      ) : null}
+    </PageContainer>
   );
 };
 

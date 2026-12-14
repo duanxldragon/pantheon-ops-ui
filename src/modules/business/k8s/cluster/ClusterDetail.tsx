@@ -1,25 +1,39 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft,
-  Boxes,
-  Layers,
-  Plus,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-} from 'lucide-react';
+  Button,
+  Card,
+  Checkbox,
+  Form,
+  Input,
+  Select,
+  Space,
+  Tabs,
+  Tag,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyGovernanceSummaryBar,
-  LegacyPageContainer,
+  IconApps,
+  IconArrowLeft,
+  IconDesktop,
+  IconPlus,
+  IconRefresh,
+  IconSafe,
+  IconStorage,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  GovernanceSummaryBar,
+  PageContainer,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../../components';
-import type { View } from '../../../../core/router/types';
-import {
-  BusinessPageHeader,
-  StatusBadge,
-} from '../../shared';
+import type { K8sClusterNamespace } from '../shared/K8sClusterContext';
 import { useK8sClusters } from '../shared/K8sClusterContext';
+import type { View } from '../../../../core/router/types';
+import { BusinessPageHeader, StatusBadge } from '../../shared';
 
 const NAMESPACE_ACTION_GROUPS: Array<{
   key: string;
@@ -34,18 +48,24 @@ const NAMESPACE_ACTION_GROUPS: Array<{
   { key: 'release', label: 'Helm Chart 版本发布', perms: 'release:create' },
 ];
 
+interface ClusterNodeRow {
+  name: string;
+  role: string;
+  internalIp: string;
+  kubelet: string;
+  cpuPct: number;
+  memPct: number;
+  pods: string;
+  ready: boolean;
+}
+
 export interface ClusterDetailProps {
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }
 
 const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
-  const {
-    clusters,
-    activeCluster,
-    setActiveClusterId,
-    updateCluster,
-  } = useK8sClusters();
+  const { clusters, activeCluster, setActiveClusterId, updateCluster } = useK8sClusters();
 
   const [tab, setTab] = useState<'nodes' | 'namespaces' | 'addons'>('nodes');
   const [cordonedMap, setCordonedMap] = useState<Record<string, boolean>>({});
@@ -57,7 +77,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
     'configmap',
   ]);
 
-  const clusterNodes = useMemo(() => {
+  const clusterNodes = useMemo<ClusterNodeRow[]>(() => {
     const count = Math.min(activeCluster.nodesTotal, 6);
     return Array.from({ length: count }, (_, idx) => {
       const isControl = idx < 2;
@@ -77,8 +97,7 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
     });
   }, [activeCluster]);
 
-  const handleCreateNamespace = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateNamespace = () => {
     const trimmed = newNsName.trim();
     if (!trimmed) return;
     updateCluster(activeCluster.id, {
@@ -100,38 +119,178 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
     );
   };
 
+  const nodeColumns: ColumnProps<ClusterNodeRow>[] = [
+    {
+      title: '节点名称 / 内网 IP',
+      dataIndex: 'name',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <div className="flex items-center gap-2 min-w-0">
+          <IconDesktop className="text-[var(--brand-primary)] shrink-0" />
+          <div className="min-w-0">
+            <Tooltip content={r.name}>
+              <div className="font-medium mono truncate">{r.name}</div>
+            </Tooltip>
+            <div className="mono text-caption text-[var(--text-tertiary)] truncate">
+              {r.internalIp} · {r.kubelet}
+            </div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '角色',
+      dataIndex: 'role',
+      width: 170,
+      render: (v: string) => (
+        <Tag size="small" className="mono">
+          {v}
+        </Tag>
+      ),
+    },
+    {
+      title: 'CPU / 内存分配率',
+      key: 'usage',
+      width: 176,
+      render: (_: unknown, r) => (
+        <span className="tabular whitespace-nowrap">
+          CPU {r.cpuPct}% · 内存 {r.memPct}%
+        </span>
+      ),
+    },
+    {
+      title: 'Pod 密度',
+      dataIndex: 'pods',
+      width: 116,
+      render: (v: string) => <span className="tabular whitespace-nowrap">{v}</span>,
+    },
+    {
+      title: '调度状态',
+      key: 'status',
+      width: 164,
+      render: (_: unknown, r) => {
+        const cordoned = cordonedMap[r.name];
+        return (
+          <StatusBadge tone={!r.ready ? 'danger' : cordoned ? 'warn' : 'ok'}>
+            {!r.ready ? 'NotReady' : cordoned ? 'SchedulingDisabled' : 'Ready'}
+          </StatusBadge>
+        );
+      },
+    },
+    {
+      title: '操作',
+      key: 'action',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.single,
+      render: (_: unknown, r) => {
+        const cordoned = Boolean(cordonedMap[r.name]);
+        return (
+          <Button
+            type="text"
+            size="mini"
+            onClick={() => {
+              setCordonedMap((prev) => ({
+                ...prev,
+                [r.name]: !cordoned,
+              }));
+              onToast(
+                cordoned ? '已恢复节点调度 (Uncordon)' : '已封锁节点新调度 (Cordon)',
+                r.name,
+              );
+            }}
+          >
+            {cordoned ? '恢复调度' : 'Cordon 封锁'}
+          </Button>
+        );
+      },
+    },
+  ];
+
+  const nsColumns: ColumnProps<K8sClusterNamespace>[] = [
+    {
+      title: 'Namespace',
+      dataIndex: 'name',
+      width: 180,
+      ellipsis: true,
+      render: (v: string) => (
+        <Tooltip content={v}>
+          <span className="font-medium mono block truncate">{v}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '承载工作负载与授权策略',
+      dataIndex: 'count',
+      width: 210,
+      ellipsis: true,
+      render: (v: string) => (
+        <Tooltip content={v}>
+          <span className="block truncate">{v}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '受控写操作白名单',
+      key: 'allowList',
+      width: 280,
+      render: () => (
+        <Space size={4} wrap>
+          <Tag size="small" color="arcoblue" className="mono">
+            workload:*
+          </Tag>
+          <Tag size="small" color="arcoblue" className="mono">
+            service:*
+          </Tag>
+          <Tag size="small" color="gray" className="mono">
+            configmap:*
+          </Tag>
+        </Space>
+      ),
+    },
+    {
+      title: '健康状态',
+      dataIndex: 'status',
+      width: 120,
+      render: (_: unknown, r) => <StatusBadge tone={r.tone}>{r.status}</StatusBadge>,
+    },
+    {
+      title: '操作',
+      key: 'action',
+      fixed: 'right',
+      width: 132,
+      render: () => (
+        <Button type="text" size="mini" onClick={() => onView('k8sConfig')}>
+          管理配置/密文
+        </Button>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="Kubernetes / 集群详情"
         title={`集群详情 · ${activeCluster.name}`}
         badge={<StatusBadge tone={activeCluster.tone}>{activeCluster.status}</StatusBadge>}
         description="检视控制面连接与证书健康、节点池调度状态、受管命名空间及写操作授权范围。"
         extra={
-          <div className="head-buttons">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => onView('clusters')}
-            >
-              <ArrowLeft size={13} />
-              <span>返回集群列表</span>
-            </button>
-            <select
-              className="select"
+          <Space wrap>
+            <Button icon={<IconArrowLeft />} onClick={() => onView('clusters')}>
+              返回集群列表
+            </Button>
+            <Select
+              style={{ width: 240 }}
               aria-label="切换 Kubernetes 集群"
               value={activeCluster.id}
-              onChange={(e) => setActiveClusterId(e.target.value)}
-            >
-              {clusters.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.version} · {c.envTag})
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="btn"
+              onChange={(v: string) => setActiveClusterId(v)}
+              options={clusters.map((c) => ({
+                label: `${c.name} (${c.version} · ${c.envTag})`,
+                value: c.id,
+              }))}
+            />
+            <Button
+              icon={<IconRefresh />}
               onClick={() =>
                 onToast(
                   '集群元数据同步完成',
@@ -139,295 +298,165 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
                 )
               }
             >
-              <RefreshCw size={13} />
-              <span>同步元数据</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onView('k8s')}
-            >
-              <Layers size={13} />
-              <span>查看工作负载</span>
-            </button>
-          </div>
+              同步元数据
+            </Button>
+            <Button type="primary" icon={<IconApps />} onClick={() => onView('k8s')}>
+              查看工作负载
+            </Button>
+          </Space>
         }
       />
 
-      <LegacyGovernanceSummaryBar
+      <GovernanceSummaryBar
+        className="mb-4"
         metrics={[
           {
+            key: 'version',
             label: 'K8s 版本 / RTT 延迟',
             value: `${activeCluster.version} · ${activeCluster.latencyMs}ms`,
-            tone: 'ok',
           },
           {
+            key: 'nodes',
             label: '节点就绪状态',
             value: `${activeCluster.nodesReady} / ${activeCluster.nodesTotal} Ready`,
-            tone:
-              activeCluster.nodesReady === activeCluster.nodesTotal
-                ? 'ok'
-                : 'warn',
           },
           {
+            key: 'resource',
             label: '集群资源水位',
             value: `CPU ${activeCluster.cpuUtil}% · 内存 ${activeCluster.memUtil}%`,
-            tone: activeCluster.cpuUtil >= 80 ? 'warn' : undefined,
           },
           {
+            key: 'cert',
             label: 'APIServer 证书有效期',
             value: `剩余 ${activeCluster.certDaysLeft} 天`,
-            tone: activeCluster.certDaysLeft < 60 ? 'warn' : 'ok',
           },
         ]}
       />
 
-      <div className="card p-4 mb-3">
-        <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5 mb-3">
-          <div className="flex items-center gap-2">
-            <Boxes size={14} className="text-[var(--primary)]" />
-            <span className="text-[13px] font-semibold">控制面接入契约与快捷工作台跳转</span>
-          </div>
-          <span className="badge badge-info mono">{activeCluster.authMode}</span>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[13px] mb-3">
+      <Card
+        className="page-panel mb-4"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <IconStorage className="text-[var(--brand-primary)]" />
+            <span>控制面接入契约与快捷工作台跳转</span>
+          </span>
+        }
+        extra={
+          <Tag color="arcoblue" className="mono">
+            {activeCluster.authMode}
+          </Tag>
+        }
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-body-sm mb-3">
           <div>
-            <span className="block text-[11px] text-[var(--text-muted)]">APIServer / Agent 端点</span>
-            <strong className="mono">{activeCluster.endpoint}</strong>
+            <span className="block text-caption text-[var(--text-tertiary)]">
+              APIServer / Agent 端点
+            </span>
+            <Typography.Text className="font-medium mono">{activeCluster.endpoint}</Typography.Text>
           </div>
           <div>
-            <span className="block text-[11px] text-[var(--text-muted)]">业务承载范围</span>
+            <span className="block text-caption text-[var(--text-tertiary)]">业务承载范围</span>
             <span>
               {activeCluster.domainScope} ({activeCluster.envTag})
             </span>
           </div>
           <div>
-            <span className="block text-[11px] text-[var(--text-muted)]">受管命名空间数</span>
-            <span className="mono">{activeCluster.namespaces.length} 个 Namespace</span>
+            <span className="block text-caption text-[var(--text-tertiary)]">受管命名空间数</span>
+            <span className="tabular">{activeCluster.namespaces.length} 个 Namespace</span>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
-          <button type="button" className="btn btn-sm" onClick={() => onView('k8sPods')}>
-            容器组 (Pods)
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => onView('k8sService')}>
-            服务 (Service)
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => onView('k8sIngress')}>
-            应用路由 (Ingress)
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => onView('k8sConfig')}>
-            配置与密文 (ConfigMap/Secret)
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => onView('k8sStorage')}>
-            存储管理 (PVC/SC)
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => onView('k8sHelm')}>
-            Helm 发布
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => onView('k8sAccess')}>
-            <ShieldCheck size={12} />
-            <span>集群 RBAC 访问控制</span>
-          </button>
+        <div className="pt-3 border-t border-[var(--panel-border)]">
+          <Space wrap>
+            <Button size="small" onClick={() => onView('k8sPods')}>
+              容器组 (Pods)
+            </Button>
+            <Button size="small" onClick={() => onView('k8sService')}>
+              服务 (Service)
+            </Button>
+            <Button size="small" onClick={() => onView('k8sIngress')}>
+              应用路由 (Ingress)
+            </Button>
+            <Button size="small" onClick={() => onView('k8sConfig')}>
+              配置与密文 (ConfigMap/Secret)
+            </Button>
+            <Button size="small" onClick={() => onView('k8sStorage')}>
+              存储管理 (PVC/SC)
+            </Button>
+            <Button size="small" onClick={() => onView('k8sHelm')}>
+              Helm 发布
+            </Button>
+            <Button size="small" icon={<IconSafe />} onClick={() => onView('k8sAccess')}>
+              集群 RBAC 访问控制
+            </Button>
+          </Space>
         </div>
-      </div>
+      </Card>
 
-      <div className="card">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setTab('nodes')}
-              className={`btn btn-sm ${tab === 'nodes' ? 'btn-primary' : ''}`}
-            >
-              节点池明细 ({clusterNodes.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('namespaces')}
-              className={`btn btn-sm ${tab === 'namespaces' ? 'btn-primary' : ''}`}
-            >
-              受管命名空间与写白名单 ({activeCluster.namespaces.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('addons')}
-              className={`btn btn-sm ${tab === 'addons' ? 'btn-primary' : ''}`}
-            >
-              核心系统组件健康
-            </button>
-          </div>
-
-          {tab === 'namespaces' && (
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={() => setNsModalOpen(true)}
-            >
-              <Plus size={12} />
-              <span>新建受管命名空间</span>
-            </button>
-          )}
-        </div>
+      <Card className="page-panel">
+        <Tabs
+          activeTab={tab}
+          onChange={(k) => setTab(k as 'nodes' | 'namespaces' | 'addons')}
+          extra={
+            tab === 'namespaces' ? (
+              <Button
+                type="primary"
+                size="small"
+                icon={<IconPlus />}
+                onClick={() => setNsModalOpen(true)}
+              >
+                新建受管命名空间
+              </Button>
+            ) : null
+          }
+        >
+          <Tabs.TabPane key="nodes" title={`节点池明细 (${clusterNodes.length})`} />
+          <Tabs.TabPane
+            key="namespaces"
+            title={`受管命名空间与写白名单 (${activeCluster.namespaces.length})`}
+          />
+          <Tabs.TabPane key="addons" title="核心系统组件健康" />
+        </Tabs>
 
         {tab === 'nodes' && (
-          <LegacyAppTable
+          <AppTable<ClusterNodeRow>
             data={clusterNodes}
-            rowKey={(r) => r.name}
-            columns={[
-              {
-                key: 'name',
-                title: '节点名称 / 内网 IP',
-                render: (r) => (
-                  <div className="flex items-center gap-2">
-                    <Server size={14} className="text-[var(--primary)] shrink-0" />
-                    <div>
-                      <strong className="mono text-[13px]">{r.name}</strong>
-                      <div className="mono text-[11px] text-[var(--text-muted)]">
-                        {r.internalIp} · {r.kubelet}
-                      </div>
-                    </div>
-                  </div>
-                ),
-              },
-              {
-                key: 'role',
-                title: '角色',
-                width: '150px',
-                render: (r) => <span className="badge badge-neutral mono">{r.role}</span>,
-              },
-              {
-                key: 'usage',
-                title: 'CPU / 内存分配率',
-                render: (r) => (
-                  <span className="mono text-[12px]">
-                    CPU {r.cpuPct}% · 内存 {r.memPct}%
-                  </span>
-                ),
-              },
-              {
-                key: 'pods',
-                title: 'Pod 密度',
-                width: '110px',
-                render: (r) => <span className="mono text-[12px]">{r.pods}</span>,
-              },
-              {
-                key: 'status',
-                title: '调度状态',
-                width: '150px',
-                render: (r) => {
-                  const cordoned = cordonedMap[r.name];
-                  return (
-                    <StatusBadge
-                      tone={!r.ready ? 'danger' : cordoned ? 'warn' : 'ok'}
-                    >
-                      {!r.ready
-                        ? 'NotReady'
-                        : cordoned
-                          ? 'SchedulingDisabled'
-                          : 'Ready'}
-                    </StatusBadge>
-                  );
-                },
-              },
-              {
-                key: 'action',
-                title: '操作',
-                width: '130px',
-                align: 'right',
-                render: (r) => {
-                  const cordoned = Boolean(cordonedMap[r.name]);
-                  return (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => {
-                        setCordonedMap((prev) => ({
-                          ...prev,
-                          [r.name]: !cordoned,
-                        }));
-                        onToast(
-                          cordoned ? '已恢复节点调度 (Uncordon)' : '已封锁节点新调度 (Cordon)',
-                          r.name,
-                        );
-                      }}
-                    >
-                      {cordoned ? '恢复调度' : 'Cordon 封锁'}
-                    </button>
-                  );
-                },
-              },
-            ]}
+            rowKey="name"
+            columns={nodeColumns}
+            pagination={false}
           />
         )}
 
         {tab === 'namespaces' && (
-          <LegacyAppTable
+          <AppTable<K8sClusterNamespace>
             data={activeCluster.namespaces}
-            rowKey={(r) => r.name}
-            columns={[
-              {
-                key: 'name',
-                title: 'Namespace',
-                render: (r) => (
-                  <strong className="mono text-[13px]">{r.name}</strong>
-                ),
-              },
-              {
-                key: 'count',
-                title: '承载工作负载与授权策略',
-                render: (r) => <span className="text-[12px]">{r.count}</span>,
-              },
-              {
-                key: 'allowList',
-                title: '受控写操作白名单',
-                render: () => (
-                  <div className="flex flex-wrap gap-1">
-                    <span className="badge badge-info mono">workload:*</span>
-                    <span className="badge badge-info mono">service:*</span>
-                    <span className="badge badge-neutral mono">configmap:*</span>
-                  </div>
-                ),
-              },
-              {
-                key: 'status',
-                title: '健康状态',
-                width: '120px',
-                render: (r) => <StatusBadge tone={r.tone}>{r.status}</StatusBadge>,
-              },
-              {
-                key: 'action',
-                title: '操作',
-                width: '130px',
-                align: 'right',
-                render: () => (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => onView('k8sConfig')}
-                  >
-                    管理配置/密文
-                  </button>
-                ),
-              },
-            ]}
+            rowKey="name"
+            columns={nsColumns}
+            pagination={false}
           />
         )}
 
         {tab === 'addons' && (
-          <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-[13px]">
+          <div className="pt-2 grid grid-cols-1 md:grid-cols-3 gap-3 text-body-sm">
             {[
               { name: 'CoreDNS & Calico CNI', ver: 'v1.11.3 / v3.28', state: '运行正常' },
-              { name: 'Ingress-Nginx Controller', ver: 'v1.11.2 (DaemonSet)', state: '运行正常' },
-              { name: 'Pantheon K8s Metrics Agent', ver: 'v2.6.0', state: '指标与事件实时同步中' },
+              {
+                name: 'Ingress-Nginx Controller',
+                ver: 'v1.11.2 (DaemonSet)',
+                state: '运行正常',
+              },
+              {
+                name: 'Pantheon K8s Metrics Agent',
+                ver: 'v2.6.0',
+                state: '指标与事件实时同步中',
+              },
             ].map((addon) => (
               <div
                 key={addon.name}
-                className="rounded border border-[var(--border)] p-3 flex items-center justify-between"
+                className="rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)] p-3 flex items-center justify-between gap-2"
               >
-                <div>
-                  <div className="font-semibold">{addon.name}</div>
-                  <div className="mono text-[12px] text-[var(--text-muted)]">
+                <div className="min-w-0">
+                  <div className="font-medium truncate">{addon.name}</div>
+                  <div className="mono text-caption text-[var(--text-tertiary)] truncate">
                     {addon.ver} · {addon.state}
                   </div>
                 </div>
@@ -436,74 +465,71 @@ const ClusterDetail: React.FC<ClusterDetailProps> = ({ onView, onToast }) => {
             ))}
           </div>
         )}
-      </div>
+      </Card>
 
-      <LegacyAppModal
+      <AppModal
         visible={nsModalOpen}
+        size="md"
         title={`新建受管命名空间 · ${activeCluster.name}`}
-        subtitle="勾选允许平台在该命名空间执行的受控写操作白名单组"
         onCancel={() => setNsModalOpen(false)}
+        footer={
+          <FormModalFooter
+            onCancel={() => setNsModalOpen(false)}
+            onSubmit={handleCreateNamespace}
+            submitText="创建并绑定授权策略"
+          />
+        }
       >
-        <form onSubmit={handleCreateNamespace} className="space-y-3">
-          <label className="block space-y-1">
-            <span className="text-[12px] font-medium">Namespace 名称</span>
-            <input
-              className="input w-full mono"
-              placeholder="例如 settlement-prod"
-              value={newNsName}
-              onChange={(e) => setNewNsName(e.target.value)}
-              required
-            />
-          </label>
-          <div className="space-y-1.5">
-            <span className="block text-[12px] font-medium">
-              允许的业务写操作组 (RBAC Binding Allow-List)
-            </span>
-            <div className="rounded border border-[var(--border)] divide-y divide-[var(--border-subtle)]">
-              {NAMESPACE_ACTION_GROUPS.map((grp) => {
-                const checked = checkedGroups.includes(grp.key);
-                return (
-                  <label
-                    key={grp.key}
-                    className="flex items-center justify-between px-3 py-2 text-[12px] cursor-pointer hover:bg-[var(--surface-hover)]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+        <div className="flex flex-col gap-3">
+          <div className="text-caption text-[var(--text-secondary)]">
+            勾选允许平台在该命名空间执行的受控写操作白名单组
+          </div>
+          <Form layout="vertical">
+            <Form.Item label="Namespace 名称" required>
+              <Input
+                className="mono"
+                placeholder="例如 settlement-prod"
+                value={newNsName}
+                onChange={(v) => setNewNsName(v)}
+                onPressEnter={handleCreateNamespace}
+              />
+            </Form.Item>
+            <Form.Item
+              label="允许的业务写操作组 (RBAC Binding Allow-List)"
+              className="mb-0"
+            >
+              <div className="rounded-[var(--radius-md)] border border-[var(--panel-border)] divide-y divide-[var(--panel-border)]">
+                {NAMESPACE_ACTION_GROUPS.map((grp) => {
+                  const checked = checkedGroups.includes(grp.key);
+                  return (
+                    <div
+                      key={grp.key}
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-body-sm"
+                    >
+                      <Checkbox
                         checked={checked}
-                        onChange={() =>
+                        onChange={(nextChecked) =>
                           setCheckedGroups((prev) =>
-                            checked
-                              ? prev.filter((k) => k !== grp.key)
-                              : [...prev, grp.key],
+                            nextChecked
+                              ? [...prev, grp.key]
+                              : prev.filter((k) => k !== grp.key),
                           )
                         }
-                      />
-                      <span>{grp.label}</span>
+                      >
+                        {grp.label}
+                      </Checkbox>
+                      <code className="mono text-caption text-[var(--text-tertiary)]">
+                        {grp.perms}
+                      </code>
                     </div>
-                    <code className="mono text-[11px] text-[var(--text-muted)]">
-                      {grp.perms}
-                    </code>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-          <div className="flex justify-start gap-2 pt-2">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setNsModalOpen(false)}
-            >
-              取消
-            </button>
-            <button type="submit" className="btn btn-primary">
-              创建并绑定授权策略
-            </button>
-          </div>
-        </form>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+                  );
+                })}
+              </div>
+            </Form.Item>
+          </Form>
+        </div>
+      </AppModal>
+    </PageContainer>
   );
 };
 

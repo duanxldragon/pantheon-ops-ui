@@ -1,23 +1,35 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  ArrowRight,
-  CheckCircle2,
-  Edit3,
-  Layers,
-  Package,
-  Plus,
-  Rocket,
-  Server,
-  Trash2,
-} from 'lucide-react';
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Form,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconApps,
+  IconCheckCircle,
+  IconDelete,
+  IconDesktop,
+  IconEdit,
+  IconLaunch,
+  IconMindMapping,
+  IconPlus,
+  IconThunderbolt,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -171,61 +183,179 @@ const ComponentCatalogPage: React.FC<{
     onView('execution');
   };
 
+  const columns: ColumnProps<OpsSoftwareComponent>[] = [
+    {
+      title: '组件名称 / 制品源',
+      dataIndex: 'displayName',
+      width: 280,
+      ellipsis: true,
+      render: (_: unknown, comp: OpsSoftwareComponent) => {
+        const subText = `${comp.name} · ${comp.sourceRepo}`;
+        return (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="record-badge-icon shrink-0">
+              <IconApps />
+            </span>
+            <div className="min-w-0 flex-1">
+              <Tooltip content={comp.displayName}>
+                <span className="block font-medium text-[var(--text-primary)] truncate">
+                  {comp.displayName}
+                </span>
+              </Tooltip>
+              <Tooltip content={subText}>
+                <span className="block mono text-caption text-[var(--text-tertiary)] truncate">
+                  {subText}
+                </span>
+              </Tooltip>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      title: '类别',
+      dataIndex: 'category',
+      width: 175,
+      render: (_: unknown, comp: OpsSoftwareComponent) => (
+        <StatusBadge tone={comp.isObservabilityAgent ? 'run' : 'ok'}>
+          {comp.category}
+        </StatusBadge>
+      ),
+    },
+    {
+      title: '当前基线版本',
+      dataIndex: 'version',
+      width: 130,
+      render: (val: string) => (
+        <span className="mono font-medium whitespace-nowrap">{val}</span>
+      ),
+    },
+    {
+      title: '端口 / 探针',
+      dataIndex: 'defaultPort',
+      width: 150,
+      ellipsis: true,
+      render: (_: unknown, comp: OpsSoftwareComponent) => (
+        <Tooltip content={`${comp.defaultPort} · ${comp.healthCheck}`}>
+          <span className="block mono text-caption truncate">{comp.defaultPort}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: 'CMDB 已装覆盖',
+      key: 'installed',
+      width: 145,
+      render: (_: unknown, comp: OpsSoftwareComponent) => {
+        const installedCount = (installedHostsByComp[comp.name] ?? []).length;
+        return (
+          <span className="tabular whitespace-nowrap">
+            <span className="font-medium text-[var(--brand-primary)]">{installedCount} 台</span>
+            <span className="text-[var(--text-tertiary)]"> / {hosts.length} 台</span>
+          </span>
+        );
+      },
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 130,
+      render: (_: unknown, comp: OpsSoftwareComponent) => (
+        <StatusBadge tone={comp.tone}>{comp.status}</StatusBadge>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      fixed: 'right',
+      render: (_: unknown, comp: OpsSoftwareComponent) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedId(comp.id);
+              openInstallWizard(comp);
+            }}
+          >
+            安装部署
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconEdit />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditCompTarget({ ...comp });
+            }}
+          >
+            编辑
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            icon={<IconDelete />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeleteCompTarget(comp);
+            }}
+          >
+            删除
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 软件组件"
         title="虚拟机软件组件与安装目录"
         description="维护面向虚拟机与物理机的离线安装包、中间件组件（Nginx/Redis/MySQL/JDK）与业务进程制品；可按任意主机或 CMDB 标签分组灵活下发，不强依赖前置业务域流转"
         extra={
-          <div className="head-buttons">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => onView('template')}
-            >
-              <Layers size={14} />
-              <span>编排任务模板</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setCreateOpen(true)}
-            >
-              <Plus size={14} />
-              <span>登记新软件包</span>
-            </button>
-          </div>
+          <Space wrap>
+            <Button icon={<IconMindMapping />} onClick={() => onView('template')}>
+              编排任务模板
+            </Button>
+            <Button type="primary" icon={<IconPlus />} onClick={() => setCreateOpen(true)}>
+              登记新软件包
+            </Button>
+          </Space>
         }
       />
 
-      {workflowTargetIps.length > 0 && (
-        <div className="panel p-3.5 mb-4 border-[var(--primary)] bg-[var(--primary-soft)] flex items-center justify-between gap-3 flex-wrap">
-          <div className="text-[13px]">
-            <strong>
-              已从上游（CMDB / 业务域分批）带入 {workflowTargetIps.length} 台待安装主机：
-            </strong>
-            <span className="mono ml-2 text-[12px]">{workflowTargetIps.join(', ')}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={() => openInstallWizard(softwareComponents[0], workflowTargetIps)}
-            >
-              <Activity size={13} />
-              <span>一键给这批机器安装监控采集套件</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setWorkflowTargetIps([])}
-            >
-              清除带入
-            </button>
-          </div>
-        </div>
-      )}
+      {workflowTargetIps.length > 0 ? (
+        <Alert
+          className="mb-4"
+          type="info"
+          content={
+            <span>
+              <span className="font-medium">
+                已从上游（CMDB / 业务域分批）带入 {workflowTargetIps.length} 台待安装主机：
+              </span>
+              <span className="mono ml-2 text-caption">{workflowTargetIps.join(', ')}</span>
+            </span>
+          }
+          action={
+            <Space size={8}>
+              <Button
+                type="primary"
+                size="small"
+                icon={<IconThunderbolt />}
+                onClick={() => openInstallWizard(softwareComponents[0], workflowTargetIps)}
+              >
+                一键给这批机器安装监控采集套件
+              </Button>
+              <Button size="small" onClick={() => setWorkflowTargetIps([])}>
+                清除带入
+              </Button>
+            </Space>
+          }
+        />
+      ) : null}
 
       <MetricCardGrid
         variant="strip"
@@ -250,18 +380,18 @@ const ComponentCatalogPage: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           active ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title="组件规格与覆盖主机"
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
               <div className="flex items-center gap-2 mb-1">
-                <Package size={16} className="text-[var(--primary)]" />
-                <strong className="mono text-[15px]">{active.name}</strong>
+                <IconApps className="text-[var(--brand-primary)]" />
+                <span className="font-medium mono">{active.name}</span>
               </div>
-              <p className="text-[13px] text-[var(--text-secondary)] mt-0 mb-3 leading-relaxed">
+              <p className="text-body-sm text-[var(--text-secondary)] mt-0 mb-3 leading-relaxed">
                 {active.description}
               </p>
 
@@ -271,276 +401,196 @@ const ComponentCatalogPage: React.FC<{
                 <dt>推荐版本</dt>
                 <dd className="mono">{active.version}</dd>
                 <dt>制品仓库</dt>
-                <dd className="mono text-[12px]">{active.sourceRepo}</dd>
+                <dd className="mono text-caption">{active.sourceRepo}</dd>
                 <dt>兼容架构</dt>
                 <dd>{active.arch}</dd>
                 <dt>监听端口</dt>
                 <dd className="mono">{active.defaultPort}</dd>
                 <dt>健康探针</dt>
-                <dd className="mono text-[12px]">{active.healthCheck}</dd>
+                <dd className="mono text-caption break-all">{active.healthCheck}</dd>
                 <dt>CMDB 已安装</dt>
-                <dd className="font-semibold text-[var(--primary)]">
+                <dd className="font-medium tabular text-[var(--brand-primary)]">
                   {(installedHostsByComp[active.name] ?? []).length} / {hosts.length} 台主机
                 </dd>
               </dl>
 
               <div className="flex flex-col gap-2 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
+                <Button
+                  type="primary"
+                  long
+                  icon={<IconLaunch />}
                   onClick={() => openInstallWizard(active)}
                 >
-                  <Rocket size={14} />
-                  <span>创建主机安装任务</span>
-                </button>
-                {active.isObservabilityAgent && (
-                  <button
-                    type="button"
-                    className="btn btn-wide"
+                  创建主机安装任务
+                </Button>
+                {active.isObservabilityAgent ? (
+                  <Button
+                    long
+                    icon={<IconThunderbolt />}
                     onClick={() => onView('dataSources')}
                   >
-                    <Activity size={14} />
-                    <span>查看采集数据源与覆盖矩阵</span>
-                  </button>
-                )}
+                    查看采集数据源与覆盖矩阵
+                  </Button>
+                ) : null}
               </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder="搜索组件标识、组件名称或 Harbor/S3 制品源"
-            filterOptions={[
-              '全部类别',
-              '监控与可观测采集',
-              '基础运行时与中间件',
-              '业务应用制品',
-            ]}
-            filterValue={catFilter}
-            onFilterChange={setCatFilter}
-            onReset={() => {
+        <div className="flex flex-col gap-3">
+          <SearchToolbar
+            keyword={query}
+            keywordPlaceholder="搜索组件标识、组件名称或 Harbor/S3 制品源"
+            onKeywordChange={setQuery}
+            inlineFilters={
+              <Select
+                style={{ width: 200 }}
+                value={catFilter}
+                onChange={(val) => setCatFilter(val)}
+                options={[
+                  '全部类别',
+                  '监控与可观测采集',
+                  '基础运行时与中间件',
+                  '业务应用制品',
+                ].map((opt) => ({
+                  label: opt,
+                  value: opt,
+                }))}
+              />
+            }
+            hasActiveFilters={Boolean(query || catFilter !== '全部类别')}
+            onClearAll={() => {
               setQuery('');
               setCatFilter('全部类别');
             }}
           />
 
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>组件名称 / 制品源</th>
-                <th>类别</th>
-                <th>当前基线版本</th>
-                <th>端口 / 探针</th>
-                <th>CMDB 已装覆盖</th>
-                <th>状态</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((comp) => {
-                const installedCount = (installedHostsByComp[comp.name] ?? []).length;
-                return (
-                  <tr
-                    key={comp.id}
-                    className={active?.id === comp.id ? 'selected' : ''}
-                    onClick={() => setSelectedId(comp.id)}
-                  >
-                    <td>
-                      <div className="cell-primary">
-                        <span className="record-badge-icon">
-                          <Package size={14} />
-                        </span>
-                        <div>
-                          <strong className="block text-[13px]">
-                            {comp.displayName}
-                          </strong>
-                          <small className="mono text-[12px] text-[var(--text-muted)]">
-                            {comp.name} · {comp.sourceRepo}
-                          </small>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <StatusBadge
-                        tone={comp.isObservabilityAgent ? 'run' : 'ok'}
-                      >
-                        {comp.category}
-                      </StatusBadge>
-                    </td>
-                    <td className="mono font-semibold">{comp.version}</td>
-                    <td className="mono text-[12px]">{comp.defaultPort}</td>
-                    <td className="tabular">
-                      <span className="font-semibold text-[var(--primary)]">
-                        {installedCount} 台
-                      </span>
-                      <span className="text-[var(--text-muted)]">
-                        {' '}
-                        / {hosts.length} 台
-                      </span>
-                    </td>
-                    <td>
-                      <StatusBadge tone={comp.tone}>{comp.status}</StatusBadge>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedId(comp.id);
-                            openInstallWizard(comp);
-                          }}
-                        >
-                          安装部署
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditCompTarget({ ...comp });
-                          }}
-                        >
-                          <Edit3 size={12} />
-                          <span>编辑</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteCompTarget(comp);
-                          }}
-                        >
-                          <Trash2 size={12} />
-                          <span>删除</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
+          <Card className="page-panel">
+            <AppTable<OpsSoftwareComponent>
+              rowKey="id"
+              data={filtered}
+              columns={columns}
+              scroll={{ x: 'max-content' }}
+              pagination={false}
+              emptyText="未找到匹配的软件组件"
+              onRow={(record) => ({
+                onClick: () => setSelectedId(record.id),
+                className:
+                  active?.id === record.id
+                    ? 'cursor-pointer bg-[var(--brand-primary-muted)]'
+                    : 'cursor-pointer',
               })}
-            </tbody>
-          </LegacyAppTable>
-        </section>
-      </LegacyPageSplitLayout>
+            />
+          </Card>
+        </div>
+      </PageSplitLayout>
 
       {/* Staged Component Rollout Wizard Modal */}
-      <LegacyAppModal
-        visible={!!deployTargetComp}
+      <AppModal
+        visible={Boolean(deployTargetComp)}
         size="lg"
         title={`创建主机组件安装任务 · ${deployTargetComp?.displayName ?? ''}`}
-        subtitle="通过 CMDB 只读契约选择目标虚拟机（支持按标签或业务域过滤），指定 SSH 托管凭据下发执行"
         onCancel={() => setDeployTargetComp(null)}
         footer={
-          <>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setDeployTargetComp(null)}
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+          <Space>
+            <Button onClick={() => setDeployTargetComp(null)}>取消</Button>
+            <Button
+              type="primary"
+              icon={<IconCheckCircle />}
               disabled={chosenIps.length === 0}
               onClick={handleLaunchComponentDeploy}
             >
-              <CheckCircle2 size={14} />
-              <span>启动安装部署并进入执行台 ({chosenIps.length} 台主机)</span>
-            </button>
-          </>
+              启动安装部署并进入执行台 ({chosenIps.length} 台主机)
+            </Button>
+          </Space>
         }
       >
-        {deployTargetComp && (
-          <div className="flex flex-col gap-3.5">
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <label className="form-field m-0">
-                <span>目标安装版本</span>
-                <select
-                  value={deployVersion}
-                  onChange={(e) => setDeployVersion(e.target.value)}
-                >
-                  {deployTargetComp.availableVersions.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="form-field m-0">
-                <span>目标业务域</span>
-                <select
-                  value={deployDomain}
-                  onChange={(e) => setDeployDomain(e.target.value)}
-                >
-                  <option value="订单中心">订单中心</option>
-                  <option value="会员中心">会员中心</option>
-                  <option value="商品中心">商品中心</option>
-                </select>
-              </label>
-              <label className="form-field m-0">
-                <span>目标环境</span>
-                <select value={deployEnv} onChange={(e) => setDeployEnv(e.target.value)}>
-                  <option value="生产环境 (prod)">生产环境 (prod)</option>
-                  <option value="预发环境 (staging)">预发环境 (staging)</option>
-                  <option value="测试环境 (test)">测试环境 (test)</option>
-                </select>
-              </label>
-              <label className="form-field m-0">
-                <span>执行托管凭据</span>
-                <select
-                  value={deployCred}
-                  onChange={(e) => setDeployCred(e.target.value)}
-                >
-                  {credentials.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name} ({c.username})
-                    </option>
-                  ))}
-                </select>
-              </label>
+        {deployTargetComp ? (
+          <div className="flex flex-col gap-3">
+            <div className="text-caption text-[var(--text-secondary)]">
+              通过 CMDB 只读契约选择目标虚拟机（支持按标签或业务域过滤），指定 SSH 托管凭据下发执行
             </div>
+            <Form layout="vertical">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-x-3">
+                <Form.Item label="目标安装版本">
+                  <Select
+                    value={deployVersion}
+                    onChange={setDeployVersion}
+                    options={deployTargetComp.availableVersions.map((v) => ({
+                      label: v,
+                      value: v,
+                    }))}
+                  />
+                </Form.Item>
+                <Form.Item label="目标业务域">
+                  <Select
+                    value={deployDomain}
+                    onChange={setDeployDomain}
+                    options={['订单中心', '会员中心', '商品中心'].map((d) => ({
+                      label: d,
+                      value: d,
+                    }))}
+                  />
+                </Form.Item>
+                <Form.Item label="目标环境">
+                  <Select
+                    value={deployEnv}
+                    onChange={setDeployEnv}
+                    options={[
+                      '生产环境 (prod)',
+                      '预发环境 (staging)',
+                      '测试环境 (test)',
+                    ].map((e) => ({ label: e, value: e }))}
+                  />
+                </Form.Item>
+                <Form.Item label="执行托管凭据">
+                  <Select
+                    value={deployCred}
+                    onChange={setDeployCred}
+                    options={credentials.map((c) => ({
+                      label: `${c.name} (${c.username})`,
+                      value: c.name,
+                    }))}
+                  />
+                </Form.Item>
+              </div>
 
-            <label className="form-field m-0">
-              <span>主机执行与滚动策略</span>
-              <select
-                value={deployStrategy}
-                onChange={(e) => setDeployStrategy(e.target.value)}
-              >
-                <option value="单节点滚动下发 (1 台/批 · 探针通过后继续)">
-                  单节点滚动下发（1 台/批 · 健康探针通过后继续，失败自动阻断）
-                </option>
-                <option value="单机先行验证 (仅先下发首台主机观察)">
-                  单机先行验证（仅先下发首台主机验证）
-                </option>
-                <option value="全量并发快速安装 (适合基础组件批量初始化)">
-                  全量并发快速安装（适合基础组件批量初始化）
-                </option>
-              </select>
-            </label>
+              <Form.Item label="主机执行与滚动策略">
+                <Select
+                  value={deployStrategy}
+                  onChange={setDeployStrategy}
+                  options={[
+                    {
+                      label: '单节点滚动下发（1 台/批 · 健康探针通过后继续，失败自动阻断）',
+                      value: '单节点滚动下发 (1 台/批 · 探针通过后继续)',
+                    },
+                    {
+                      label: '单机先行验证（仅先下发首台主机验证）',
+                      value: '单机先行验证 (仅先下发首台主机观察)',
+                    },
+                    {
+                      label: '全量并发快速安装（适合基础组件批量初始化）',
+                      value: '全量并发快速安装 (适合基础组件批量初始化)',
+                    },
+                  ]}
+                />
+              </Form.Item>
+            </Form>
 
             <div>
               <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-                <strong className="text-[13px]">
+                <span className="font-medium text-body-sm">
                   选择目标 CMDB 虚拟机（已选 {chosenIps.length} 台）
-                </strong>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                </span>
+                <Space size={6} wrap>
+                  <Button
+                    size="small"
                     onClick={() => setChosenIps(hosts.map((h) => h.ip))}
                   >
                     全选主机 ({hosts.length})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  </Button>
+                  <Button
+                    size="small"
                     onClick={() =>
                       setChosenIps(
                         hosts
@@ -550,15 +600,14 @@ const ComponentCatalogPage: React.FC<{
                     }
                   >
                     标签筛选: rocky-9
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  </Button>
+                  <Button
+                    size="small"
                     onClick={() => selectByBatchScope('domainAll')}
                   >
                     业务域: {deployDomain}
-                  </button>
-                </div>
+                  </Button>
+                </Space>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[240px] overflow-y-auto p-1">
@@ -568,17 +617,24 @@ const ComponentCatalogPage: React.FC<{
                     deployTargetComp.name,
                   );
                   return (
-                    <label
+                    <div
                       key={h.ip}
-                      className={`p-2.5 rounded-lg border flex items-center gap-2.5 cursor-pointer select-none ${
+                      onClick={() =>
+                        setChosenIps((prev) =>
+                          prev.includes(h.ip)
+                            ? prev.filter((x) => x !== h.ip)
+                            : [...prev, h.ip],
+                        )
+                      }
+                      className={`p-2.5 rounded-[var(--radius-lg)] border flex items-center gap-2.5 cursor-pointer select-none ${
                         checked
-                          ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
-                          : 'border-[var(--border)] bg-[var(--surface)]'
+                          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-muted)]'
+                          : 'border-[var(--panel-border)] bg-[var(--panel-bg)]'
                       }`}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={checked}
+                        onClick={(e) => e.stopPropagation()}
                         onChange={() =>
                           setChosenIps((prev) =>
                             prev.includes(h.ip)
@@ -586,30 +642,29 @@ const ComponentCatalogPage: React.FC<{
                               : [...prev, h.ip],
                           )
                         }
-                        className="w-4 h-4 accent-[var(--primary)]"
                       />
-                      <Server size={14} className="text-[var(--primary)] shrink-0" />
+                      <IconDesktop className="text-[var(--brand-primary)] shrink-0" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <strong className="text-[13px] mono truncate">
+                          <span className="font-medium text-body-sm mono truncate">
                             {h.name}
-                          </strong>
-                          <span className="text-[11px] text-[var(--text-muted)]">
-                            {alreadyInstalled ? '已装可升级' : '待新装'}
                           </span>
+                          <Tag size="small" color={alreadyInstalled ? 'arcoblue' : 'gray'}>
+                            {alreadyInstalled ? '已装可升级' : '待新装'}
+                          </Tag>
                         </div>
-                        <small className="block text-[12px] mono text-[var(--text-muted)] truncate">
+                        <span className="block text-caption mono text-[var(--text-tertiary)] truncate">
                           {h.ip} · {h.os} · {h.domain}
-                        </small>
+                        </span>
                       </div>
-                    </label>
+                    </div>
                   );
                 })}
               </div>
             </div>
           </div>
-        )}
-      </LegacyAppModal>
+        ) : null}
+      </AppModal>
 
       <ResourceFormModal
         visible={createOpen}
@@ -661,6 +716,7 @@ const ComponentCatalogPage: React.FC<{
           onToast(`已登记软件组件「${created.displayName}」`, `${created.name}:${created.version}`);
         }}
       />
+
       <ResourceFormModal
         visible={editCompTarget !== null}
         title={`编辑软件组件 · ${editCompTarget?.displayName ?? ''}`}
@@ -717,20 +773,17 @@ const ComponentCatalogPage: React.FC<{
         }}
       />
 
-      <LegacyAppModal
+      <AppModal
         visible={deleteCompTarget !== null}
         size="sm"
         title="确认删除软件组件"
-        subtitle={deleteCompTarget ? `即将从组件目录移除「${deleteCompTarget.displayName}」` : ''}
         onCancel={() => setDeleteCompTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setDeleteCompTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
+          <Space>
+            <Button onClick={() => setDeleteCompTarget(null)}>取消</Button>
+            <Button
+              type="primary"
+              status="danger"
               onClick={() => {
                 if (!deleteCompTarget) return;
                 removeSoftwareComponent(deleteCompTarget.id);
@@ -739,15 +792,22 @@ const ComponentCatalogPage: React.FC<{
               }}
             >
               确认删除
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <p className="text-[14px] text-[var(--text-secondary)] m-0">
-          删除软件组件目录项仅下架新部署任务入口，不影响已在宿主机上安装运行的既有进程。
-        </p>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+        <div className="flex flex-col gap-2">
+          {deleteCompTarget ? (
+            <p className="m-0 font-medium text-[var(--text-primary)]">
+              即将从组件目录移除「{deleteCompTarget.displayName}」
+            </p>
+          ) : null}
+          <p className="m-0 text-[var(--text-secondary)]">
+            删除软件组件目录项仅下架新部署任务入口，不影响已在宿主机上安装运行的既有进程。
+          </p>
+        </div>
+      </AppModal>
+    </PageContainer>
   );
 };
 

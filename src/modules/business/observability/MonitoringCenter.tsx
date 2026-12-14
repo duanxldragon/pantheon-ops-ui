@@ -1,19 +1,31 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  AlertTriangle,
-  Cpu,
-  HardDrive,
-  Layers,
-  Package,
-  Play,
-  Server,
-} from 'lucide-react';
+  Button,
+  Card,
+  Input,
+  Radio,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacySideRailPanel,
+  IconApps,
+  IconDashboard,
+  IconDesktop,
+  IconExclamationCircle,
+  IconPlayArrow,
+  IconSearch,
+  IconStorage,
+  IconThunderbolt,
+} from '@arco-design/web-react/icon';
+import {
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SideRailPanel,
+  Sparkline,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -23,6 +35,11 @@ import {
   StatusBadge,
   useOpsWorkflow,
 } from '../shared';
+
+interface InstalledCompRow {
+  name: string;
+  role: string;
+}
 
 export const MonitoringOverview: React.FC<{
   fixedMode?: 'host' | 'service';
@@ -42,8 +59,7 @@ export const MonitoringOverview: React.FC<{
   const [windowLabel, setWindowLabel] = useState('最近 30 分钟');
   const [pinModalOpen, setPinModalOpen] = useState(false);
 
-  const selectedHost =
-    hosts.find((h) => h.ip === observabilityFocus.hostIp) ?? hosts[0];
+  const selectedHost = hosts.find((h) => h.ip === observabilityFocus.hostIp) ?? hosts[0];
 
   const availableServices = useMemo(() => {
     const names = new Set(['order-api', 'payment-service', 'inventory-service']);
@@ -75,8 +91,60 @@ export const MonitoringOverview: React.FC<{
 
   const effectiveMode = fixedMode;
 
+  const installedCompRows: InstalledCompRow[] = useMemo(
+    () =>
+      (selectedHost?.installedComponents ?? []).map((comp) => ({
+        name: comp,
+        role:
+          comp === 'otel-obs-agent'
+            ? 'Node Exporter :9100 + Promtail :9080'
+            : 'systemd 守护运行中',
+      })),
+    [selectedHost?.installedComponents],
+  );
+
+  const installedCompColumns: ColumnProps<InstalledCompRow>[] = [
+    {
+      title: '已装组件 / 进程',
+      dataIndex: 'name',
+      width: 196,
+      ellipsis: true,
+      render: (comp: string) => (
+        <Tooltip content={comp}>
+          <span className="inline-flex items-center gap-1.5 mono font-medium text-[var(--text-primary)] max-w-full truncate">
+            {comp.includes('agent') ? (
+              <IconDashboard style={{ color: 'var(--brand-primary)' }} />
+            ) : comp.includes('mysql') || comp.includes('redis') ? (
+              <IconStorage style={{ color: 'var(--brand-primary)' }} />
+            ) : (
+              <IconThunderbolt style={{ color: 'var(--brand-primary)' }} />
+            )}
+            <span className="truncate">{comp}</span>
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '角色',
+      dataIndex: 'role',
+      width: 220,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate text-caption text-[var(--text-secondary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '探针状态',
+      width: 128,
+      fixed: 'right',
+      render: () => <StatusBadge tone="ok">UP · 采集中</StatusBadge>,
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={
           effectiveMode === 'host'
@@ -94,121 +162,110 @@ export const MonitoringOverview: React.FC<{
             : '聚焦业务服务可用性、吞吐量 (RPM)、P95 响应延迟与错误率 (RED 信号)，叠加部署变更标记'
         }
         extra={
-          <div className="head-buttons">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => onView('obsTargets')}
-            >
-              <Server size={14} />
-              <span>
-                采集覆盖 ({hosts.filter((h) => h.monitoringStatus === '采集中').length}/
-                {hosts.length})
-              </span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+          <Space size={8} wrap>
+            <Button icon={<IconDesktop />} onClick={() => onView('obsTargets')}>
+              采集覆盖 ({hosts.filter((h) => h.monitoringStatus === '采集中').length}/
+              {hosts.length})
+            </Button>
+            <Button
+              type="primary"
+              icon={<IconDashboard />}
               onClick={() => onView('metrics')}
             >
-              <Activity size={14} />
-              <span>PromQL 指标查询</span>
-            </button>
-          </div>
+              PromQL 指标查询
+            </Button>
+          </Space>
         }
       />
 
-      {/* Clean single-purpose target & time window filter bar (no multi-tab switcher!) */}
-      <div className="panel p-3 mb-3.5 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="text-[13px] font-medium text-[var(--text-secondary)]">
-            {effectiveMode === 'host' ? '监控目标主机：' : '观测目标服务：'}
-          </span>
-          {effectiveMode === 'host' ? (
-            <select
-              className="filter-select mono"
-              value={selectedHost?.ip ?? ''}
-              onChange={(e) => {
-                const h = hosts.find((x) => x.ip === e.target.value);
-                if (h) {
+      <Card className="page-panel">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="text-body-sm font-medium text-[var(--text-secondary)]">
+              {effectiveMode === 'host' ? '监控目标主机：' : '观测目标服务：'}
+            </span>
+            {effectiveMode === 'host' ? (
+              <Select
+                style={{ width: 340 }}
+                value={selectedHost?.ip ?? ''}
+                aria-label="选择监控目标主机"
+                onChange={(val) => {
+                  const h = hosts.find((x) => x.ip === val);
+                  if (h) {
+                    setObservabilityFocus((prev) => ({
+                      ...prev,
+                      mode: 'host',
+                      hostIp: h.ip,
+                      domain: h.domain,
+                    }));
+                  }
+                }}
+                options={hosts.map((h) => ({
+                  label: `${h.name} (${h.ip}) · ${h.domain} [${h.monitoringStatus ?? '未装采集器'}]`,
+                  value: h.ip,
+                }))}
+              />
+            ) : (
+              <Select
+                style={{ width: 260 }}
+                value={observabilityFocus.serviceName}
+                aria-label="选择观测目标服务"
+                onChange={(val) =>
                   setObservabilityFocus((prev) => ({
                     ...prev,
-                    mode: 'host',
-                    hostIp: h.ip,
-                    domain: h.domain,
-                  }));
+                    mode: 'service',
+                    serviceName: val,
+                  }))
                 }
-              }}
-              aria-label="选择监控目标主机"
-            >
-              {hosts.map((h) => (
-                <option key={h.ip} value={h.ip}>
-                  {h.name} ({h.ip}) · {h.domain} [{h.monitoringStatus ?? '未装采集器'}]
-                </option>
-              ))}
-            </select>
-          ) : (
-            <select
-              className="filter-select mono"
-              value={observabilityFocus.serviceName}
-              onChange={(e) =>
-                setObservabilityFocus((prev) => ({
-                  ...prev,
-                  mode: 'service',
-                  serviceName: e.target.value,
-                }))
-              }
-              aria-label="选择观测目标服务"
-            >
-              {availableServices.map((svc) => (
-                <option key={svc} value={svc}>
-                  {svc} (prod)
-                </option>
-              ))}
-            </select>
-          )}
+                options={availableServices.map((svc) => ({
+                  label: `${svc} (prod)`,
+                  value: svc,
+                }))}
+              />
+            )}
+          </div>
 
-          <select
-            className="filter-select"
+          <Radio.Group
+            type="button"
             value={windowLabel}
-            onChange={(e) => setWindowLabel(e.target.value)}
             aria-label="选择观测时间窗"
-          >
-            <option value="最近 15 分钟">最近 15 分钟</option>
-            <option value="最近 30 分钟">最近 30 分钟</option>
-            <option value="最近 2 小时">最近 2 小时</option>
-          </select>
+            onChange={(val) => setWindowLabel(String(val))}
+            options={['最近 15 分钟', '最近 30 分钟', '最近 2 小时']}
+          />
         </div>
-      </div>
+      </Card>
 
       {effectiveMode === 'host' && selectedHost ? (
         <>
           {selectedHost.monitoringStatus === '未装采集器' && (
-            <div className="panel p-4 mb-4 border-[#fedf89] bg-[#fffaeb] flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-start gap-2.5 text-[#b54708]">
-                <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+            <div className="p-4 rounded-[var(--radius-lg)] border border-[var(--panel-border)] bg-[var(--color-warning-bg)] flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-start gap-2.5">
+                <IconExclamationCircle
+                  className="shrink-0 mt-0.5"
+                  style={{ color: 'var(--color-warning)' }}
+                />
                 <div>
-                  <strong>
+                  <span className="block font-medium text-[var(--text-primary)]">
                     主机 {selectedHost.name} ({selectedHost.ip}) 尚未安装可观测采集套件
-                  </strong>
-                  <p className="m-0 mt-0.5 text-[13px]">
-                    新导入的 CMDB 主机需安装 `otel-obs-agent` (Node Exporter + Promtail + OTel) 后才可采集实时时序指标与日志。
+                  </span>
+                  <p className="m-0 mt-0.5 text-body-sm text-[var(--text-secondary)]">
+                    新导入的 CMDB 主机需安装 otel-obs-agent (Node Exporter + Promtail + OTel)
+                    后才可采集实时时序指标与日志。
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
+              <Space size={8} wrap>
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<IconApps />}
                   onClick={() => {
                     deployComponentToHosts({
                       componentId: 'comp-obs-agent',
                       version: 'v2.6.0',
                       targetIps: [selectedHost.ip],
                       domain:
-                        selectedHost.domain === '未关联'
-                          ? '订单中心'
-                          : selectedHost.domain,
+                        selectedHost.domain === '未关联' ? '订单中心' : selectedHost.domain,
                       env: '生产环境 (prod)',
                       strategy: '单机快速安装采集器',
                       credentialName: selectedHost.credentialName,
@@ -219,20 +276,18 @@ export const MonitoringOverview: React.FC<{
                     );
                   }}
                 >
-                  <Package size={13} />
-                  <span>立即一键安装采集器并开启监控</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                  立即一键安装采集器并开启监控
+                </Button>
+                <Button
+                  size="small"
                   onClick={() => {
                     setWorkflowTargetIps([selectedHost.ip]);
                     onView('components');
                   }}
                 >
                   去组件商店分批安装
-                </button>
-              </div>
+                </Button>
+              </Space>
             </div>
           )}
 
@@ -265,176 +320,160 @@ export const MonitoringOverview: React.FC<{
             ]}
           />
 
-          <div className="dashboard-grid">
-            <section className="panel">
-              <div className="card-head">
-                <div className="card-head-title">
-                  <strong>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+            <Card
+              className="page-panel"
+              title={
+                <div>
+                  <span className="block font-medium text-[var(--text-primary)]">
                     主机 CPU / 内存 / 磁盘 IO 时序曲线 · {selectedHost.name} ({selectedHost.ip})
-                  </strong>
-                  <small>{windowLabel} · Prometheus 15s 粒度抓取</small>
+                  </span>
+                  <span className="block text-caption font-normal text-[var(--text-secondary)]">
+                    {windowLabel} · Prometheus 15s 粒度抓取
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onView('metrics')}
-                >
+              }
+              extra={
+                <Button size="small" onClick={() => onView('metrics')}>
                   在 PromQL 中打开
-                </button>
+                </Button>
+              }
+            >
+              <div className="flex items-center gap-4 text-caption text-[var(--text-secondary)] mb-3 flex-wrap">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: 'var(--brand-primary)' }}
+                  />
+                  CPU 使用率 ({selectedHost.cpuPct}%)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: 'var(--color-success)' }}
+                  />
+                  内存使用率 ({selectedHost.memPct}%)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: 'var(--color-error)' }}
+                  />
+                  磁盘使用率 ({selectedHost.diskPct}%)
+                </span>
               </div>
-              <div className="p-4">
-                <div className="flex items-center gap-4 text-[12px] text-[var(--text-secondary)] mb-2">
-                  <span>
-                    <i className="legend-dot run" />
-                    CPU 使用率 ({selectedHost.cpuPct}%)
-                  </span>
-                  <span>
-                    <i className="legend-dot ok" />
-                    内存使用率 ({selectedHost.memPct}%)
-                  </span>
-                  <span>
-                    <i className="legend-dot fail" />
-                    磁盘使用率 ({selectedHost.diskPct}%)
-                  </span>
-                </div>
-                <svg viewBox="0 0 700 210" className="w-full h-52">
-                  <path
-                    d="M40 30H680M40 80H680M40 130H680M40 180H680"
-                    stroke="#edf1f6"
-                    strokeWidth="1"
-                  />
-                  {/* CPU curve */}
-                  <path
-                    d="M40 148 C120 142 180 136 250 140 S360 125 430 128 S530 118 680 122"
-                    fill="none"
-                    stroke="#155eef"
-                    strokeWidth="2.5"
-                  />
-                  {/* Memory curve */}
-                  <path
-                    d="M40 118 C140 116 240 114 350 110 S490 106 680 104"
-                    fill="none"
-                    stroke="#16a34a"
-                    strokeWidth="2.5"
-                  />
-                  {/* Disk curve */}
-                  <path
-                    d={
-                      selectedHost.diskPct >= 85
-                        ? 'M40 52 C220 50 420 46 680 42'
-                        : 'M40 162 C220 160 420 158 680 156'
-                    }
-                    fill="none"
-                    stroke="#d92d20"
-                    strokeWidth="2"
-                    strokeDasharray="4 3"
-                  />
-                  {latestDeployJob && (
-                    <>
-                      <line
-                        x1="540"
-                        y1="18"
-                        x2="540"
-                        y2="180"
-                        stroke="#155eef"
-                        strokeDasharray="4 4"
-                        strokeWidth="1.5"
-                      />
-                      <text x="546" y="32" fill="#155eef" fontSize="11.5" fontWeight="600">
-                        部署 #{latestDeployJob.id} ({latestDeployJob.service})
-                      </text>
-                    </>
-                  )}
-                </svg>
-              </div>
-            </section>
+              <svg viewBox="0 0 700 210" className="w-full h-52">
+                <path
+                  d="M40 30H680M40 80H680M40 130H680M40 180H680"
+                  stroke="var(--panel-border)"
+                  strokeWidth="1"
+                />
+                <path
+                  d="M40 148 C120 142 180 136 250 140 S360 125 430 128 S530 118 680 122"
+                  fill="none"
+                  stroke="var(--brand-primary)"
+                  strokeWidth="2.5"
+                />
+                <path
+                  d="M40 118 C140 116 240 114 350 110 S490 106 680 104"
+                  fill="none"
+                  stroke="var(--color-success)"
+                  strokeWidth="2.5"
+                />
+                <path
+                  d={
+                    selectedHost.diskPct >= 85
+                      ? 'M40 52 C220 50 420 46 680 42'
+                      : 'M40 162 C220 160 420 158 680 156'
+                  }
+                  fill="none"
+                  stroke="var(--color-error)"
+                  strokeWidth="2"
+                  strokeDasharray="4 3"
+                />
+                {latestDeployJob && (
+                  <>
+                    <line
+                      x1="540"
+                      y1="18"
+                      x2="540"
+                      y2="180"
+                      stroke="var(--brand-primary)"
+                      strokeDasharray="4 4"
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x="546"
+                      y="32"
+                      fill="var(--brand-primary)"
+                      fontSize="12"
+                      fontWeight="600"
+                    >
+                      部署 #{latestDeployJob.id} ({latestDeployJob.service})
+                    </text>
+                  </>
+                )}
+              </svg>
+            </Card>
 
-            <section className="panel">
-              <div className="card-head">
-                <div className="card-head-title">
-                  <strong>节点已安装组件与 Exporter 探针</strong>
-                  <small>归属：{selectedHost.domain} · {selectedHost.batchGroup ?? '未分批'}</small>
+            <Card
+              className="page-panel"
+              title={
+                <div>
+                  <span className="block font-medium text-[var(--text-primary)]">
+                    节点已安装组件与 Exporter 探针
+                  </span>
+                  <span className="block text-caption font-normal text-[var(--text-secondary)]">
+                    归属：{selectedHost.domain} · {selectedHost.batchGroup ?? '未分批'}
+                  </span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+              }
+              extra={
+                <Space size={6} wrap>
+                  <Button
+                    size="small"
+                    icon={<IconApps />}
                     onClick={() => {
                       setWorkflowTargetIps([selectedHost.ip]);
                       onView('components');
                     }}
                   >
-                    <Package size={12} />
-                    <span>追加部署组件</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => onView('logs')}
-                  >
+                    追加部署组件
+                  </Button>
+                  <Button size="small" onClick={() => onView('logs')}>
                     查看节点日志
-                  </button>
-                </div>
-              </div>
-              {(selectedHost.installedComponents ?? []).length === 0 ? (
-                <div className="p-6 text-center text-[13px] text-[var(--text-muted)]">
-                  该主机尚未部署任何软件组件，请点击右上角「追加部署组件」下发。
-                </div>
-              ) : (
-                <LegacyAppTable>
-                  <thead>
-                    <tr>
-                      <th>已装组件 / 进程</th>
-                      <th>角色</th>
-                      <th>探针状态</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(selectedHost.installedComponents ?? []).map((comp) => (
-                      <tr key={comp}>
-                        <td className="mono font-semibold">
-                          {comp.includes('agent') ? (
-                            <Activity size={13} className="inline mr-1.5 text-[var(--primary)]" />
-                          ) : comp.includes('mysql') || comp.includes('redis') ? (
-                            <HardDrive size={13} className="inline mr-1.5 text-[var(--primary)]" />
-                          ) : (
-                            <Cpu size={13} className="inline mr-1.5 text-[var(--primary)]" />
-                          )}
-                          {comp}
-                        </td>
-                        <td className="text-[12px] text-[var(--text-secondary)]">
-                          {comp === 'otel-obs-agent'
-                            ? 'Node Exporter :9100 + Promtail :9080'
-                            : 'systemd 守护运行中'}
-                        </td>
-                        <td>
-                          <StatusBadge tone="ok">UP · 采集中</StatusBadge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </LegacyAppTable>
-              )}
-              <div className="p-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-[12px]">
-                <span className="text-[var(--text-muted)]">
+                  </Button>
+                </Space>
+              }
+            >
+              <AppTable<InstalledCompRow>
+                rowKey="name"
+                columns={installedCompColumns}
+                data={installedCompRows}
+                pagination={false}
+                emptyText="该主机尚未部署任何软件组件，请点击右上角「追加部署组件」下发。"
+                scroll={{ x: 'max-content' }}
+              />
+              <div className="pt-3 mt-3 border-t border-[var(--panel-border)] flex items-center justify-between gap-2 flex-wrap text-caption">
+                <span className="text-[var(--text-secondary)]">
                   承载业务服务实例：
                   {selectedHost.boundServices.length > 0
                     ? selectedHost.boundServices.join(', ')
                     : '暂无'}
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
+                <Button
+                  type="text"
+                  size="mini"
+                  icon={<IconPlayArrow />}
                   onClick={() => {
                     setWorkflowTargetIps([selectedHost.ip]);
                     onView('adhoc');
                   }}
                 >
-                  <Play size={12} />
-                  <span>对该机执行快速诊断命令</span>
-                </button>
+                  对该机执行快速诊断命令
+                </Button>
               </div>
-            </section>
+            </Card>
           </div>
         </>
       ) : (
@@ -467,94 +506,109 @@ export const MonitoringOverview: React.FC<{
             ]}
           />
 
-          <div className="dashboard-grid">
-            <section className="panel">
-              <div className="card-head">
-                <div className="card-head-title">
-                  <strong>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+            <Card
+              className="page-panel"
+              title={
+                <div>
+                  <span className="block font-medium text-[var(--text-primary)]">
                     {observabilityFocus.serviceName} 请求与错误率趋势（{windowLabel}）
-                  </strong>
-                  <small>部署任务变更事件已叠加在时间轴</small>
+                  </span>
+                  <span className="block text-caption font-normal text-[var(--text-secondary)]">
+                    部署任务变更事件已叠加在时间轴
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setPinModalOpen(true)}
-                >
+              }
+              extra={
+                <Button size="small" onClick={() => setPinModalOpen(true)}>
                   固定到值班大盘
-                </button>
+                </Button>
+              }
+            >
+              <div className="flex items-center gap-4 text-caption text-[var(--text-secondary)] mb-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: 'var(--brand-primary)' }}
+                  />
+                  请求速率
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: 'var(--color-error)' }}
+                  />
+                  错误率
+                </span>
               </div>
-              <div className="p-4">
-                <div className="flex items-center gap-4 text-[12px] text-[var(--text-secondary)] mb-2">
-                  <span>
-                    <i className="legend-dot run" />
-                    请求速率
-                  </span>
-                  <span>
-                    <i className="legend-dot fail" />
-                    错误率
-                  </span>
-                </div>
-                <svg viewBox="0 0 700 210" className="w-full h-52">
-                  <path
-                    d="M40 30H680M40 80H680M40 130H680M40 180H680"
-                    stroke="#edf1f6"
-                    strokeWidth="1"
-                  />
-                  <path
-                    d="M40 155 C110 140 140 150 200 132 S290 140 350 120 S420 110 470 102 S530 80 570 78 S630 88 680 65 L680 180 L40 180Z"
-                    fill="rgba(21,94,239,0.08)"
-                  />
-                  <path
-                    d="M40 155 C110 140 140 150 200 132 S290 140 350 120 S420 110 470 102 S530 80 570 78 S630 88 680 65"
-                    fill="none"
-                    stroke="#155eef"
-                    strokeWidth="2.5"
-                  />
-                  <path
-                    d={
-                      svcMetrics.bad
-                        ? 'M40 168 C190 167 310 170 430 164 S495 158 530 110 S570 42 610 58 S650 62 680 70'
-                        : 'M40 174 C220 173 420 174 680 173'
-                    }
-                    fill="none"
-                    stroke="#d92d20"
-                    strokeWidth="2.5"
-                  />
-                  <line
-                    x1="505"
-                    y1="18"
-                    x2="505"
-                    y2="180"
-                    stroke="#d97706"
-                    strokeDasharray="4 4"
-                    strokeWidth="1.5"
-                  />
-                  <text x="512" y="30" fill="#b54708" fontSize="12" fontWeight="600">
-                    {latestDeployJob
-                      ? `#${latestDeployJob.id} ${latestDeployJob.targetVer}`
-                      : '发布 v2.7.1'}
-                  </text>
-                </svg>
-              </div>
-            </section>
-
-            <section className="panel">
-              <div className="card-head">
-                <div className="card-head-title">
-                  <strong>多维信号关联（Metrics · Logs · Traces · Deploy）</strong>
-                  <small>同一观测时间窗内自动对齐</small>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onView('topology')}
+              <svg viewBox="0 0 700 210" className="w-full h-52">
+                <path
+                  d="M40 30H680M40 80H680M40 130H680M40 180H680"
+                  stroke="var(--panel-border)"
+                  strokeWidth="1"
+                />
+                <path
+                  d="M40 155 C110 140 140 150 200 132 S290 140 350 120 S420 110 470 102 S530 80 570 78 S630 88 680 65 L680 180 L40 180Z"
+                  fill="var(--brand-primary-muted)"
+                />
+                <path
+                  d="M40 155 C110 140 140 150 200 132 S290 140 350 120 S420 110 470 102 S530 80 570 78 S630 88 680 65"
+                  fill="none"
+                  stroke="var(--brand-primary)"
+                  strokeWidth="2.5"
+                />
+                <path
+                  d={
+                    svcMetrics.bad
+                      ? 'M40 168 C190 167 310 170 430 164 S495 158 530 110 S570 42 610 58 S650 62 680 70'
+                      : 'M40 174 C220 173 420 174 680 173'
+                  }
+                  fill="none"
+                  stroke="var(--color-error)"
+                  strokeWidth="2.5"
+                />
+                <line
+                  x1="505"
+                  y1="18"
+                  x2="505"
+                  y2="180"
+                  stroke="var(--color-warning)"
+                  strokeDasharray="4 4"
+                  strokeWidth="1.5"
+                />
+                <text
+                  x="512"
+                  y="30"
+                  fill="var(--color-warning)"
+                  fontSize="12"
+                  fontWeight="600"
                 >
-                  <Layers size={13} />
-                  <span>服务拓扑</span>
-                </button>
-              </div>
-              <div className="divide-y divide-[var(--border-subtle)]">
+                  {latestDeployJob
+                    ? `#${latestDeployJob.id} ${latestDeployJob.targetVer}`
+                    : '发布 v2.7.1'}
+                </text>
+              </svg>
+            </Card>
+
+            <Card
+              className="page-panel"
+              title={
+                <div>
+                  <span className="block font-medium text-[var(--text-primary)]">
+                    多维信号关联（Metrics · Logs · Traces · Deploy）
+                  </span>
+                  <span className="block text-caption font-normal text-[var(--text-secondary)]">
+                    同一观测时间窗内自动对齐
+                  </span>
+                </div>
+              }
+              extra={
+                <Button size="small" icon={<IconApps />} onClick={() => onView('topology')}>
+                  服务拓扑
+                </Button>
+              }
+            >
+              <div className="divide-y divide-[var(--panel-border)]">
                 {[
                   {
                     tag: '部署',
@@ -564,6 +618,8 @@ export const MonitoringOverview: React.FC<{
                     meta: latestDeployJob?.createdAt ?? '14:20',
                     tone: 'run' as const,
                     view: 'execution' as View,
+                    trend: [24, 25, 24, 38, 42, 40],
+                    color: 'var(--brand-primary)',
                   },
                   {
                     tag: '告警',
@@ -571,6 +627,8 @@ export const MonitoringOverview: React.FC<{
                     meta: '活跃中',
                     tone: 'danger' as const,
                     view: 'alerts' as View,
+                    trend: [4, 5, 6, 18, 26, 22],
+                    color: 'var(--color-error)',
                   },
                   {
                     tag: '日志',
@@ -578,6 +636,8 @@ export const MonitoringOverview: React.FC<{
                     meta: 'Loki 实时',
                     tone: 'warn' as const,
                     view: 'logs' as View,
+                    trend: [12, 18, 35, 62, 88, 58],
+                    color: 'var(--color-warning)',
                   },
                   {
                     tag: '链路',
@@ -585,21 +645,41 @@ export const MonitoringOverview: React.FC<{
                     meta: 'Tempo 实时',
                     tone: 'ok' as const,
                     view: 'traces' as View,
+                    trend: [38, 42, 40, 39, 37, 38],
+                    color: 'var(--color-success)',
                   },
                 ].map((row) => (
-                  <button
-                    type="button"
+                  <div
+                    role="button"
+                    tabIndex={0}
                     key={row.tag}
-                    className="w-full p-3.5 flex items-center gap-3 text-left hover:bg-[var(--surface-subtle)] border-0 bg-[var(--surface)] cursor-pointer"
                     onClick={() => onView(row.view)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onView(row.view);
+                      }
+                    }}
+                    className="py-3 px-2 flex items-center gap-3 text-left hover:bg-[var(--panel-muted)] rounded-[var(--radius-sm)] cursor-pointer transition-colors"
                   >
                     <StatusBadge tone={row.tone}>{row.tag}</StatusBadge>
-                    <strong className="flex-1 text-[13px] truncate">{row.title}</strong>
-                    <span className="text-[12px] text-[var(--text-secondary)] tabular">{row.meta}</span>
-                  </button>
+                    <span className="flex-1 text-body-sm font-medium text-[var(--text-primary)] truncate">
+                      {row.title}
+                    </span>
+                    <Sparkline
+                      data={row.trend}
+                      width={60}
+                      height={22}
+                      color={row.color}
+                      area
+                    />
+                    <span className="text-caption text-[var(--text-secondary)] tabular shrink-0">
+                      {row.meta}
+                    </span>
+                  </div>
                 ))}
               </div>
-            </section>
+            </Card>
           </div>
         </>
       )}
@@ -637,7 +717,7 @@ export const MonitoringOverview: React.FC<{
           onToast(`已固定至「${vals.dashboard}」`, `${vals.panelTitle} · 刷新周期 ${vals.refresh}`);
         }}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 
@@ -646,8 +726,7 @@ export const MonitoringCenter: React.FC<{
   onToast: (title: string, desc: string) => void;
 }> = ({ onView, onToast }) => {
   const { hosts, observabilityFocus } = useOpsWorkflow();
-  const focusHost =
-    hosts.find((h) => h.ip === observabilityFocus.hostIp) ?? hosts[0];
+  const focusHost = hosts.find((h) => h.ip === observabilityFocus.hostIp) ?? hosts[0];
 
   const presets = useMemo(
     () => [
@@ -679,121 +758,138 @@ export const MonitoringCenter: React.FC<{
   });
   const [saveQueryOpen, setSaveQueryOpen] = useState(false);
 
+  const seriesItems = [
+    {
+      key: 'Series A',
+      title: `${focusHost?.name ?? 'ops-prod-01'} (${focusHost?.ip ?? '10.24.6.21'})`,
+      val: `${focusHost?.cpuPct ?? 42}%`,
+      color: 'var(--brand-primary)',
+      trend: [38, 41, 39, 43, 44, focusHost?.cpuPct ?? 42],
+    },
+    {
+      key: 'Series B',
+      title: '内存使用水位',
+      val: `${focusHost?.memPct ?? 58}%`,
+      color: 'var(--color-success)',
+      trend: [54, 55, 56, 57, 58, focusHost?.memPct ?? 58],
+    },
+    {
+      key: 'Series C',
+      title: '数据盘 /data 水位',
+      val: `${focusHost?.diskPct ?? 44}%`,
+      color: 'var(--color-error)',
+      trend: [42, 42, 43, 43, 44, focusHost?.diskPct ?? 44],
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="可观测中心 / 指标查询 (PromQL)"
         title="基础设施主机与微服务指标探索"
         description="自动关联 CMDB 主机 Node Exporter 端点与服务指标模板，支持多序列叠加对比与一键转存告警规则"
         extra={
-          <div className="head-buttons">
-            {onView && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => onView('observability')}
-              >
-                返回联合概览
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setSaveQueryOpen(true)}
-            >
+          <Space size={8} wrap>
+            {onView && <Button onClick={() => onView('observability')}>返回联合概览</Button>}
+            <Button type="primary" onClick={() => setSaveQueryOpen(true)}>
               保存查询模板
-            </button>
-          </div>
+            </Button>
+          </Space>
         }
       />
 
-      <div className="flex items-center gap-2 flex-wrap mb-2.5">
-        <span className="text-[12px] text-[var(--text-muted)]">快捷指标预设：</span>
-        {presets.map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setPromql(p.expr)}
+      <Card className="page-panel">
+        <div className="flex items-center gap-2 flex-wrap mb-3">
+          <span className="text-caption text-[var(--text-tertiary)]">快捷指标预设：</span>
+          {presets.map((p) => (
+            <Button key={p.label} size="small" onClick={() => setPromql(p.expr)}>
+              {p.label}
+            </Button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Tag color="arcoblue" className="mono">
+            PromQL
+          </Tag>
+          <Input
+            className="flex-1 min-w-[260px] mono"
+            value={promql}
+            onChange={(val) => setPromql(val)}
+            aria-label="PromQL 查询语句"
+            onPressEnter={() =>
+              onToast('PromQL 查询已执行', 'prod-prometheus 耗时 18ms · 返回实时时间序列')
+            }
+          />
+          <Button
+            type="primary"
+            icon={<IconSearch />}
+            onClick={() =>
+              onToast('PromQL 查询已执行', 'prod-prometheus 耗时 18ms · 返回实时时间序列')
+            }
           >
-            {p.label}
-          </button>
-        ))}
-      </div>
+            执行查询
+          </Button>
+        </div>
+      </Card>
 
-      <div className="query-bar">
-        <span className="query-bar-tag">PromQL</span>
-        <input
-          value={promql}
-          onChange={(e) => setPromql(e.target.value)}
-          aria-label="PromQL 查询语句"
-        />
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() =>
-            onToast('PromQL 查询已执行', 'prod-prometheus 耗时 18ms · 返回实时时间序列')
-          }
-        >
-          执行查询
-        </button>
-      </div>
-
-      <LegacyPageSplitLayout
-        rightRail={
-          <LegacySideRailPanel title="时间序列样本">
+      <PageSplitLayout
+        rail={
+          <SideRailPanel title="时间序列样本">
             <div className="flex flex-col gap-2">
-              {[
-                {
-                  key: 'Series A',
-                  title: `${focusHost?.name ?? 'ops-prod-01'} (${focusHost?.ip ?? '10.24.6.21'})`,
-                  val: `${focusHost?.cpuPct ?? 42}%`,
-                  color: '#155eef',
-                },
-                {
-                  key: 'Series B',
-                  title: '内存使用水位',
-                  val: `${focusHost?.memPct ?? 58}%`,
-                  color: '#16a34a',
-                },
-                {
-                  key: 'Series C',
-                  title: '数据盘 /data 水位',
-                  val: `${focusHost?.diskPct ?? 44}%`,
-                  color: '#d92d20',
-                },
-              ].map((s) => (
-                <button
-                  type="button"
-                  key={s.key}
-                  onClick={() =>
-                    setVisibleSeries((prev) => ({ ...prev, [s.key]: !prev[s.key] }))
-                  }
-                  className={`p-3 rounded-lg border text-left flex items-center gap-3 cursor-pointer ${
-                    visibleSeries[s.key]
-                      ? 'border-[var(--border)] bg-[var(--surface)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] opacity-55'
-                  }`}
-                >
-                  <span
-                    className="w-3 h-3 rounded-full shrink-0"
-                    style={{ backgroundColor: s.color }}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <strong className="block text-[13px] truncate">{s.title}</strong>
-                    <small className="text-[12px] text-[var(--text-secondary)] mono">{s.key}</small>
+              {seriesItems.map((s) => {
+                const isActive = Boolean(visibleSeries[s.key]);
+                const toggleSeries = () =>
+                  setVisibleSeries((prev) => ({ ...prev, [s.key]: !prev[s.key] }));
+                return (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    key={s.key}
+                    onClick={toggleSeries}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleSeries();
+                      }
+                    }}
+                    className={`p-3 rounded-[var(--radius-md)] border text-left flex items-center gap-2.5 cursor-pointer transition-colors ${
+                      isActive
+                        ? 'border-[var(--panel-border-strong)] bg-[var(--panel-bg)]'
+                        : 'border-[var(--panel-border)] bg-[var(--panel-muted)] opacity-55'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: s.color }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <span className="block text-body-sm font-medium text-[var(--text-primary)] truncate">
+                        {s.title}
+                      </span>
+                      <span className="block text-caption text-[var(--text-secondary)] mono">
+                        {s.key}
+                      </span>
+                    </div>
+                    <Sparkline data={s.trend} width={52} height={22} color={s.color} area />
+                    <span className="text-body-sm font-semibold mono tabular text-[var(--text-primary)] shrink-0">
+                      {s.val}
+                    </span>
                   </div>
-                  <b className="text-[13px] mono">{s.val}</b>
-                </button>
-              ))}
+                );
+              })}
             </div>
-          </LegacySideRailPanel>
+          </SideRailPanel>
         }
       >
-        <section className="col-main p-4">
-          <div className="flex items-center justify-between mb-3">
-            <strong className="text-[14px] mono truncate">{promql}</strong>
-            <span className="text-[12px] text-[var(--text-secondary)] shrink-0 ml-2">
+        <Card className="page-panel">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <Tooltip content={promql}>
+              <span className="font-medium mono text-[var(--text-primary)] truncate">
+                {promql}
+              </span>
+            </Tooltip>
+            <span className="text-caption text-[var(--text-secondary)] shrink-0">
               点击右侧序列可切换显隐
             </span>
           </div>
@@ -807,14 +903,21 @@ export const MonitoringCenter: React.FC<{
               { y: 270, label: '0%' },
             ].map((g) => (
               <g key={g.label}>
-                <line x1="48" y1={g.y} x2="720" y2={g.y} stroke="#edf1f6" strokeWidth="1" />
-                <text x="8" y={g.y + 4} fill="#667085" fontSize="11">
+                <line
+                  x1="48"
+                  y1={g.y}
+                  x2="720"
+                  y2={g.y}
+                  stroke="var(--panel-border)"
+                  strokeWidth="1"
+                />
+                <text x="8" y={g.y + 4} fill="var(--text-tertiary)" fontSize="12">
                   {g.label}
                 </text>
               </g>
             ))}
             {['14:05', '14:12', '14:20', '14:26', '14:32'].map((t, i) => (
-              <text key={t} x={60 + i * 160} y="294" fill="#667085" fontSize="11">
+              <text key={t} x={60 + i * 155} y="294" fill="var(--text-tertiary)" fontSize="12">
                 {t}
               </text>
             ))}
@@ -823,7 +926,7 @@ export const MonitoringCenter: React.FC<{
               <path
                 d="M48 186 C160 178 260 182 380 175 S490 168 580 172 S650 166 720 170"
                 fill="none"
-                stroke="#155eef"
+                stroke="var(--brand-primary)"
                 strokeWidth="2.5"
               />
             )}
@@ -831,7 +934,7 @@ export const MonitoringCenter: React.FC<{
               <path
                 d="M48 148 C200 145 360 142 480 138 S600 136 720 134"
                 fill="none"
-                stroke="#16a34a"
+                stroke="var(--color-success)"
                 strokeWidth="2.5"
               />
             )}
@@ -839,13 +942,13 @@ export const MonitoringCenter: React.FC<{
               <path
                 d="M48 218 C220 216 380 214 520 212 S640 210 720 208"
                 fill="none"
-                stroke="#d92d20"
+                stroke="var(--color-error)"
                 strokeWidth="2.2"
               />
             )}
           </svg>
-        </section>
-      </LegacyPageSplitLayout>
+        </Card>
+      </PageSplitLayout>
 
       <ResourceFormModal
         visible={saveQueryOpen}
@@ -881,6 +984,6 @@ export const MonitoringCenter: React.FC<{
           onToast(`已保存 PromQL 查询「${vals.name}」`, `归属：${vals.group}`);
         }}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };

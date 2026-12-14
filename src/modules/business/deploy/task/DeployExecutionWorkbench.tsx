@@ -1,30 +1,47 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  Download,
-  Pause,
-  Pencil,
-  Play,
-  Plus,
-  RotateCcw,
-  Server,
-  Terminal,
-  Upload,
-} from 'lucide-react';
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Dropdown,
+  Form,
+  Input,
+  Menu,
+  Progress,
+  Radio,
+  Select,
+  Space,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
+  IconArrowLeft,
+  IconArrowRight,
+  IconCodeSquare,
+  IconCopy,
+  IconDelete,
+  IconDesktop,
+  IconDown,
+  IconDownload,
+  IconEdit,
+  IconExclamationCircle,
+  IconPause,
+  IconPlayArrow,
+  IconPlus,
+  IconRefresh,
+  IconRight,
+  IconThunderbolt,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
   ExecutionStepRail,
-  LegacyPageContainer,
+  PageContainer,
   ScaledDagStage,
-  LegacySearchToolbar,
+  SearchToolbar,
+  TABLE_ACTION_COLUMN_WIDTH,
   TaskLogViewer,
   type ExecutionTargetHost,
   type LogDockTab,
@@ -239,6 +256,7 @@ const DeployExecutionWorkbench: React.FC<{
       }
     }
   }, [activeDeployJobId, tasks]);
+
   const [selectedAttempt, setSelectedAttempt] = useState<'#2' | '#1'>('#2');
   const [host2Fixed, setHost2Fixed] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -318,7 +336,11 @@ const DeployExecutionWorkbench: React.FC<{
             ip,
             status: cancelled ? 'idle' : host2Fixed ? 'ok' : 'fail',
             label: cancelled ? '已终止' : host2Fixed ? '重试成功' : '失败',
-            sub: cancelled ? '已终止' : host2Fixed ? `重试成功 · ${activeTask.targetVer}` : '失败 · install',
+            sub: cancelled
+              ? '已终止'
+              : host2Fixed
+                ? `重试成功 · ${activeTask.targetVer}`
+                : '失败 · install',
           };
         }
         return {
@@ -326,7 +348,13 @@ const DeployExecutionWorkbench: React.FC<{
           ip,
           status: cancelled || paused ? 'idle' : host2Fixed ? 'ok' : 'run',
           label: cancelled ? '已取消' : paused ? '已暂停' : host2Fixed ? '成功' : '执行中',
-          sub: cancelled ? '已取消' : paused ? '已暂停 · 62%' : host2Fixed ? `成功 · ${activeTask.targetVer}` : '执行中 · 62%',
+          sub: cancelled
+            ? '已取消'
+            : paused
+              ? '已暂停 · 62%'
+              : host2Fixed
+                ? `成功 · ${activeTask.targetVer}`
+                : '执行中 · 62%',
         };
       }
 
@@ -334,9 +362,15 @@ const DeployExecutionWorkbench: React.FC<{
         return { id: hid, ip, status: 'ok', label: '成功', sub: `成功 · ${activeTask?.targetVer}` };
       }
       if (activeStatus === '执行中') {
-        return { id: hid, ip, status: 'run', label: '执行中', sub: `滚动中 · ${activeTask?.targetVer}` };
+        return {
+          id: hid,
+          ip,
+          status: 'run',
+          label: '执行中',
+          sub: `滚动中 · ${activeTask?.targetVer}`,
+        };
       }
-        return { id: hid, ip, status: 'idle', label: activeStatus, sub: `${activeStatus} · 待触发` };
+      return { id: hid, ip, status: 'idle', label: activeStatus, sub: `${activeStatus} · 待触发` };
     });
   }, [activeTask, activeStatus, cancelled, host2Fixed, paused, cmdbHosts]);
 
@@ -360,7 +394,7 @@ const DeployExecutionWorkbench: React.FC<{
   };
 
   const openEditModal = (task: DeployTaskRecord) => {
-      setFormState({
+    setFormState({
       name: task.name,
       service: task.service,
       fromVer: task.fromVer,
@@ -451,7 +485,9 @@ const DeployExecutionWorkbench: React.FC<{
         }
       }
       onToast(
-        launchImmediately ? `已创建并启动部署任务 #${persisted.id}` : `已新建部署任务草稿 #${persisted.id}`,
+        launchImmediately
+          ? `已创建并启动部署任务 #${persisted.id}`
+          : `已新建部署任务草稿 #${persisted.id}`,
         `${created.name} · ${created.fromVer} → ${created.targetVer} (${created.hosts.length} 台主机)`,
       );
       return;
@@ -497,7 +533,10 @@ const DeployExecutionWorkbench: React.FC<{
     };
     setTasks((prev) => [cloned, ...prev]);
     setSelectedTaskId(cloned.id);
-    onToast(`已复制生成任务草稿 #${cloned.id}`, `基于 #${task.id} (${task.name}) 创建，可直接编辑后发布`);
+    onToast(
+      `已复制生成任务草稿 #${cloned.id}`,
+      `基于 #${task.id} (${task.name}) 创建，可直接编辑后发布`,
+    );
   };
 
   const handleStartDraftOrPending = () => {
@@ -507,7 +546,10 @@ const DeployExecutionWorkbench: React.FC<{
         t.id === activeTask.id ? { ...t, status: '执行中', duration: '00:12' } : t,
       ),
     );
-    onToast(`已触发部署任务 #${activeTask.id}`, `${activeTask.name} 正在向 ${activeTask.hosts.length} 台主机滚动下发`);
+    onToast(
+      `已触发部署任务 #${activeTask.id}`,
+      `${activeTask.name} 正在向 ${activeTask.hosts.length} 台主机滚动下发`,
+    );
   };
 
   const runTerminalCommand = (cmd: string) => {
@@ -517,7 +559,8 @@ const DeployExecutionWorkbench: React.FC<{
     if (trimmed.includes('8080')) {
       output = 'LISTEN 0 128 0.0.0.0:8080 users:(("java",pid=23817,fd=42))';
     } else if (trimmed.includes('systemctl')) {
-      output = '● order-api.service - Order API Service\n   Active: activating (auto-restart) since 14:21:08 CST';
+      output =
+        '● order-api.service - Order API Service\n   Active: activating (auto-restart) since 14:21:08 CST';
     } else if (trimmed.includes('kill')) {
       output = '[root@host-02] terminated PID 23817 · port 8080 released';
     }
@@ -525,10 +568,187 @@ const DeployExecutionWorkbench: React.FC<{
     setTermInput('');
   };
 
+  const navigateToTaskDetail = (task: DeployTaskRecord) => {
+    setSelectedTaskId(task.id);
+    setActiveDeployJobId(task.id);
+    if (fixedMode === 'list') {
+      onView('deployTaskDetail');
+    } else {
+      setViewMode('canvas');
+    }
+  };
+
   const taskColumns = ['任务编号', '任务名称', '组件', '版本变更', '目标环境', '执行模板', '状态'];
 
+  const tableColumns: ColumnProps<DeployTaskRecord>[] = [
+    {
+      title: '任务编号',
+      dataIndex: 'id',
+      width: 105,
+      render: (val: string) => (
+        <span className="mono font-medium text-[var(--brand-primary)] whitespace-nowrap">
+          #{val}
+        </span>
+      ),
+    },
+    {
+      title: '任务名称 / 策略',
+      dataIndex: 'name',
+      width: 220,
+      ellipsis: true,
+      render: (_: unknown, task: DeployTaskRecord) => (
+        <div className="min-w-0">
+          <Tooltip content={task.name}>
+            <span className="block font-medium text-[var(--text-primary)] truncate">
+              {task.name}
+            </span>
+          </Tooltip>
+          <Tooltip content={task.strategy}>
+            <span className="block text-caption text-[var(--text-tertiary)] truncate">
+              {task.strategy}
+            </span>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '部署组件与版本',
+      dataIndex: 'service',
+      width: 190,
+      ellipsis: true,
+      render: (_: unknown, task: DeployTaskRecord) => (
+        <div className="min-w-0">
+          <Tooltip content={task.service}>
+            <span className="block font-medium truncate">{task.service}</span>
+          </Tooltip>
+          <span className="block mono text-caption text-[var(--text-secondary)] whitespace-nowrap">
+            {task.fromVer} → {task.targetVer}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: '环境 / 模板',
+      dataIndex: 'env',
+      width: 190,
+      ellipsis: true,
+      render: (_: unknown, task: DeployTaskRecord) => (
+        <div className="min-w-0">
+          <span className="block whitespace-nowrap">{task.env}</span>
+          <Tooltip content={task.template}>
+            <span className="block text-caption text-[var(--text-tertiary)] truncate">
+              {task.template}
+            </span>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '目标主机',
+      key: 'hosts',
+      width: 210,
+      ellipsis: true,
+      render: (_: unknown, task: DeployTaskRecord) => {
+        const text = `${task.hosts.length} 台 (${task.hosts.join(', ')})`;
+        return (
+          <Tooltip content={text}>
+            <span className="block mono text-caption truncate">{text}</span>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 120,
+      render: (_: unknown, task: DeployTaskRecord) => {
+        const st = getEffectiveStatus(task);
+        return <StatusBadge tone={getStatusTone(st)}>{st}</StatusBadge>;
+      },
+    },
+    {
+      title: '创建时间 / 耗时',
+      dataIndex: 'createdAt',
+      width: 145,
+      render: (_: unknown, task: DeployTaskRecord) => (
+        <div className="tabular whitespace-nowrap">
+          <span className="block text-body-sm text-[var(--text-primary)]">{task.createdAt}</span>
+          <span className="block text-caption text-[var(--text-tertiary)]">{task.duration}</span>
+        </div>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      fixed: 'right',
+      render: (_: unknown, task: DeployTaskRecord) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigateToTaskDetail(task);
+            }}
+          >
+            任务详情
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconEdit />}
+            onClick={(e) => {
+              e.stopPropagation();
+              openEditModal(task);
+            }}
+          >
+            编辑
+          </Button>
+          <Dropdown
+            trigger="click"
+            position="br"
+            droplist={
+              <Menu
+                onClickMenuItem={(key, e) => {
+                  e.stopPropagation();
+                  if (key === 'clone') {
+                    handleCloneTask(task);
+                  } else if (key === 'delete') {
+                    setDeleteTarget(task);
+                  }
+                }}
+              >
+                <Menu.Item key="clone">
+                  <IconCopy className="mr-1.5" />
+                  复制
+                </Menu.Item>
+                <Menu.Item key="delete">
+                  <span className="text-[var(--color-error)]">
+                    <IconDelete className="mr-1.5" />
+                    删除
+                  </span>
+                </Menu.Item>
+              </Menu>
+            }
+          >
+            <Button
+              type="text"
+              size="mini"
+              onClick={(e) => {
+                e.stopPropagation();
+              }}
+            >
+              更多 <IconDown />
+            </Button>
+          </Dropdown>
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="安装部署 / 部署任务"
         title={
@@ -538,126 +758,98 @@ const DeployExecutionWorkbench: React.FC<{
         }
         badge={
           activeTask && fixedMode === 'detail' ? (
-            <StatusBadge tone={getStatusTone(activeStatus)}>
-              {activeStatus}
-            </StatusBadge>
+            <StatusBadge tone={getStatusTone(activeStatus)}>{activeStatus}</StatusBadge>
           ) : undefined
         }
         description="管理分批滚动部署任务、导入导出变更单据，并追踪实时 DAG 执行进度与单机节点日志。"
         extra={
-          <div className="head-buttons">
+          <Space wrap>
             {fixedMode === 'detail' ? (
               <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => onView('execution')}
-                >
-                  <ArrowLeft size={13} />
-                  <span>返回任务列表</span>
-                </button>
-                <select
-                  className="select"
+                <Button icon={<IconArrowLeft />} onClick={() => onView('execution')}>
+                  返回任务列表
+                </Button>
+                <Select
+                  style={{ width: 270 }}
                   aria-label="切换部署任务"
                   value={selectedTaskId}
-                  onChange={(e) => {
-                    setSelectedTaskId(e.target.value);
-                    setActiveDeployJobId(e.target.value);
+                  onChange={(val) => {
+                    setSelectedTaskId(val);
+                    setActiveDeployJobId(val);
                   }}
-                >
-                  {tasks.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      #{t.id} · {t.name} ({getEffectiveStatus(t)})
-                    </option>
-                  ))}
-                </select>
+                  options={tasks.map((t) => ({
+                    label: `#${t.id} · ${t.name} (${getEffectiveStatus(t)})`,
+                    value: t.id,
+                  }))}
+                />
               </>
             ) : !fixedMode ? (
-              <div className="segmented">
-                <button
-                  type="button"
-                  className={`whitespace-nowrap px-3 ${viewMode === 'list' ? 'on-blue' : ''}`}
-                  onClick={() => setViewMode('list')}
-                >
-                  任务历史列表 ({tasks.length})
-                </button>
-                <button
-                  type="button"
-                  className={`whitespace-nowrap px-3 ${viewMode === 'canvas' ? 'on-blue' : ''}`}
-                  onClick={() => setViewMode('canvas')}
-                >
-                  实时执行画布 {activeTask ? `#${activeTask.id}` : ''}
-                </button>
-              </div>
+              <Radio.Group
+                type="button"
+                value={viewMode}
+                onChange={(val) => setViewMode(val as 'list' | 'canvas')}
+                options={[
+                  { label: `任务历史列表 (${tasks.length})`, value: 'list' },
+                  {
+                    label: `实时执行画布 ${activeTask ? `#${activeTask.id}` : ''}`,
+                    value: 'canvas',
+                  },
+                ]}
+              />
             ) : null}
-            <button type="button" className="btn" onClick={() => onView('adhoc')}>
-              <Terminal size={14} />
-              <span>快速命令</span>
-            </button>
-            {viewMode === 'list' && (
+            <Button icon={<IconCodeSquare />} onClick={() => onView('adhoc')}>
+              快速命令
+            </Button>
+            {viewMode === 'list' ? (
               <>
-                <button type="button" className="btn" onClick={() => setImportOpen(true)}>
-                  <Upload size={14} />
-                  <span>导入</span>
-                </button>
-                <button type="button" className="btn" onClick={() => setExportOpen(true)}>
-                  <Download size={14} />
-                  <span>导出</span>
-                </button>
+                <Button icon={<IconUpload />} onClick={() => setImportOpen(true)}>
+                  导入
+                </Button>
+                <Button icon={<IconDownload />} onClick={() => setExportOpen(true)}>
+                  导出
+                </Button>
               </>
-            )}
-            <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-              <Plus size={15} />
-              <span>新增部署任务</span>
-            </button>
-          </div>
+            ) : null}
+            <Button type="primary" icon={<IconPlus />} onClick={openCreateModal}>
+              新增部署任务
+            </Button>
+          </Space>
         }
       />
 
-      {activeTask && activeStatus === '全部成功' && Number(activeTask.id) > 1842 && (
-        <div className="panel p-3.5 mb-4 border-[#abefc6] bg-[#ecfdf3] flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5 text-[#067647]">
-            <CheckCircle2 size={18} className="shrink-0" />
-            <div className="text-[13px]">
-              <strong>
-                任务 #{activeTask.id}（{activeTask.service} {activeTask.targetVer}）已在{' '}
-                {activeTask.hosts.length} 台 CMDB 主机部署就绪并通过健康检查！
-              </strong>
-              <span className="block text-[12px]">
-                目标节点：{activeTask.hosts.join(', ')}
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={() => {
-                if (activeTask.targetIps?.[0]) {
-                  setObservabilityFocus((prev) => ({
-                    ...prev,
-                    hostIp: activeTask.targetIps![0],
-                  }));
-                }
-                onView('observability');
-              }}
-            >
-              <Activity size={13} />
-              <span>下一步：前往「可观测中心」查看主机与服务监控</span>
-              <ArrowRight size={13} />
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onView('dataSources')}
-            >
-              <span>核验采集覆盖矩阵</span>
-            </button>
-          </div>
-        </div>
-      )}
+      {activeTask && activeStatus === '全部成功' && Number(activeTask.id) > 1842 ? (
+        <Alert
+          className="mb-4"
+          type="success"
+          title={`任务 #${activeTask.id}（${activeTask.service} ${activeTask.targetVer}）已在 ${activeTask.hosts.length} 台 CMDB 主机部署就绪并通过健康检查！`}
+          content={`目标节点：${activeTask.hosts.join(', ')}`}
+          action={
+            <Space size={8} wrap>
+              <Button
+                type="primary"
+                size="small"
+                icon={<IconThunderbolt />}
+                onClick={() => {
+                  if (activeTask.targetIps?.[0]) {
+                    setObservabilityFocus((prev) => ({
+                      ...prev,
+                      hostIp: activeTask.targetIps![0],
+                    }));
+                  }
+                  onView('observability');
+                }}
+              >
+                下一步：前往「可观测中心」查看主机与服务监控 <IconArrowRight />
+              </Button>
+              <Button size="small" onClick={() => onView('dataSources')}>
+                核验采集覆盖矩阵
+              </Button>
+            </Space>
+          }
+        />
+      ) : null}
 
-      {viewMode === 'list' && (
+      {viewMode === 'list' ? (
         <>
           <MetricCardGrid
             items={[
@@ -682,9 +874,7 @@ const DeployExecutionWorkbench: React.FC<{
                   tasks.filter((t) => getEffectiveStatus(t) === '部分失败').length,
                 ),
                 note: '支持单主机修复重试或一键回滚',
-                tone: tasks.some((t) => getEffectiveStatus(t) === '部分失败')
-                  ? 'danger'
-                  : 'ok',
+                tone: tasks.some((t) => getEffectiveStatus(t) === '部分失败') ? 'danger' : 'ok',
               },
               {
                 label: '全部成功任务',
@@ -697,289 +887,196 @@ const DeployExecutionWorkbench: React.FC<{
             ]}
           />
 
-          <div className="panel">
-            <div className="card-head">
-              <div className="card-head-title">
-                <strong>部署任务历史台账 (Jobs)</strong>
-                <small>
-                  对标 Ansible AWX Jobs：点击任意任务行或「进入执行画布」切换至全屏 DAG 与主机实时日志工作台
-                </small>
-              </div>
-            </div>
-
-            <LegacySearchToolbar
-              query={query}
-              onQueryChange={setQuery}
-              placeholder="搜索任务编号、任务名称、部署组件、环境或模板"
-              filterOptions={['全部', '部分失败', '执行中', '待审批', '全部成功', '草稿', '已暂停', '已取消']}
-              filterValue={statusFilter}
-              onFilterChange={setStatusFilter}
-              onReset={() => {
+          <div className="flex flex-col gap-3">
+            <SearchToolbar
+              keyword={query}
+              keywordPlaceholder="搜索任务编号、任务名称、部署组件、环境或模板"
+              onKeywordChange={setQuery}
+              inlineFilters={
+                <Select
+                  style={{ width: 150 }}
+                  value={statusFilter}
+                  onChange={(val) => setStatusFilter(val)}
+                  options={[
+                    '全部',
+                    '部分失败',
+                    '执行中',
+                    '待审批',
+                    '全部成功',
+                    '草稿',
+                    '已暂停',
+                    '已取消',
+                  ].map((opt) => ({
+                    label: opt === '全部' ? '全部状态' : opt,
+                    value: opt,
+                  }))}
+                />
+              }
+              hasActiveFilters={Boolean(query || statusFilter !== '全部')}
+              onClearAll={() => {
                 setQuery('');
                 setStatusFilter('全部');
               }}
               extra={
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={openCreateModal}
-                >
-                  <Plus size={13} />
-                  <span>新增任务</span>
-                </button>
+                <Button type="primary" size="small" icon={<IconPlus />} onClick={openCreateModal}>
+                  新增任务
+                </Button>
               }
             />
 
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>任务编号</th>
-                  <th>任务名称 / 策略</th>
-                  <th>部署组件与版本</th>
-                  <th>环境 / 模板</th>
-                  <th>目标主机</th>
-                  <th>状态</th>
-                  <th>创建时间 / 耗时</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleTasks.map((task) => {
-                  const status = getEffectiveStatus(task);
-                  const isSelected = activeTask?.id === task.id;
-                  return (
-                    <tr
-                      key={task.id}
-                      onClick={() => {
-                        setSelectedTaskId(task.id);
-                        setActiveDeployJobId(task.id);
-                        if (fixedMode === 'list') {
-                          onView('deployTaskDetail');
-                        } else {
-                          setViewMode('canvas');
-                        }
-                      }}
-                      className={`cursor-pointer ${isSelected ? 'bg-[var(--primary-soft)]' : ''}`}
-                    >
-                      <td className="mono font-semibold text-[#155eef] whitespace-nowrap">
-                        #{task.id}
-                      </td>
-                      <td>
-                        <strong className="block whitespace-nowrap">{task.name}</strong>
-                        <small className="text-[12px] text-[var(--text-secondary)]">{task.strategy}</small>
-                      </td>
-                      <td>
-                        <span className="block font-medium whitespace-nowrap">{task.service}</span>
-                        <small className="mono text-[12px] text-[var(--text-secondary)] whitespace-nowrap">
-                          {task.fromVer} → {task.targetVer}
-                        </small>
-                      </td>
-                      <td>
-                        <span className="block whitespace-nowrap">{task.env}</span>
-                        <small className="text-[12px] text-[var(--text-secondary)]">{task.template}</small>
-                      </td>
-                      <td className="mono text-[12px] whitespace-nowrap">
-                        {task.hosts.length} 台 ({task.hosts.join(', ')})
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <StatusBadge tone={getStatusTone(status)}>{status}</StatusBadge>
-                      </td>
-                      <td className="tabular text-[var(--text-secondary)] whitespace-nowrap">
-                        <span className="block text-[13px] text-[var(--text-primary)]">{task.createdAt}</span>
-                        <small className="text-[12px]">{task.duration}</small>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <div className="table-actions">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm font-semibold"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedTaskId(task.id);
-                              setActiveDeployJobId(task.id);
-                              if (fixedMode === 'list') {
-                                onView('deployTaskDetail');
-                              } else {
-                                setViewMode('canvas');
-                              }
-                            }}
-                          >
-                            任务详情 ›
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditModal(task);
-                            }}
-                          >
-                            编辑
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCloneTask(task);
-                            }}
-                          >
-                            复制
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-[#b42318]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteTarget(task);
-                            }}
-                          >
-                            删除
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
+            <Card
+              className="page-panel"
+              title="部署任务历史台账 (Jobs)"
+              extra={
+                <span className="text-caption text-[var(--text-tertiary)]">
+                  点击任意任务行切换至全屏 DAG 与主机实时日志工作台
+                </span>
+              }
+            >
+              <AppTable<DeployTaskRecord>
+                rowKey="id"
+                data={visibleTasks}
+                columns={tableColumns}
+                scroll={{ x: 'max-content' }}
+                pagination={false}
+                emptyText="当前筛选条件下暂无部署任务，可点击右上角「新增部署任务」创建"
+                onRow={(record) => ({
+                  onClick: () => navigateToTaskDetail(record),
+                  className:
+                    activeTask?.id === record.id
+                      ? 'cursor-pointer bg-[var(--brand-primary-muted)]'
+                      : 'cursor-pointer',
                 })}
-                {visibleTasks.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="text-center text-[var(--text-secondary)] py-8">
-                      当前筛选条件下暂无部署任务，可点击右上角「新增部署任务」创建。
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </LegacyAppTable>
+              />
+            </Card>
           </div>
         </>
-      )}
+      ) : null}
 
-      {viewMode === 'canvas' && activeTask && (
+      {viewMode === 'canvas' && activeTask ? (
         <div id="exec-workbench-anchor">
-          <div className="panel p-3.5 mb-3 flex items-center justify-between gap-4 flex-wrap">
-            <div>
-              {!fixedMode && (
-                <div className="flex items-center gap-2.5 flex-wrap mb-1.5">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => setViewMode('list')}
-                  >
-                    ← 返回任务列表
-                  </button>
-                  <select
-                    className="filter-select font-semibold mono text-[#155eef]"
-                    value={activeTask.id}
-                    onChange={(e) => setSelectedTaskId(e.target.value)}
-                    aria-label="快速切换部署任务"
-                  >
-                    {tasks.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        #{t.id} · {t.name}
-                      </option>
-                    ))}
-                  </select>
-                  <StatusBadge tone={getStatusTone(activeStatus)}>{activeStatus}</StatusBadge>
+          <Card className="page-panel mb-3">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div>
+                {!fixedMode ? (
+                  <div className="flex items-center gap-2.5 flex-wrap mb-1.5">
+                    <Button
+                      size="small"
+                      icon={<IconArrowLeft />}
+                      onClick={() => setViewMode('list')}
+                    >
+                      返回任务列表
+                    </Button>
+                    <Select
+                      size="small"
+                      style={{ width: 240 }}
+                      value={activeTask.id}
+                      onChange={(val) => setSelectedTaskId(val)}
+                      aria-label="快速切换部署任务"
+                      options={tasks.map((t) => ({
+                        label: `#${t.id} · ${t.name}`,
+                        value: t.id,
+                      }))}
+                    />
+                    <StatusBadge tone={getStatusTone(activeStatus)}>{activeStatus}</StatusBadge>
+                  </div>
+                ) : null}
+                <div className="text-body-sm text-[var(--text-secondary)] tabular">
+                  <span className="font-medium text-[var(--text-primary)]">{activeTask.env}</span> ·{' '}
+                  <span className="mono">
+                    {activeTask.service} ({activeTask.fromVer} → {activeTask.targetVer})
+                  </span>{' '}
+                  · 模板：{activeTask.template} · 策略：{activeTask.strategy} · 耗时{' '}
+                  <span className="tabular">{activeTask.duration}</span>
                 </div>
-              )}
-              <div className="text-[13px] text-[var(--text-secondary)] tabular">
-                <strong className="text-[var(--text-primary)]">{activeTask.env}</strong> ·{' '}
-                <span className="mono">
-                  {activeTask.service} ({activeTask.fromVer} → {activeTask.targetVer})
-                </span>{' '}
-                · 模板：{activeTask.template} · 策略：{activeTask.strategy} · 耗时{' '}
-                <span className="mono">{activeTask.duration}</span>
               </div>
-            </div>
 
-            <div className="exec-progress">
-              <strong>{completedSteps} / 9</strong>
-              <small>步骤已完成</small>
-              <div className="exec-progress-track">
-                <span
-                  className="exec-progress-fill"
-                  style={{
-                    width: `${progressPct}%`,
-                    backgroundColor:
-                      activeStatus === '全部成功'
-                        ? '#22c55e'
-                        : activeStatus === '已取消'
-                          ? '#94a3b8'
-                          : '#4f8cff',
-                  }}
+              <div className="min-w-[180px]">
+                <div className="flex items-center justify-between text-caption mb-1">
+                  <span className="font-medium tabular">{completedSteps} / 9</span>
+                  <span className="text-[var(--text-tertiary)]">步骤已完成</span>
+                </div>
+                <Progress
+                  percent={progressPct}
+                  size="small"
+                  status={
+                    activeStatus === '全部成功'
+                      ? 'success'
+                      : activeStatus === '部分失败'
+                        ? 'error'
+                        : 'normal'
+                  }
                 />
               </div>
-            </div>
 
-            <div className="head-buttons">
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => openEditModal(activeTask)}
-              >
-                <Pencil size={13} />
-                <span>编辑</span>
-              </button>
-
-              {(activeStatus === '草稿' || activeStatus === '待审批') ? (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={handleStartDraftOrPending}
+              <Space size={8} wrap>
+                <Button
+                  size="small"
+                  icon={<IconEdit />}
+                  onClick={() => openEditModal(activeTask)}
                 >
-                  <Play size={13} />
-                  <span>{activeStatus === '待审批' ? '批准并执行' : '启动执行'}</span>
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={activeStatus === '已取消' || activeStatus === '全部成功'}
-                    onClick={() => {
-                      if (activeTask.id === '1842') {
-                        setPaused((p) => !p);
-                      } else {
-                        setTasks((prev) =>
-                          prev.map((t) =>
-                            t.id === activeTask.id
-                              ? { ...t, status: t.status === '已暂停' ? '执行中' : '已暂停' }
-                              : t,
-                          ),
+                  编辑
+                </Button>
+
+                {activeStatus === '草稿' || activeStatus === '待审批' ? (
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<IconPlayArrow />}
+                    onClick={handleStartDraftOrPending}
+                  >
+                    {activeStatus === '待审批' ? '批准并执行' : '启动执行'}
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      size="small"
+                      icon={<IconPause />}
+                      disabled={activeStatus === '已取消' || activeStatus === '全部成功'}
+                      onClick={() => {
+                        if (activeTask.id === '1842') {
+                          setPaused((p) => !p);
+                        } else {
+                          setTasks((prev) =>
+                            prev.map((t) =>
+                              t.id === activeTask.id
+                                ? { ...t, status: t.status === '已暂停' ? '执行中' : '已暂停' }
+                                : t,
+                            ),
+                          );
+                        }
+                        onToast(
+                          activeStatus === '已暂停' ? '已恢复执行队列' : '已暂停部署任务',
+                          `任务 #${activeTask.id} 运行中节点保持安全挂起`,
                         );
-                      }
-                      onToast(
-                        activeStatus === '已暂停' ? '已恢复执行队列' : '已暂停部署任务',
-                        `任务 #${activeTask.id} 运行中节点保持安全挂起`,
-                      );
-                    }}
-                  >
-                    <Pause size={13} />
-                    <span>{activeStatus === '已暂停' ? '恢复执行' : '暂停'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={activeStatus === '已取消' || activeStatus === '全部成功'}
-                    onClick={() => setCancelModalOpen(true)}
-                  >
-                    取消任务
-                  </button>
-                  {activeTask.id === '1842' && (
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      disabled={host2Fixed || cancelled}
-                      onClick={() => setRetryModalOpen(true)}
+                      }}
                     >
-                      <RotateCcw size={13} />
-                      <span>{host2Fixed ? '失败节点已恢复' : '仅重试失败节点'}</span>
-                    </button>
-                  )}
-                </>
-              )}
+                      {activeStatus === '已暂停' ? '恢复执行' : '暂停'}
+                    </Button>
+                    <Button
+                      size="small"
+                      disabled={activeStatus === '已取消' || activeStatus === '全部成功'}
+                      onClick={() => setCancelModalOpen(true)}
+                    >
+                      取消任务
+                    </Button>
+                    {activeTask.id === '1842' ? (
+                      <Button
+                        type="primary"
+                        status="danger"
+                        size="small"
+                        icon={<IconRefresh />}
+                        disabled={host2Fixed || cancelled}
+                        onClick={() => setRetryModalOpen(true)}
+                      >
+                        {host2Fixed ? '失败节点已恢复' : '仅重试失败节点'}
+                      </Button>
+                    ) : null}
+                  </>
+                )}
+              </Space>
             </div>
-          </div>
+          </Card>
 
           <div className="exec-layout">
             <ExecutionStepRail
@@ -1029,7 +1126,7 @@ const DeployExecutionWorkbench: React.FC<{
                       refY="4"
                       orient="auto"
                     >
-                      <path d="M0,1 L7,4 L0,7 Z" fill="#9aa8bc" />
+                      <path d="M0,1 L7,4 L0,7 Z" fill="var(--text-tertiary)" />
                     </marker>
                   </defs>
                   <path d="M210 92 L240 92" markerEnd="url(#exec-arrow)" />
@@ -1057,58 +1154,80 @@ const DeployExecutionWorkbench: React.FC<{
 
                 <div className="flow-node" style={{ left: 20, top: 58 }}>
                   <span className={`node-dot ${completedSteps > 0 ? 'ok' : ''}`} />
-                  <div className="flow-node-body">
-                    <strong>发布预检</strong>
-                    <small>{completedSteps > 0 ? '成功 · 4s' : '等待启动'}</small>
+                  <div className="flow-node-body min-w-0">
+                    <span className="block font-medium text-body-sm">发布预检</span>
+                    <span className="block text-caption text-[var(--text-tertiary)]">
+                      {completedSteps > 0 ? '成功 · 4s' : '等待启动'}
+                    </span>
                   </div>
                 </div>
                 <div className="flow-node" style={{ left: 240, top: 58 }}>
                   <span className={`node-dot ${completedSteps > 1 ? 'ok' : ''}`} />
-                  <div className="flow-node-body">
-                    <strong>分发制品</strong>
-                    <small>{completedSteps > 1 ? `${activeTask.targetVer} · 18s` : '待分发'}</small>
+                  <div className="flow-node-body min-w-0">
+                    <span className="block font-medium text-body-sm">分发制品</span>
+                    <span className="block text-caption text-[var(--text-tertiary)]">
+                      {completedSteps > 1 ? `${activeTask.targetVer} · 18s` : '待分发'}
+                    </span>
                   </div>
                 </div>
                 <div className="flow-node" style={{ left: 460, top: 58 }}>
                   <span className={`node-dot ${completedSteps > 2 ? 'ok' : ''}`} />
-                  <div className="flow-node-body">
-                    <strong>停止旧版本</strong>
-                    <small>{completedSteps > 2 ? '成功 · 6s' : '待执行'}</small>
+                  <div className="flow-node-body min-w-0">
+                    <span className="block font-medium text-body-sm">停止旧版本</span>
+                    <span className="block text-caption text-[var(--text-tertiary)]">
+                      {completedSteps > 2 ? '成功 · 6s' : '待执行'}
+                    </span>
                   </div>
                 </div>
 
                 {hosts.map((h, i) => (
-                  <button
-                    type="button"
+                  <div
+                    role="button"
+                    tabIndex={0}
                     key={h.id}
-                    className={`flow-node ${h.status === 'fail' ? 'failed' : ''} ${
+                    className={`flow-node cursor-pointer ${h.status === 'fail' ? 'failed' : ''} ${
                       selectedNode === h.id ? 'chosen' : ''
                     }`}
                     style={{ left: 690, top: 188 + i * 86 }}
                     onClick={() => setSelectedNode(h.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedNode(h.id);
+                      }
+                    }}
                   >
                     <span className={`node-dot ${h.status}`} />
-                    <div className="flow-node-body">
-                      <strong>{h.id}</strong>
-                      <small>{h.sub}</small>
+                    <div className="flow-node-body min-w-0">
+                      <span className="block font-medium text-body-sm truncate">{h.id}</span>
+                      <span className="block text-caption text-[var(--text-tertiary)] truncate">
+                        {h.sub}
+                      </span>
                     </div>
-                  </button>
+                  </div>
                 ))}
 
-                <button
-                  type="button"
-                  className={`flow-node ${selectedNode === 'health' ? 'chosen' : ''}`}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  className={`flow-node cursor-pointer ${selectedNode === 'health' ? 'chosen' : ''}`}
                   style={{ left: 690, top: Math.max(456, 206 + hosts.length * 86) }}
                   onClick={() => setSelectedNode('health')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedNode('health');
+                    }
+                  }}
                 >
                   <span className={`node-dot ${activeStatus === '全部成功' ? 'ok' : ''}`} />
-                  <div className="flow-node-body">
-                    <strong>健康检查</strong>
-                    <small>
+                  <div className="flow-node-body min-w-0">
+                    <span className="block font-medium text-body-sm">健康检查</span>
+                    <span className="block text-caption text-[var(--text-tertiary)]">
                       {activeStatus === '全部成功' ? `全部 ${hosts.length} 台通过` : '等待上游完成'}
-                    </small>
+                    </span>
                   </div>
-                </button>
+                </div>
               </ScaledDagStage>
             </section>
 
@@ -1116,36 +1235,40 @@ const DeployExecutionWorkbench: React.FC<{
               <div className="failure-title">
                 <span className="failure-badge">
                   {activeTask.id === '1842' && selectedNode === 'host-02' && !host2Fixed ? (
-                    <AlertTriangle size={17} />
+                    <IconExclamationCircle />
                   ) : (
-                    <Server size={17} />
+                    <IconDesktop />
                   )}
                 </span>
                 <div>
-                  <small>
+                  <span className="block text-caption text-[var(--text-tertiary)]">
                     {activeTask.id === '1842' && selectedNode === 'host-02' && !host2Fixed
                       ? '失败节点'
                       : '节点详情'}
-                  </small>
-                  <strong>
+                  </span>
+                  <span className="block font-medium">
                     {selectedNode === 'health'
                       ? '健康检查门禁'
                       : `${selectedNode} / 安装应用`}
-                  </strong>
+                  </span>
                 </div>
               </div>
 
               {activeTask.id === '1842' && selectedNode === 'host-02' && !host2Fixed ? (
                 <>
                   <div className="dark-section-block">
-                    <label>直接原因</label>
-                    <strong>端口 8080 已被占用</strong>
+                    <span className="block text-caption text-[var(--text-tertiary)] mb-0.5">
+                      直接原因
+                    </span>
+                    <span className="block font-medium">端口 8080 已被占用</span>
                     <p>
                       检测到进程 java（PID 23817）正在监听目标端口，安装脚本已安全退出。
                     </p>
                   </div>
                   <div className="dark-section-block">
-                    <label>建议操作</label>
+                    <span className="block text-caption text-[var(--text-tertiary)] mb-0.5">
+                      建议操作
+                    </span>
                     <ol>
                       <li>确认旧进程是否属于当前服务</li>
                       <li>停止冲突进程或修改服务端口</li>
@@ -1155,66 +1278,74 @@ const DeployExecutionWorkbench: React.FC<{
                 </>
               ) : (
                 <div className="dark-section-block">
-                  <label>任务与节点说明</label>
-                  <strong style={{ color: activeStatus === '全部成功' ? '#067647' : '#155eef' }}>
+                  <span className="block text-caption text-[var(--text-tertiary)] mb-0.5">
+                    任务与节点说明
+                  </span>
+                  <span
+                    className={`block font-medium ${
+                      activeStatus === '全部成功'
+                        ? 'text-[var(--color-success)]'
+                        : 'text-[var(--brand-primary)]'
+                    }`}
+                  >
                     {activeStatus === '全部成功'
                       ? 'HTTP 200 连续探测通过'
                       : `${activeTask.service} (${activeTask.targetVer}) · ${activeStatus}`}
-                  </strong>
+                  </span>
                   <p>{activeTask.note}</p>
                 </div>
               )}
 
               <div className="grid grid-cols-2 gap-2 mt-4">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => setTerminalOpen(true)}
-                >
+                <Button type="primary" size="small" onClick={() => setTerminalOpen(true)}>
                   打开主机终端
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onView('cmdb')}
-                >
+                </Button>
+                <Button size="small" onClick={() => onView('cmdb')}>
                   查看 CMDB 主机
-                </button>
+                </Button>
               </div>
 
-              <div className="flex flex-col gap-2 mt-4">
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm justify-between"
+              <div className="flex flex-col gap-1.5 mt-4">
+                <Button
+                  type="text"
+                  size="small"
+                  long
+                  className="!justify-between"
                   onClick={() => openEditModal(activeTask)}
                 >
                   <span>编辑任务参数</span>
-                  <ChevronRight size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm justify-between"
+                  <IconRight />
+                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  long
+                  className="!justify-between"
                   onClick={() => onView('logs')}
                 >
                   <span>查看相关日志</span>
-                  <ChevronRight size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm justify-between"
+                  <IconRight />
+                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  long
+                  className="!justify-between"
                   onClick={() => onView('instances')}
                 >
                   <span>查看服务实例</span>
-                  <ChevronRight size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm justify-between"
+                  <IconRight />
+                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  long
+                  className="!justify-between"
                   onClick={() => setDockTab('audit')}
                 >
                   <span>查看审计记录</span>
-                  <ChevronRight size={14} />
-                </button>
+                  <IconRight />
+                </Button>
               </div>
             </aside>
           </div>
@@ -1232,9 +1363,9 @@ const DeployExecutionWorkbench: React.FC<{
             }
           />
         </div>
-      )}
+      ) : null}
 
-      <LegacyAppModal
+      <AppModal
         visible={taskModalMode !== null}
         size="lg"
         title={
@@ -1242,182 +1373,162 @@ const DeployExecutionWorkbench: React.FC<{
             ? `编辑部署任务 · #${editingTaskId}`
             : '新增部署任务'
         }
-        subtitle="配置部署服务组件、目标版本、执行模板与主机分发范围"
         onCancel={() => setTaskModalMode(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setTaskModalMode(null)}>
-              取消
-            </button>
+          <Space>
+            <Button onClick={() => setTaskModalMode(null)}>取消</Button>
             {taskModalMode === 'create' ? (
               <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => handleSaveTask(false)}
-                >
-                  保存为草稿
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => handleSaveTask(true)}
-                >
+                <Button onClick={() => handleSaveTask(false)}>保存为草稿</Button>
+                <Button type="primary" onClick={() => handleSaveTask(true)}>
                   创建并立即执行
-                </button>
+                </Button>
               </>
             ) : (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => handleSaveTask(false)}
-              >
+              <Button type="primary" onClick={() => handleSaveTask(false)}>
                 保存修改
-              </button>
+              </Button>
             )}
-          </>
+          </Space>
         }
       >
         <div className="flex flex-col gap-3">
-          {formError && (
-            <div className="insight-box danger m-0">
-              <p className="text-[#b42318]">{formError}</p>
+          <div className="text-caption text-[var(--text-secondary)]">
+            配置部署服务组件、目标版本、执行模板与主机分发范围
+          </div>
+          {formError ? <Alert type="error" content={formError} /> : null}
+
+          <Form layout="vertical">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
+              <Form.Item label="任务名称" required>
+                <Input
+                  value={formState.name}
+                  onChange={(val) => {
+                    setFormError(null);
+                    setFormState((p) => ({ ...p, name: val }));
+                  }}
+                  placeholder="例如：billing-api-prod-release"
+                />
+              </Form.Item>
+              <Form.Item label="部署组件 / 服务">
+                <Select
+                  value={formState.service}
+                  onChange={(val) => setFormState((p) => ({ ...p, service: val }))}
+                  options={[
+                    'order-service',
+                    'payment-service',
+                    'inventory-service',
+                    'gateway-proxy',
+                    'billing-api',
+                  ].map((s) => ({ label: s, value: s }))}
+                />
+              </Form.Item>
             </div>
-          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>
-                任务名称 <em className="text-[#d92d20] not-italic">*</em>
-              </span>
-              <input
-                value={formState.name}
-                onChange={(e) => {
-                  setFormError(null);
-                  setFormState((p) => ({ ...p, name: e.target.value }));
-                }}
-                placeholder="例如：billing-api-prod-release"
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>部署组件 / 服务</span>
-              <select
-                value={formState.service}
-                onChange={(e) => setFormState((p) => ({ ...p, service: e.target.value }))}
-              >
-                <option value="order-service">order-service</option>
-                <option value="payment-service">payment-service</option>
-                <option value="inventory-service">inventory-service</option>
-                <option value="gateway-proxy">gateway-proxy</option>
-                <option value="billing-api">billing-api</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>当前基线版本（回滚包）</span>
-              <input
-                value={formState.fromVer}
-                onChange={(e) => setFormState((p) => ({ ...p, fromVer: e.target.value }))}
-                placeholder="例如：v1.8.4"
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>
-                目标发布版本 <em className="text-[#d92d20] not-italic">*</em>
-              </span>
-              <input
-                value={formState.targetVer}
-                onChange={(e) => {
-                  setFormError(null);
-                  setFormState((p) => ({ ...p, targetVer: e.target.value }));
-                }}
-                placeholder="例如：v1.8.5"
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="form-field m-0">
-              <span>目标环境</span>
-              <select
-                value={formState.env}
-                onChange={(e) => setFormState((p) => ({ ...p, env: e.target.value }))}
-              >
-                <option value="生产环境 (prod)">生产环境 (prod)</option>
-                <option value="预发环境 (staging)">预发环境 (staging)</option>
-                <option value="测试环境 (test)">测试环境 (test)</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>执行模板</span>
-              <select
-                value={formState.template}
-                onChange={(e) => setFormState((p) => ({ ...p, template: e.target.value }))}
-              >
-                <option value="标准滚动发布 v4">标准滚动发布 v4</option>
-                <option value="金丝雀灰度发布 v2">金丝雀灰度发布 v2</option>
-                <option value="蓝绿无损切换 v3">蓝绿无损切换 v3</option>
-                <option value="K8s 清单安全发布">K8s 清单安全发布</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>发布并发策略</span>
-              <select
-                value={formState.strategy}
-                onChange={(e) => setFormState((p) => ({ ...p, strategy: e.target.value }))}
-              >
-                <option value="分批滚动 (1台/批)">分批滚动 (1台/批)</option>
-                <option value="全量并行">全量并行</option>
-                <option value="金丝雀 10% 先行">金丝雀 10% 先行</option>
-                <option value="蓝绿切流后回收">蓝绿切流后回收</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="form-field m-0">
-            <span>目标主机矩阵（至少选择 1 台）</span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {HOST_CATALOG.map((h) => {
-                const checked = formState.hosts.includes(h.id);
-                return (
-                  <label
-                    key={h.id}
-                    className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer text-[13px] transition-colors ${
-                      checked
-                        ? 'bg-[var(--primary-soft)] border-[#98b9fa] text-[var(--text-primary)]'
-                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 accent-[var(--primary)]"
-                      checked={checked}
-                      onChange={() => toggleFormHost(h.id)}
-                    />
-                    <span className="font-semibold">{h.id}</span>
-                    <small className="mono text-[12px] text-[var(--text-secondary)] ml-auto">{h.ip}</small>
-                  </label>
-                );
-              })}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
+              <Form.Item label="当前基线版本（回滚包）">
+                <Input
+                  className="mono"
+                  value={formState.fromVer}
+                  onChange={(val) => setFormState((p) => ({ ...p, fromVer: val }))}
+                  placeholder="例如：v1.8.4"
+                />
+              </Form.Item>
+              <Form.Item label="目标发布版本" required>
+                <Input
+                  className="mono"
+                  value={formState.targetVer}
+                  onChange={(val) => {
+                    setFormError(null);
+                    setFormState((p) => ({ ...p, targetVer: val }));
+                  }}
+                  placeholder="例如：v1.8.5"
+                />
+              </Form.Item>
             </div>
-          </div>
 
-          <label className="form-field m-0">
-            <span>变更说明 / 发布备注</span>
-            <textarea
-              value={formState.note}
-              onChange={(e) => setFormState((p) => ({ ...p, note: e.target.value }))}
-              placeholder="描述本次发布包含的功能变更、配置项调整或注意事项"
-            />
-          </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">
+              <Form.Item label="目标环境">
+                <Select
+                  value={formState.env}
+                  onChange={(val) => setFormState((p) => ({ ...p, env: val }))}
+                  options={[
+                    '生产环境 (prod)',
+                    '预发环境 (staging)',
+                    '测试环境 (test)',
+                  ].map((e) => ({ label: e, value: e }))}
+                />
+              </Form.Item>
+              <Form.Item label="执行模板">
+                <Select
+                  value={formState.template}
+                  onChange={(val) => setFormState((p) => ({ ...p, template: val }))}
+                  options={[
+                    '标准滚动发布 v4',
+                    '金丝雀灰度发布 v2',
+                    '蓝绿无损切换 v3',
+                    'K8s 清单安全发布',
+                  ].map((t) => ({ label: t, value: t }))}
+                />
+              </Form.Item>
+              <Form.Item label="发布并发策略">
+                <Select
+                  value={formState.strategy}
+                  onChange={(val) => setFormState((p) => ({ ...p, strategy: val }))}
+                  options={[
+                    '分批滚动 (1台/批)',
+                    '全量并行',
+                    '金丝雀 10% 先行',
+                    '蓝绿切流后回收',
+                  ].map((st) => ({ label: st, value: st }))}
+                />
+              </Form.Item>
+            </div>
+
+            <Form.Item label="目标主机矩阵（至少选择 1 台）">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {HOST_CATALOG.map((h) => {
+                  const checked = formState.hosts.includes(h.id);
+                  return (
+                    <div
+                      key={h.id}
+                      onClick={() => toggleFormHost(h.id)}
+                      className={`flex items-center gap-2 p-2.5 rounded-[var(--radius-lg)] border cursor-pointer text-body-sm transition-colors ${
+                        checked
+                          ? 'bg-[var(--brand-primary-muted)] border-[var(--brand-primary)] text-[var(--text-primary)]'
+                          : 'bg-[var(--panel-bg)] border-[var(--panel-border)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggleFormHost(h.id)}
+                      />
+                      <span className="font-medium mono">{h.id}</span>
+                      <span className="mono text-caption text-[var(--text-tertiary)] ml-auto">
+                        {h.ip}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </Form.Item>
+
+            <Form.Item className="!mb-0" label="变更说明 / 发布备注">
+              <Input.TextArea
+                autoSize={{ minRows: 2, maxRows: 4 }}
+                value={formState.note}
+                onChange={(val) => setFormState((p) => ({ ...p, note: val }))}
+                placeholder="描述本次发布包含的功能变更、配置项调整或注意事项"
+              />
+            </Form.Item>
+          </Form>
         </div>
-      </LegacyAppModal>
+      </AppModal>
 
-      {deleteTarget && (
+      {deleteTarget ? (
         <ConfirmActionModal
-          visible={true}
+          visible
           tone="danger"
           title={`确认删除部署任务 #${deleteTarget.id}`}
           subtitle={`${deleteTarget.name} (${deleteTarget.fromVer} → ${deleteTarget.targetVer})`}
@@ -1439,7 +1550,7 @@ const DeployExecutionWorkbench: React.FC<{
             setDeleteTarget(null);
           }}
         />
-      )}
+      ) : null}
 
       <ConfirmActionModal
         visible={cancelModalOpen}
@@ -1448,7 +1559,10 @@ const DeployExecutionWorkbench: React.FC<{
         subtitle={`${activeTask?.name ?? 'order-service-prod'} (${activeTask?.fromVer ?? ''} → ${activeTask?.targetVer ?? ''})`}
         summaryRows={[
           { label: '已完成主机', value: 'host-01' },
-          { label: '待处理主机', value: activeTask?.hosts.slice(1).join(', ') || 'host-02, host-03' },
+          {
+            label: '待处理主机',
+            value: activeTask?.hosts.slice(1).join(', ') || 'host-02, host-03',
+          },
           { label: '保留策略', value: '保留现场日志与自动回滚快照' },
         ]}
         warningText="取消后将停止尚未完成的节点部署，但不会自动回滚已完成切换的 host-01。请根据需要决定是否回退版本。"
@@ -1490,72 +1604,88 @@ const DeployExecutionWorkbench: React.FC<{
         }}
       />
 
-      <LegacyAppModal
+      <AppModal
         visible={terminalOpen}
         size="lg"
         title={`受控堡垒终端 · ${selectedNode === 'health' ? 'host-02' : selectedNode}`}
-        subtitle="全程录像审计 · 仅授权部署故障排查命令"
         onCancel={() => setTerminalOpen(false)}
         footer={
-          <button type="button" className="btn btn-sm" onClick={() => setTerminalOpen(false)}>
-            断开终端会话
-          </button>
+          <Button onClick={() => setTerminalOpen(false)}>断开终端会话</Button>
         }
       >
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="text-[12px] text-[var(--text-secondary)] flex items-center gap-1">
-            <Terminal size={13} /> 快捷诊断：
-          </span>
-          {[
-            'ss -tlnp | grep 8080',
-            'systemctl status order-api',
-            'kill -15 23817',
-          ].map((cmd) => (
-            <button
-              key={cmd}
-              type="button"
-              className="btn btn-sm mono text-[12px]"
-              onClick={() => runTerminalCommand(cmd)}
-            >
-              {cmd}
-            </button>
-          ))}
-        </div>
+        <div className="flex flex-col gap-3">
+          <div className="text-caption text-[var(--text-secondary)]">
+            全程录像审计 · 仅授权部署故障排查命令
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-caption text-[var(--text-secondary)] inline-flex items-center gap-1">
+              <IconCodeSquare /> 快捷诊断：
+            </span>
+            {[
+              'ss -tlnp | grep 8080',
+              'systemctl status order-api',
+              'kill -15 23817',
+            ].map((cmd) => (
+              <Button
+                key={cmd}
+                size="small"
+                className="mono"
+                onClick={() => runTerminalCommand(cmd)}
+              >
+                {cmd}
+              </Button>
+            ))}
+          </div>
 
-        <div className="rounded-lg bg-[#0f172a] text-[#e2e8f0] p-3.5 font-mono text-[12px] leading-relaxed h-60 overflow-y-auto whitespace-pre-wrap">
-          {termLines.map((line, idx) => (
-            <div key={idx} className={line.startsWith('$') ? 'text-[#7dd3fc]' : ''}>
-              {line}
-            </div>
-          ))}
-        </div>
+          <div className="rounded-[var(--radius-lg)] bg-[var(--shell-sider-bg)] text-[var(--shell-sider-text)] p-3.5 mono text-caption leading-relaxed h-60 overflow-y-auto whitespace-pre-wrap">
+            {termLines.map((line, idx) => (
+              <div
+                key={idx}
+                className={line.startsWith('$') ? 'text-[var(--color-info)]' : ''}
+              >
+                {line}
+              </div>
+            ))}
+          </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            runTerminalCommand(termInput);
-          }}
-          className="flex items-center gap-2 mt-3"
-        >
-          <input
-            className="flex-1 h-9 px-3 rounded-lg border border-[#d0d7e2] mono text-[13px]"
-            value={termInput}
-            onChange={(e) => setTermInput(e.target.value)}
-            placeholder="输入诊断命令（如 ls -la /data/order-api）后按回车执行"
-          />
-          <button type="submit" className="btn btn-primary btn-sm">
-            执行
-          </button>
-        </form>
-      </LegacyAppModal>
+          <div className="flex items-center gap-2">
+            <Input
+              className="flex-1 mono"
+              value={termInput}
+              onChange={setTermInput}
+              onPressEnter={() => runTerminalCommand(termInput)}
+              placeholder="输入诊断命令（如 ls -la /data/order-api）后按回车执行"
+            />
+            <Button type="primary" onClick={() => runTerminalCommand(termInput)}>
+              执行
+            </Button>
+          </div>
+        </div>
+      </AppModal>
 
       <DataImportModal
         visible={importOpen}
         title="部署任务清单"
         columns={taskColumns}
         sampleRows={[
-          ['1843', 'billing-api-prod', 'billing-api', 'v2.1.0 → v2.1.1', '生产环境 (prod)', '标准滚动发布 v4', '草稿'],
-          ['1844', 'notify-relay-staging', 'order-service', 'v1.8.4 → v1.8.5', '预发环境 (staging)', '金丝雀灰度发布 v2', '草稿'],
+          [
+            '1843',
+            'billing-api-prod',
+            'billing-api',
+            'v2.1.0 → v2.1.1',
+            '生产环境 (prod)',
+            '标准滚动发布 v4',
+            '草稿',
+          ],
+          [
+            '1844',
+            'notify-relay-staging',
+            'order-service',
+            'v1.8.4 → v1.8.5',
+            '预发环境 (staging)',
+            '金丝雀灰度发布 v2',
+            '草稿',
+          ],
         ]}
         onCancel={() => setImportOpen(false)}
         onImport={(importedRows, mode) => {
@@ -1598,7 +1728,10 @@ const DeployExecutionWorkbench: React.FC<{
             setSelectedTaskId(added[0].id);
           }
           setImportOpen(false);
-          onToast(`已导入 ${added.length} 条部署任务`, mode === 'upsert' ? '按任务编号覆盖更新' : '已追加到部署任务台账');
+          onToast(
+            `已导入 ${added.length} 条部署任务`,
+            mode === 'upsert' ? '按任务编号覆盖更新' : '已追加到部署任务台账',
+          );
         }}
       />
 
@@ -1627,7 +1760,7 @@ const DeployExecutionWorkbench: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 

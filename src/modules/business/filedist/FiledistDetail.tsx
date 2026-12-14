@@ -1,25 +1,36 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft,
-  CheckCircle2,
-  Clock,
-  FileCheck2,
-  Play,
-  RotateCcw,
-  ShieldAlert,
-  XCircle,
-} from 'lucide-react';
+  Alert,
+  Button,
+  Card,
+  Progress,
+  Select,
+  Space,
+  Tabs,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyGovernanceSummaryBar,
-  LegacyPageContainer,
+  IconArrowLeft,
+  IconCheckSquare,
+  IconClockCircle,
+  IconCloseCircle,
+  IconPlayArrow,
+  IconRefresh,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  GovernanceSummaryBar,
+  PageContainer,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
   BusinessPageHeader,
   StatusBadge,
   useOpsWorkflow,
+  type OpsFiledistTargetItem,
 } from '../shared';
 
 export interface FiledistDetailProps {
@@ -121,40 +132,116 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
     );
   };
 
+  const targetColumns: ColumnProps<OpsFiledistTargetItem>[] = [
+    {
+      title: '目标主机 / IP',
+      dataIndex: 'host',
+      width: 220,
+      ellipsis: true,
+      render: (_: unknown, r: OpsFiledistTargetItem) => {
+        const matched = hosts.find((h) => h.ip === r.ip);
+        return (
+          <div className="min-w-0">
+            <Tooltip content={r.host}>
+              <Button
+                type="text"
+                size="mini"
+                className="!px-0 font-medium mono"
+                onClick={() => {
+                  if (matched) {
+                    setActiveHostId(matched.id);
+                  }
+                  onView('cmdbHostDetail');
+                }}
+              >
+                {r.host}
+              </Button>
+            </Tooltip>
+            <div className="mono text-caption text-[var(--text-tertiary)]">{r.ip}</div>
+          </div>
+        );
+      },
+    },
+    {
+      title: 'SSH 通道与凭据',
+      dataIndex: 'conn',
+      width: 220,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block text-caption truncate">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '传输进度',
+      dataIndex: 'pct',
+      width: 190,
+      render: (val: number) => <Progress percent={val} size="small" />,
+    },
+    {
+      title: '远端 SHA-256 复核',
+      dataIndex: 'hash',
+      width: 180,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block mono text-caption truncate">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'result',
+      width: 140,
+      render: (_: unknown, r: OpsFiledistTargetItem) => (
+        <StatusBadge tone={r.tone}>{r.result}</StatusBadge>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: TABLE_ACTION_COLUMN_WIDTH.single,
+      fixed: 'right',
+      render: (_: unknown, r: OpsFiledistTargetItem) => (
+        <Button
+          type="text"
+          size="mini"
+          icon={<IconPlayArrow />}
+          onClick={handleRetryFailed}
+        >
+          {r.tone !== 'ok' ? '单机重试' : '重新校验'}
+        </Button>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 分发任务详情"
         title={`分发任务详情 · #${job.id} ${job.name}`}
         badge={<StatusBadge tone={job.tone}>{job.status}</StatusBadge>}
         description="核验受控文件 SHA-256 落盘权限契约、逐主机传输校验明细与分发事件时间线。"
         extra={
-          <div className="head-buttons">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => onView('filedist')}
-            >
-              <ArrowLeft size={13} />
-              <span>返回分发列表</span>
-            </button>
-            <select
-              className="select"
+          <Space wrap>
+            <Button icon={<IconArrowLeft />} onClick={() => onView('filedist')}>
+              返回分发列表
+            </Button>
+            <Select
+              style={{ width: 280 }}
               aria-label="切换分发任务"
               value={job.id}
-              onChange={(e) => setActiveFiledistId(e.target.value)}
-            >
-              {filedistJobs.map((item) => (
-                <option key={item.id} value={item.id}>
-                  #{item.id} · {item.name} ({item.status})
-                </option>
-              ))}
-            </select>
-            {job.status !== '已完成' && job.status !== '已取消' && (
+              onChange={(val) => setActiveFiledistId(val)}
+              options={filedistJobs.map((item) => ({
+                label: `#${item.id} · ${item.name} (${item.status})`,
+                value: item.id,
+              }))}
+            />
+            {job.status !== '已完成' && job.status !== '已取消' ? (
               <>
-                <button
-                  type="button"
-                  className="btn"
+                <Button
+                  icon={<IconCloseCircle />}
                   onClick={() => {
                     updateFiledistJob(job.id, {
                       status: '已取消',
@@ -163,288 +250,189 @@ const FiledistDetail: React.FC<FiledistDetailProps> = ({ onView, onToast }) => {
                     onToast('分发任务已取消', `#${job.id} 未完成节点已安全中止`);
                   }}
                 >
-                  <XCircle size={13} />
-                  <span>取消任务</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
+                  取消任务
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<IconRefresh />}
                   onClick={() =>
                     failCount > 0 ? setFingerprintReviewOpen(true) : handleRetryFailed()
                   }
                 >
-                  <RotateCcw size={13} />
-                  <span>
-                    {failCount > 0 ? `复核指纹并重试 (${failCount})` : '推进完成传输'}
-                  </span>
-                </button>
+                  {failCount > 0 ? `复核指纹并重试 (${failCount})` : '推进完成传输'}
+                </Button>
               </>
-            )}
-          </div>
+            ) : null}
+          </Space>
         }
       />
 
-      <LegacyGovernanceSummaryBar
-        metrics={[
-          {
-            label: '总体分发进度',
-            value: `${avgPct}% (${okCount}/${job.targets.length} 成功)`,
-            tone: job.tone === 'ok' ? 'ok' : 'warn',
-          },
-          {
-            label: '阻塞 / 异常节点',
-            value: `${failCount} 台`,
-            tone: failCount > 0 ? 'warn' : 'ok',
-          },
-          { label: '源文件与版本', value: `${job.fileName} (${job.fileVersion})` },
-          { label: '批次与限速策略', value: `${job.batchPolicy} · ${job.rateLimit}` },
-        ]}
-      />
+      <div className="mb-3">
+        <GovernanceSummaryBar
+          metrics={[
+            {
+              key: 'progress',
+              label: '总体分发进度',
+              value: `${avgPct}% (${okCount}/${job.targets.length} 成功)`,
+            },
+            {
+              key: 'failed',
+              label: '阻塞 / 异常节点',
+              value: `${failCount} 台`,
+            },
+            {
+              key: 'source',
+              label: '源文件与版本',
+              value: `${job.fileName} (${job.fileVersion})`,
+            },
+            {
+              key: 'policy',
+              label: '批次与限速策略',
+              value: `${job.batchPolicy} · ${job.rateLimit}`,
+            },
+          ]}
+        />
+      </div>
 
-      <div className="card p-4 mb-3">
-        <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5 mb-3">
-          <div className="flex items-center gap-2">
-            <FileCheck2 size={14} className="text-[var(--primary)]" />
-            <span className="text-[13px] font-semibold">分发单据与落盘完整性契约</span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => onView('fileLibrary')}
-          >
+      <Card
+        className="page-panel mb-3"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <IconCheckSquare className="text-[var(--brand-primary)]" />
+            <span>分发单据与落盘完整性契约</span>
+          </span>
+        }
+        extra={
+          <Button type="text" size="small" onClick={() => onView('fileLibrary')}>
             在受控文件库中查看源文件
-          </button>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-y-2.5 gap-x-4 text-[13px]">
+          </Button>
+        }
+      >
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-y-3 gap-x-4 text-body-sm">
           <div>
-            <span className="block text-[11px] text-[var(--text-muted)]">远端落盘路径</span>
-            <strong className="mono">{job.remotePath}</strong>
+            <span className="block text-caption text-[var(--text-tertiary)]">远端落盘路径</span>
+            <span className="font-medium mono">{job.remotePath}</span>
           </div>
           <div>
-            <span className="block text-[11px] text-[var(--text-muted)]">文件权限 / 属主</span>
+            <span className="block text-caption text-[var(--text-tertiary)]">文件权限 / 属主</span>
             <span className="mono">
               chmod {job.fileMode} · chown {job.ownerGroup}
             </span>
           </div>
           <div>
-            <span className="block text-[11px] text-[var(--text-muted)]">源文件大小</span>
-            <span className="mono">{job.fileSize}</span>
+            <span className="block text-caption text-[var(--text-tertiary)]">源文件大小</span>
+            <span className="tabular">{job.fileSize}</span>
           </div>
           <div>
-            <span className="block text-[11px] text-[var(--text-muted)]">发起人 / 创建时间</span>
-            <span className="mono">
+            <span className="block text-caption text-[var(--text-tertiary)]">
+              发起人 / 创建时间
+            </span>
+            <span className="tabular">
               @{job.operator} · {job.createdAt}
             </span>
           </div>
           <div className="col-span-2 md:col-span-4">
-            <span className="block text-[11px] text-[var(--text-muted)]">
+            <span className="block text-caption text-[var(--text-tertiary)]">
               源文件 SHA-256 强校验摘要
             </span>
-            <code className="mono text-[12px] text-[var(--text-secondary)]">
-              {job.sha256}
-            </code>
+            <code className="mono text-caption text-[var(--text-secondary)]">{job.sha256}</code>
           </div>
         </div>
-      </div>
+      </Card>
 
-      {failCount > 0 && (
-        <div className="card p-3 mb-3 border-[#fecdca] bg-[#fef3f2] flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 text-[13px] text-[#b42318]">
-            <ShieldAlert size={15} className="shrink-0" />
+      {failCount > 0 ? (
+        <Alert
+          className="mb-3"
+          type="error"
+          content={
             <span>
-              <strong>检测到 SSH HostKey 指纹变更拦截：</strong>
+              <span className="font-medium">检测到 SSH HostKey 指纹变更拦截：</span>
               {job.targets.find((t) => t.tone === 'danger')?.errorDiagnostic}
             </span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            onClick={() => setFingerprintReviewOpen(true)}
+          }
+          action={
+            <Button type="primary" size="small" onClick={() => setFingerprintReviewOpen(true)}>
+              人工复核指纹并重试
+            </Button>
+          }
+        />
+      ) : null}
+
+      <Card className="page-panel">
+        <Tabs
+          activeTab={tab}
+          onChange={(key) => setTab(key as 'targets' | 'timeline')}
+          type="line"
+        >
+          <Tabs.TabPane
+            key="targets"
+            title={`目标主机校验明细 (${job.targets.length})`}
           >
-            人工复核指纹并重试
-          </button>
-        </div>
-      )}
-
-      <div className="card">
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-2.5">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setTab('targets')}
-              className={`btn btn-sm ${tab === 'targets' ? 'btn-primary' : ''}`}
-            >
-              目标主机校验明细 ({job.targets.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('timeline')}
-              className={`btn btn-sm ${tab === 'timeline' ? 'btn-primary' : ''}`}
-            >
-              分发审计时间线 ({timelineEvents.length})
-            </button>
-          </div>
-        </div>
-
-        {tab === 'targets' && (
-          <LegacyAppTable
-            data={job.targets}
-            rowKey={(r) => r.ip}
-            columns={[
-              {
-                key: 'host',
-                title: '目标主机 / IP',
-                render: (r) => {
-                  const matched = hosts.find((h) => h.ip === r.ip);
-                  return (
+            <AppTable<OpsFiledistTargetItem>
+              data={job.targets}
+              rowKey="ip"
+              columns={targetColumns}
+              scroll={{ x: 'max-content' }}
+              pagination={false}
+            />
+          </Tabs.TabPane>
+          <Tabs.TabPane
+            key="timeline"
+            title={`分发审计时间线 (${timelineEvents.length})`}
+          >
+            <div className="flex flex-col gap-3 pt-2">
+              {timelineEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex items-start justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--panel-border)] p-3 text-body-sm"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <IconClockCircle className="mt-0.5 shrink-0 text-[var(--brand-primary)]" />
                     <div>
-                      <button
-                        type="button"
-                        className="mono font-semibold text-[var(--primary)] hover:underline"
-                        onClick={() => {
-                          if (matched) {
-                            setActiveHostId(matched.id);
-                          }
-                          onView('cmdbHostDetail');
-                        }}
-                      >
-                        {r.host}
-                      </button>
-                      <div className="mono text-[11px] text-[var(--text-muted)]">
-                        {r.ip}
-                      </div>
+                      <div className="font-medium text-[var(--text-primary)]">{ev.title}</div>
+                      <div className="text-caption text-[var(--text-secondary)]">{ev.detail}</div>
                     </div>
-                  );
-                },
-              },
-              {
-                key: 'conn',
-                title: 'SSH 通道与凭据',
-                render: (r) => <span className="text-[12px]">{r.conn}</span>,
-              },
-              {
-                key: 'pct',
-                title: '传输进度',
-                width: '180px',
-                render: (r) => (
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 flex-1 rounded bg-[var(--surface-hover)] overflow-hidden">
-                      <div
-                        className="h-full bg-[var(--primary)]"
-                        style={{ width: `${r.pct}%` }}
-                      />
-                    </div>
-                    <span className="mono text-[12px] w-9 text-right">
-                      {r.pct}%
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="tabular text-caption text-[var(--text-tertiary)]">
+                      {ev.time}
                     </span>
-                  </div>
-                ),
-              },
-              {
-                key: 'hash',
-                title: '远端 SHA-256 复核',
-                render: (r) => <span className="mono text-[12px]">{r.hash}</span>,
-              },
-              {
-                key: 'result',
-                title: '状态',
-                width: '125px',
-                render: (r) => <StatusBadge tone={r.tone}>{r.result}</StatusBadge>,
-              },
-              {
-                key: 'action',
-                title: '操作',
-                width: '180px',
-                render: (r) => (
-                  <div className="table-actions">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={handleRetryFailed}
-                    >
-                      <Play size={11} />
-                      <span>{r.tone !== 'ok' ? '单机重试' : '重新校验'}</span>
-                    </button>
-                  </div>
-                ),
-              },
-            ]}
-          />
-        )}
-
-        {tab === 'timeline' && (
-          <div className="p-4 space-y-3">
-            {timelineEvents.map((ev) => (
-              <div
-                key={ev.id}
-                className="flex items-start justify-between gap-3 rounded border border-[var(--border)] p-3 text-[13px]"
-              >
-                <div className="flex items-start gap-2.5">
-                  <Clock
-                    size={14}
-                    className="mt-0.5 shrink-0 text-[var(--primary)]"
-                  />
-                  <div>
-                    <div className="font-semibold text-[var(--text-primary)]">
-                      {ev.title}
-                    </div>
-                    <div className="text-[12px] text-[var(--text-secondary)]">
-                      {ev.detail}
-                    </div>
+                    <StatusBadge tone={ev.tone}>
+                      {ev.tone === 'danger' ? '拦截' : ev.tone === 'run' ? '传输' : '通过'}
+                    </StatusBadge>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="mono text-[12px] text-[var(--text-muted)]">
-                    {ev.time}
-                  </span>
-                  <StatusBadge tone={ev.tone}>
-                    {ev.tone === 'danger'
-                      ? '拦截'
-                      : ev.tone === 'run'
-                        ? '传输'
-                        : '通过'}
-                  </StatusBadge>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          </Tabs.TabPane>
+        </Tabs>
+      </Card>
 
-      <LegacyAppModal
+      <AppModal
         visible={fingerprintReviewOpen}
+        size="md"
         title="复核远端主机 SSH HostKey 指纹变更"
         onCancel={() => setFingerprintReviewOpen(false)}
-      >
-        <div className="space-y-3 text-[13px]">
-          <div className="rounded border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-1.5 mono text-[12px]">
-            <div>目标节点：ops-prod-03 (10.24.6.23:22)</div>
-            <div className="text-[var(--text-muted)]">
-              旧基线指纹：SHA256:old8K1xL9pQ2vM5tN7bC4dF0wE3rY6uI8oP1aS2dF
-            </div>
-            <div className="text-[var(--primary)] font-semibold">
-              新探测指纹：SHA256:new4M7nB9vC2xZ5lK8jH1gF3dS6aP0oI9uY7tR4eW
-            </div>
-          </div>
-          <div className="flex justify-start gap-2 pt-2">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setFingerprintReviewOpen(false)}
-            >
-              暂不放行
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={handleRetryFailed}
-            >
+        footer={
+          <Space>
+            <Button onClick={() => setFingerprintReviewOpen(false)}>暂不放行</Button>
+            <Button type="primary" onClick={handleRetryFailed}>
               确认重装基线并继续分发
-            </button>
+            </Button>
+          </Space>
+        }
+      >
+        <div className="rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)] p-3 flex flex-col gap-1.5 mono text-caption">
+          <div>目标节点：ops-prod-03 (10.24.6.23:22)</div>
+          <div className="text-[var(--text-tertiary)]">
+            旧基线指纹：SHA256:old8K1xL9pQ2vM5tN7bC4dF0wE3rY6uI8oP1aS2dF
+          </div>
+          <div className="text-[var(--brand-primary)] font-medium">
+            新探测指纹：SHA256:new4M7nB9vC2xZ5lK8jH1gF3dS6aP0oI9uY7tR4eW
           </div>
         </div>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+      </AppModal>
+    </PageContainer>
   );
 };
 

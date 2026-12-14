@@ -3,9 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Shield, Terminal, X } from 'lucide-react';
+import { Alert, Button, Checkbox, Radio } from '@arco-design/web-react';
+import {
+  IconCommand,
+  IconExclamationCircle,
+  IconSafe,
+} from '@arco-design/web-react/icon';
 import {
   AppLayout,
+  AppModal,
   applyPantheonColorMode,
   applyPantheonTheme,
   configureDefaultSiteBrand,
@@ -225,42 +231,29 @@ export default function App() {
   };
 
   const workspaceSwitcher = (
-    <div
-      className="inline-flex items-center rounded-[4px] border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5 mr-2 shrink-0"
-      role="tablist"
+    <Radio.Group
+      type="button"
+      size="small"
+      value={workspaceMode}
+      onChange={(val) => handleSwitchWorkspace(val as OpsWorkspaceMode)}
+      className="ops-workspace-switcher shrink-0"
       aria-label="切换业务工作区与后台管理"
     >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={workspaceMode === 'ops'}
-        onClick={() => handleSwitchWorkspace('ops')}
-        className={`inline-flex items-center gap-1.5 rounded-[3px] border-0 px-2.5 py-1 text-[12px] transition-colors ${
-          workspaceMode === 'ops'
-            ? 'bg-[var(--primary)] font-semibold text-white shadow-xs'
-            : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-        }`}
-      >
-        <Terminal size={12} />
-        <span className="hidden sm:inline">运维控制台</span>
-        <span className="sm:hidden">运维</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={workspaceMode === 'admin'}
-        onClick={() => handleSwitchWorkspace('admin')}
-        className={`inline-flex items-center gap-1.5 rounded-[4px] border-0 px-2.5 py-1 text-[12px] transition-colors ${
-          workspaceMode === 'admin'
-            ? 'bg-[var(--primary)] font-semibold text-white shadow-xs'
-            : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-        }`}
-      >
-        <Shield size={12} />
-        <span className="hidden sm:inline">系统管理</span>
-        <span className="sm:hidden">后台</span>
-      </button>
-    </div>
+      <Radio value="ops">
+        <span className="inline-flex items-center gap-1">
+          <IconCommand />
+          <span className="hidden sm:inline">运维控制台</span>
+          <span className="sm:hidden">运维</span>
+        </span>
+      </Radio>
+      <Radio value="admin">
+        <span className="inline-flex items-center gap-1">
+          <IconSafe />
+          <span className="hidden sm:inline">系统管理</span>
+          <span className="sm:hidden">后台</span>
+        </span>
+      </Radio>
+    </Radio.Group>
   );
 
   // Inherit all 23 Pantheon Base pages directly from @pantheon/base-ui
@@ -429,73 +422,70 @@ export default function App() {
     ...businessPages,
   };
 
-  const opsDeployConfirmModal =
-    overlay === 'deployConfirm' ? (
-      <div className="overlay-scrim" onMouseDown={() => setOverlay(null)}>
-        <section
-          className="confirm-dialog"
-          role="alertdialog"
-          aria-label="确认创建生产部署任务"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <header className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-full bg-[#fffaeb] border border-[#fedf89] text-[#b54708] grid place-items-center shrink-0">
-              <AlertTriangle size={18} />
-            </div>
-            <div className="flex-1">
-              <h2>确认发起生产环境变更预检</h2>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setOverlay(null)}
-              aria-label="关闭"
-            >
-              <X size={15} />
-            </button>
-          </header>
-
-          <div className="confirm-summary">
-            <div className="confirm-summary-row">
-              <span>变更制品</span>
-              <strong>payment-service v2.7.1</strong>
-            </div>
-            <div className="confirm-summary-row">
-              <span>目标环境与范围</span>
-              <strong>订单中心 · PROD 生产环境 · 3 台主机</strong>
-            </div>
+  const opsDeployConfirmModal = (
+    <AppModal
+      visible={overlay === 'deployConfirm'}
+      size="md"
+      maskClosable
+      onCancel={() => {
+        setDeployAck(false);
+        setOverlay(null);
+      }}
+      title={
+        <span className="inline-flex items-center gap-2">
+          <IconExclamationCircle className="text-[var(--color-warning)]" />
+          <span>确认发起生产环境变更预检</span>
+        </span>
+      }
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button
+            onClick={() => {
+              setDeployAck(false);
+              setOverlay(null);
+            }}
+          >
+            取消
+          </Button>
+          <Button
+            type="primary"
+            disabled={!deployAck}
+            onClick={handleConfirmDeploy}
+          >
+            确认进入执行台
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-3.5">
+        <Alert
+          type="warning"
+          showIcon
+          content="生产环境发布变更将写入审计流水并按分批灰度策略执行，请核对目标范围。"
+        />
+        <div className="rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)] px-3.5 py-2.5 flex flex-col gap-2 text-body-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[var(--text-secondary)]">变更制品</span>
+            <strong className="font-medium text-[var(--text-primary)] mono">
+              payment-service v2.7.1
+            </strong>
           </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[var(--text-secondary)]">目标环境与范围</span>
+            <strong className="font-medium text-[var(--text-primary)]">
+              订单中心 · PROD 生产环境 · 3 台主机
+            </strong>
+          </div>
+        </div>
 
-          <label className="flex items-start gap-2 text-[13px] text-[var(--text-secondary)] my-3 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={deployAck}
-              onChange={(e) => setDeployAck(e.target.checked)}
-              className="mt-0.5 w-4 h-4 accent-[var(--primary)]"
-            />
-            <span>我已核对目标生产批次范围与当前活跃告警影响</span>
-          </label>
-
-          <footer className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setOverlay(null)}
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!deployAck}
-              onClick={handleConfirmDeploy}
-            >
-              确认进入执行台
-            </button>
-          </footer>
-        </section>
+        <Checkbox checked={deployAck} onChange={setDeployAck}>
+          <span className="text-body-sm text-[var(--text-secondary)]">
+            我已核对目标生产批次范围与当前活跃告警影响
+          </span>
+        </Checkbox>
       </div>
-    ) : null;
+    </AppModal>
+  );
 
   return (
     <OpsWorkflowProvider>

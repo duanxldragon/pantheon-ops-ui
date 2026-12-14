@@ -1,13 +1,31 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Edit3, Layers, Plus, Server, Trash2 } from 'lucide-react';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
-} from '../../../../components';
+  Button,
+  Card,
+  Checkbox,
+  Form,
+  Input,
+  Select,
+  Space,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import {
+  IconApps,
+  IconCopy,
+  IconDelete,
+  IconEdit,
+  IconStorage,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+} from '@pantheon/base-ui';
 import type { View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -17,6 +35,12 @@ import {
   type OpsHostAsset,
   type OpsHostGroupRecord,
 } from '../../shared';
+
+interface GroupWithMatches {
+  id: string;
+  group: OpsHostGroupRecord;
+  matched: OpsHostAsset[];
+}
 
 function matchGroupHosts(grp: OpsHostGroupRecord, hosts: OpsHostAsset[]): OpsHostAsset[] {
   if (grp.kind === '静态人工分组') {
@@ -30,8 +54,10 @@ function matchGroupHosts(grp: OpsHostGroupRecord, hosts: OpsHostAsset[]): OpsHos
       return h.role === grp.roleMatch || h.role === 'cache' || labels.role === grp.roleMatch;
     }
     if (expr.includes('rocky-9')) {
-      return (labels.os_family === 'rocky-9' || h.os.toLowerCase().includes('rocky')) &&
-        (!expr.includes('env="prod"') || labels.env === 'prod');
+      return (
+        (labels.os_family === 'rocky-9' || h.os.toLowerCase().includes('rocky')) &&
+        (!expr.includes('env="prod"') || labels.env === 'prod')
+      );
     }
     if (expr.includes('env=')) {
       const m = expr.match(/env="([^"]+)"/);
@@ -70,9 +96,10 @@ const CmdbGroupListPage: React.FC<{
   const [editGroup, setEditGroup] = useState<OpsHostGroupRecord | null>(null);
   const [deleteGroup, setDeleteGroup] = useState<OpsHostGroupRecord | null>(null);
 
-  const groupsWithMatches = useMemo(
+  const groupsWithMatches = useMemo<GroupWithMatches[]>(
     () =>
       hostGroups.map((g) => ({
+        id: g.id,
         group: g,
         matched: matchGroupHosts(g, hosts),
       })),
@@ -129,8 +156,7 @@ const CmdbGroupListPage: React.FC<{
     });
   }, [newKind, newEnvTag, newOsTag, newRoleTag, newManualIps, hosts]);
 
-  const handleCreateGroup = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateGroup = () => {
     const created = addHostGroup({
       name: newName.trim() || `标签分组-${Date.now().toString().slice(-3)}`,
       kind: newKind,
@@ -149,8 +175,123 @@ const CmdbGroupListPage: React.FC<{
     );
   };
 
+  const columns: ColumnProps<GroupWithMatches>[] = [
+    {
+      title: '分组名称',
+      dataIndex: 'id',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, record) => (
+        <Tooltip content={`${record.group.name} (${record.group.id})`}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-7 h-7 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] text-[var(--brand-primary)] grid place-items-center shrink-0">
+              <IconApps />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="font-medium text-[var(--text-primary)] truncate">
+                {record.group.name}
+              </div>
+              <div className="mono text-caption text-[var(--text-tertiary)] truncate">
+                {record.group.id}
+              </div>
+            </div>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '分组模式',
+      dataIndex: 'kind',
+      width: 148,
+      render: (_: unknown, record) => (
+        <StatusBadge tone={record.group.kind === '动态规则分组' ? 'ok' : 'idle'}>
+          {record.group.kind}
+        </StatusBadge>
+      ),
+    },
+    {
+      title: '标签过滤条件',
+      dataIndex: 'ruleExpr',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, record) => (
+        <Tooltip content={record.group.ruleExpr}>
+          <span className="block truncate mono text-caption text-[var(--text-secondary)]">
+            {record.group.ruleExpr}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '实时成员数',
+      dataIndex: 'matchedCount',
+      width: 112,
+      render: (_: unknown, record) => (
+        <span className="whitespace-nowrap tabular font-medium text-[var(--brand-primary)]">
+          {record.matched.length} 台
+        </span>
+      ),
+    },
+    {
+      title: '说明',
+      dataIndex: 'description',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, record) => (
+        <Tooltip content={record.group.description}>
+          <span className="block truncate text-body-sm text-[var(--text-secondary)]">
+            {record.group.description}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '操作',
+      dataIndex: 'actions',
+      width: 216,
+      fixed: 'right',
+      render: (_: unknown, record) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedId(record.group.id);
+            }}
+          >
+            查看成员
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconEdit />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditGroup({ ...record.group });
+            }}
+          >
+            编辑
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            icon={<IconDelete />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeleteGroup(record.group);
+            }}
+          >
+            删除
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="CMDB / 资产分组"
         title="主机分组与标签动态视图"
@@ -184,10 +325,10 @@ const CmdbGroupListPage: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           activeEntry ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title="分组定义与命中成员"
               extra={
                 <StatusBadge tone={activeEntry.matched.length > 0 ? 'ok' : 'idle'}>
@@ -195,57 +336,74 @@ const CmdbGroupListPage: React.FC<{
                 </StatusBadge>
               }
             >
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <h3 className="text-[15px] font-bold m-0">{activeEntry.group.name}</h3>
-                <code className="mono text-[11px] text-[var(--text-muted)]">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-body font-semibold m-0 text-[var(--text-primary)] truncate">
+                  {activeEntry.group.name}
+                </h3>
+                <code className="mono text-caption text-[var(--text-tertiary)] shrink-0">
                   {activeEntry.group.id}
                 </code>
               </div>
-              <p className="text-[12px] text-[var(--text-secondary)] mt-0 mb-3">
+              <p className="text-caption text-[var(--text-secondary)] m-0">
                 {activeEntry.group.description}
               </p>
 
-              <span className="section-micro-label">标签过滤条件表达式</span>
-              <div className="p-2.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] mono text-[12px] mb-3">
-                {activeEntry.group.ruleExpr}
+              <div>
+                <span className="block text-caption font-medium text-[var(--text-tertiary)] mb-1">
+                  标签过滤条件表达式
+                </span>
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] mono text-caption break-all">
+                  {activeEntry.group.ruleExpr}
+                </div>
               </div>
 
-              <span className="section-micro-label">
-                实时计算成员列表 ({activeEntry.matched.length})
-              </span>
-              {activeEntry.matched.length === 0 ? (
-                <div className="p-3 rounded border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
-                  当前暂无主机命中此标签条件。
-                </div>
-              ) : (
-                <div className="flex flex-col gap-1.5 max-h-[260px] overflow-y-auto">
-                  {activeEntry.matched.map((h) => (
-                    <button
-                      type="button"
-                      key={h.ip}
-                      onClick={() => {
-                        setActiveHostId(h.id);
-                        onView('cmdbHostDetail');
-                      }}
-                      className="px-2.5 py-2 rounded border border-[var(--border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--primary)] flex items-center justify-between text-left text-[12px] transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <strong className="block mono truncate text-[var(--text-primary)]">
-                          {h.name}
-                        </strong>
-                        <small className="text-[11px] text-[var(--text-muted)] mono">
-                          {h.ip} · {h.os}
-                        </small>
+              <div>
+                <span className="block text-caption font-medium text-[var(--text-tertiary)] mb-1.5">
+                  实时计算成员列表 ({activeEntry.matched.length})
+                </span>
+                {activeEntry.matched.length === 0 ? (
+                  <div className="p-3 rounded-[var(--radius-md)] border border-dashed border-[var(--panel-border)] text-caption text-[var(--text-tertiary)]">
+                    当前暂无主机命中此标签条件。
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5 max-h-[260px] overflow-y-auto">
+                    {activeEntry.matched.map((h) => (
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        key={h.ip}
+                        onClick={() => {
+                          setActiveHostId(h.id);
+                          onView('cmdbHostDetail');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveHostId(h.id);
+                            onView('cmdbHostDetail');
+                          }
+                        }}
+                        className="px-2.5 py-2 rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)] hover:border-[var(--brand-primary)] flex items-center justify-between gap-2 text-left text-caption cursor-pointer transition-colors"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium truncate text-[var(--text-primary)]">
+                            {h.name}
+                          </div>
+                          <div className="text-caption text-[var(--text-tertiary)] truncate">
+                            <span className="mono">{h.ip}</span> · {h.os}
+                          </div>
+                        </div>
+                        <StatusBadge tone={h.tone}>{h.status}</StatusBadge>
                       </div>
-                      <StatusBadge tone={h.tone}>{h.status}</StatusBadge>
-                    </button>
-                  ))}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
+              </div>
 
-              <button
-                type="button"
-                className="btn btn-sm btn-wide mt-3"
+              <Button
+                long
+                size="small"
+                icon={<IconCopy />}
                 onClick={() =>
                   onToast(
                     '已复制分组引用标识 (GroupRef)',
@@ -253,321 +411,245 @@ const CmdbGroupListPage: React.FC<{
                   )
                 }
               >
-                <Copy size={13} />
-                <span>复制只读分组引用 ID ({activeEntry.group.id})</span>
-              </button>
-            </LegacySideRailPanel>
+                复制只读分组引用 ID ({activeEntry.group.id})
+              </Button>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder="搜索分组名称或标签过滤条件表达式"
-            filterOptions={['全部类型', '动态规则分组', '静态人工分组']}
-            filterValue={kindFilter}
-            onFilterChange={setKindFilter}
-            onReset={() => {
-              setQuery('');
-              setKindFilter('全部类型');
-            }}
+        <SearchToolbar
+          keyword={query}
+          keywordPlaceholder="搜索分组名称或标签过滤条件表达式"
+          onKeywordChange={setQuery}
+          inlineFilters={
+            <Select
+              style={{ width: 160 }}
+              value={kindFilter}
+              onChange={(val) => setKindFilter(val)}
+              options={[
+                { label: '全部类型', value: '全部类型' },
+                { label: '动态规则分组', value: '动态规则分组' },
+                { label: '静态人工分组', value: '静态人工分组' },
+              ]}
+            />
+          }
+          hasActiveFilters={Boolean(query.trim() || kindFilter !== '全部类型')}
+          onClearAll={() => {
+            setQuery('');
+            setKindFilter('全部类型');
+          }}
+        />
+
+        <Card className="page-panel">
+          <AppTable<GroupWithMatches>
+            rowKey="id"
+            columns={columns}
+            data={filtered}
+            emptyText="暂无匹配的资产分组"
+            scroll={{ x: 'max-content' }}
+            pagination={false}
+            rowClassName={(record) =>
+              activeEntry?.group.id === record.group.id ? 'arco-table-tr-hover' : ''
+            }
+            onRow={(record) => ({
+              onClick: () => setSelectedId(record.group.id),
+              style: { cursor: 'pointer' },
+            })}
           />
+        </Card>
+      </PageSplitLayout>
 
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>分组名称</th>
-                <th>分组模式</th>
-                <th>标签过滤条件</th>
-                <th>实时成员数</th>
-                <th>说明</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(({ group, matched }) => (
-                <tr
-                  key={group.id}
-                  className={activeEntry?.group.id === group.id ? 'selected' : ''}
-                  onClick={() => setSelectedId(group.id)}
-                >
-                  <td>
-                    <div className="cell-primary">
-                      <span className="record-badge-icon">
-                        <Layers size={14} />
-                      </span>
-                      <div>
-                        <strong>{group.name}</strong>
-                        <small className="block mono text-[11px] text-[var(--text-muted)]">
-                          {group.id}
-                        </small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <StatusBadge
-                      tone={group.kind === '动态规则分组' ? 'ok' : 'idle'}
-                    >
-                      {group.kind}
-                    </StatusBadge>
-                  </td>
-                  <td className="mono text-[12px] text-[var(--text-secondary)]">
-                    {group.ruleExpr}
-                  </td>
-                  <td className="tabular font-semibold text-[var(--primary)]">
-                    {matched.length} 台
-                  </td>
-                  <td className="text-[12px] text-[var(--text-secondary)] max-w-[240px] truncate">
-                    {group.description}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedId(group.id);
-                        }}
-                      >
-                        查看成员
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditGroup({ ...group });
-                        }}
-                      >
-                        <Edit3 size={12} />
-                        <span>编辑</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-[var(--danger)]"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteGroup(group);
-                        }}
-                      >
-                        <Trash2 size={12} />
-                        <span>删除</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
-        </section>
-      </LegacyPageSplitLayout>
-
-      <LegacyAppModal
+      <AppModal
         visible={createOpen}
         size="md"
         title="新建 CMDB 主机分组"
-        subtitle="持久化标签过滤条件表达式，成员列表根据主机当前标签实时计算"
         onCancel={() => setCreateOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setCreateOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="create-cmdb-group-form" className="btn btn-primary">
-              保存分组（命中 {previewHosts.length} 台）
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setCreateOpen(false)}
+            onSubmit={handleCreateGroup}
+            submitText={`保存分组（命中 ${previewHosts.length} 台）`}
+          />
         }
       >
-        <form id="create-cmdb-group-form" onSubmit={handleCreateGroup} className="flex flex-col gap-3">
+        <Form layout="vertical">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>分组名称 *</span>
-              <input
+            <Form.Item label="分组名称" required>
+              <Input
                 value={newName}
-                onChange={(e) => setNewName(e.target.value)}
+                onChange={setNewName}
                 placeholder="例如：生产环境 Ubuntu 节点组"
               />
-            </label>
-            <label className="form-field m-0">
-              <span>分组模式 *</span>
-              <select
+            </Form.Item>
+            <Form.Item label="分组模式" required>
+              <Select
                 value={newKind}
-                onChange={(e) =>
-                  setNewKind(e.target.value as '动态规则分组' | '静态人工分组')
-                }
-              >
-                <option value="动态规则分组">动态规则分组（按主机标签表达式）</option>
-                <option value="静态人工分组">静态人工勾选分组</option>
-              </select>
-            </label>
+                onChange={(val) => setNewKind(val as '动态规则分组' | '静态人工分组')}
+                options={[
+                  { label: '动态规则分组（按主机标签表达式）', value: '动态规则分组' },
+                  { label: '静态人工勾选分组', value: '静态人工分组' },
+                ]}
+              />
+            </Form.Item>
           </div>
 
           {newKind === '动态规则分组' ? (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className="form-field m-0">
-                <span>标签 env</span>
-                <select value={newEnvTag} onChange={(e) => setNewEnvTag(e.target.value)}>
-                  <option value="">不限</option>
-                  <option value="prod">prod</option>
-                  <option value="test">test</option>
-                  <option value="common">common</option>
-                </select>
-              </label>
-              <label className="form-field m-0">
-                <span>标签 os_family</span>
-                <select value={newOsTag} onChange={(e) => setNewOsTag(e.target.value)}>
-                  <option value="">不限</option>
-                  <option value="rocky-9">rocky-9</option>
-                  <option value="ubuntu-24">ubuntu-24</option>
-                  <option value="debian-12">debian-12</option>
-                </select>
-              </label>
-              <label className="form-field m-0">
-                <span>标签 role</span>
-                <select value={newRoleTag} onChange={(e) => setNewRoleTag(e.target.value)}>
-                  <option value="">不限</option>
-                  <option value="gateway">gateway</option>
-                  <option value="api">api</option>
-                  <option value="cache">cache</option>
-                  <option value="db">db</option>
-                  <option value="compute">compute</option>
-                </select>
-              </label>
+              <Form.Item label="标签 env">
+                <Select
+                  value={newEnvTag}
+                  onChange={setNewEnvTag}
+                  options={[
+                    { label: '不限', value: '' },
+                    { label: 'prod', value: 'prod' },
+                    { label: 'test', value: 'test' },
+                    { label: 'common', value: 'common' },
+                  ]}
+                />
+              </Form.Item>
+              <Form.Item label="标签 os_family">
+                <Select
+                  value={newOsTag}
+                  onChange={setNewOsTag}
+                  options={[
+                    { label: '不限', value: '' },
+                    { label: 'rocky-9', value: 'rocky-9' },
+                    { label: 'ubuntu-24', value: 'ubuntu-24' },
+                    { label: 'debian-12', value: 'debian-12' },
+                  ]}
+                />
+              </Form.Item>
+              <Form.Item label="标签 role">
+                <Select
+                  value={newRoleTag}
+                  onChange={setNewRoleTag}
+                  options={[
+                    { label: '不限', value: '' },
+                    { label: 'gateway', value: 'gateway' },
+                    { label: 'api', value: 'api' },
+                    { label: 'cache', value: 'cache' },
+                    { label: 'db', value: 'db' },
+                    { label: 'compute', value: 'compute' },
+                  ]}
+                />
+              </Form.Item>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[180px] overflow-y-auto p-2 rounded border border-[var(--border)]">
-              {hosts.map((h) => (
-                <label key={h.ip} className="flex items-center gap-2 text-[12px] cursor-pointer">
-                  <input
-                    type="checkbox"
+            <Form.Item label="选择静态成员主机">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[180px] overflow-y-auto p-2.5 rounded-[var(--radius-md)] border border-[var(--panel-border)]">
+                {hosts.map((h) => (
+                  <Checkbox
+                    key={h.ip}
                     checked={newManualIps.includes(h.ip)}
                     onChange={() =>
                       setNewManualIps((prev) =>
                         prev.includes(h.ip) ? prev.filter((x) => x !== h.ip) : [...prev, h.ip],
                       )
                     }
-                    className="w-4 h-4 accent-[var(--primary)]"
-                  />
-                  <span className="mono truncate">
-                    {h.name} ({h.ip})
-                  </span>
-                </label>
-              ))}
-            </div>
+                  >
+                    <span className="text-caption">
+                      {h.name} (<span className="mono">{h.ip}</span>)
+                    </span>
+                  </Checkbox>
+                ))}
+              </div>
+            </Form.Item>
           )}
 
-          <label className="form-field m-0">
-            <span>分组说明</span>
-            <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} />
-          </label>
+          <Form.Item label="分组说明">
+            <Input value={newDesc} onChange={setNewDesc} />
+          </Form.Item>
 
-          <div className="p-2.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[12px] flex items-center justify-between gap-2">
+          <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] text-caption flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5">
-              <Server size={14} className="text-[var(--primary)]" />
+              <IconStorage className="text-[var(--brand-primary)]" />
               <span>
-                实时预览命中：<strong className="ml-0.5">{previewHosts.length} 台</strong>
+                实时预览命中：<strong className="ml-0.5 tabular">{previewHosts.length} 台</strong>
               </span>
             </span>
-            <code className="mono text-[12px] text-[var(--text-secondary)]">
+            <code className="mono text-caption text-[var(--text-secondary)]">
               {builtRuleExpr}
             </code>
           </div>
-        </form>
-      </LegacyAppModal>
+        </Form>
+      </AppModal>
 
-      <LegacyAppModal
+      <AppModal
         visible={editGroup !== null}
         size="md"
-        title="编辑资产分组"
-        subtitle={editGroup ? `分组 ID：${editGroup.id}` : ''}
+        title={editGroup ? `编辑资产分组 · ${editGroup.id}` : '编辑资产分组'}
         onCancel={() => setEditGroup(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setEditGroup(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                if (!editGroup) return;
-                updateHostGroup(editGroup.id, {
-                  name: editGroup.name.trim() || editGroup.id,
-                  kind: editGroup.kind,
-                  ruleExpr: editGroup.ruleExpr.trim() || 'env="*"',
-                  description: editGroup.description.trim(),
-                });
-                onToast('分组已更新', `已保存「${editGroup.name}」的分组配置`);
-                setEditGroup(null);
-              }}
-            >
-              保存修改
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setEditGroup(null)}
+            onSubmit={() => {
+              if (!editGroup) return;
+              updateHostGroup(editGroup.id, {
+                name: editGroup.name.trim() || editGroup.id,
+                kind: editGroup.kind,
+                ruleExpr: editGroup.ruleExpr.trim() || 'env="*"',
+                description: editGroup.description.trim(),
+              });
+              onToast('分组已更新', `已保存「${editGroup.name}」的分组配置`);
+              setEditGroup(null);
+            }}
+            submitText="保存修改"
+          />
         }
       >
         {editGroup && (
-          <div className="flex flex-col gap-3">
+          <Form layout="vertical">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="form-field m-0">
-                <span>分组名称 *</span>
-                <input
+              <Form.Item label="分组名称" required>
+                <Input
                   value={editGroup.name}
-                  onChange={(e) => setEditGroup({ ...editGroup, name: e.target.value })}
+                  onChange={(val) => setEditGroup({ ...editGroup, name: val })}
                 />
-              </label>
-              <label className="form-field m-0">
-                <span>分组模式</span>
-                <select
+              </Form.Item>
+              <Form.Item label="分组模式">
+                <Select
                   value={editGroup.kind}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setEditGroup({
                       ...editGroup,
-                      kind: e.target.value as '动态规则分组' | '静态人工分组',
+                      kind: val as '动态规则分组' | '静态人工分组',
                     })
                   }
-                >
-                  <option value="动态规则分组">动态规则分组</option>
-                  <option value="静态人工分组">静态人工分组</option>
-                </select>
-              </label>
+                  options={[
+                    { label: '动态规则分组', value: '动态规则分组' },
+                    { label: '静态人工分组', value: '静态人工分组' },
+                  ]}
+                />
+              </Form.Item>
             </div>
-            <label className="form-field m-0">
-              <span>标签过滤条件表达式 *</span>
-              <input
+            <Form.Item label="标签过滤条件表达式" required>
+              <Input
                 className="mono"
                 value={editGroup.ruleExpr}
-                onChange={(e) => setEditGroup({ ...editGroup, ruleExpr: e.target.value })}
+                onChange={(val) => setEditGroup({ ...editGroup, ruleExpr: val })}
               />
-            </label>
-            <label className="form-field m-0">
-              <span>分组说明</span>
-              <input
+            </Form.Item>
+            <Form.Item label="分组说明">
+              <Input
                 value={editGroup.description}
-                onChange={(e) => setEditGroup({ ...editGroup, description: e.target.value })}
+                onChange={(val) => setEditGroup({ ...editGroup, description: val })}
               />
-            </label>
-          </div>
+            </Form.Item>
+          </Form>
         )}
-      </LegacyAppModal>
+      </AppModal>
 
-      <LegacyAppModal
+      <AppModal
         visible={deleteGroup !== null}
         size="sm"
         title="确认删除资产分组"
-        subtitle={deleteGroup ? `即将删除分组「${deleteGroup.name} (${deleteGroup.id})」` : ''}
         onCancel={() => setDeleteGroup(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setDeleteGroup(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
+          <Space size={8}>
+            <Button onClick={() => setDeleteGroup(null)}>取消</Button>
+            <Button
+              type="primary"
+              status="danger"
               onClick={() => {
                 if (!deleteGroup) return;
                 removeHostGroup(deleteGroup.id);
@@ -576,15 +658,22 @@ const CmdbGroupListPage: React.FC<{
               }}
             >
               确认删除
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <p className="text-[14px] text-[var(--text-secondary)] m-0">
-          删除资产分组仅移除分组视图定义，不会删除分组下匹配的 CMDB 主机资产。
-        </p>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+        <div className="flex flex-col gap-2">
+          {deleteGroup ? (
+            <p className="text-body font-medium text-[var(--text-primary)] m-0">
+              即将删除分组「{deleteGroup.name} (<span className="mono">{deleteGroup.id}</span>)」
+            </p>
+          ) : null}
+          <p className="text-body-sm text-[var(--text-secondary)] m-0">
+            删除资产分组仅移除分组视图定义，不会删除分组下匹配的 CMDB 主机资产。
+          </p>
+        </div>
+      </AppModal>
+    </PageContainer>
   );
 };
 

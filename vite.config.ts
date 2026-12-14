@@ -1,8 +1,10 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import {defineConfig} from 'vite';
+
+const here = import.meta.dirname;
 
 export default defineConfig(() => {
   return {
@@ -13,7 +15,7 @@ export default defineConfig(() => {
         name: 'watch-pantheon-base-ui',
         configureServer(server) {
           if (process.env.DISABLE_HMR !== 'true') {
-            server.watcher.add(path.resolve(__dirname, '../pantheon-base-ui/src'));
+            server.watcher.add(path.resolve(here, '../pantheon-base-ui/src'));
           }
         },
       },
@@ -27,8 +29,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(here, 'dist');
+          const srcAssets = path.resolve(here, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -41,20 +43,33 @@ export default defineConfig(() => {
       // this node_modules; dedupe keeps one React / Arco / i18n instance.
       dedupe: ['react', 'react-dom', '@arco-design/web-react', 'i18next', 'react-i18next', 'dayjs'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
-        '@pantheon/base-ui': path.resolve(__dirname, '../pantheon-base-ui/src'),
-        '@pantheon/foundation': path.resolve(__dirname, '../pantheon-base/frontend/src'),
-        react: path.resolve(__dirname, 'node_modules/react'),
-        'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
-        '@arco-design/web-react': path.resolve(__dirname, 'node_modules/@arco-design/web-react'),
-        i18next: path.resolve(__dirname, 'node_modules/i18next'),
-        'react-i18next': path.resolve(__dirname, 'node_modules/react-i18next'),
-        dayjs: path.resolve(__dirname, 'node_modules/dayjs'),
+        '@': path.resolve(here, '.'),
+        '@pantheon/base-ui': path.resolve(here, '../pantheon-base-ui/src'),
+        '@pantheon/foundation': path.resolve(here, '../pantheon-base/frontend/src'),
+        react: path.resolve(here, 'node_modules/react'),
+        'react-dom': path.resolve(here, 'node_modules/react-dom'),
+        '@arco-design/web-react': path.resolve(here, 'node_modules/@arco-design/web-react'),
+        i18next: path.resolve(here, 'node_modules/i18next'),
+        'react-i18next': path.resolve(here, 'node_modules/react-i18next'),
+        dayjs: path.resolve(here, 'node_modules/dayjs'),
       },
+    },
+    optimizeDeps: {
+      entries: ['index.html', 'src/**/*.{ts,tsx}', '../pantheon-base-ui/src/**/*.{ts,tsx}'],
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        '@arco-design/web-react',
+        '@arco-design/web-react/icon',
+        'dayjs',
+        'i18next',
+        'react-i18next',
+      ],
     },
     server: {
       fs: {
-        allow: [path.resolve(__dirname, '..')],
+        allow: [path.resolve(here, '..')],
       },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

@@ -1,23 +1,44 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  Download,
-  Globe,
-  Network,
-  Plus,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+  Alert,
+  Button,
+  Card,
+  Dropdown,
+  Form,
+  Grid,
+  Input,
+  InputNumber,
+  Menu,
+  Select,
+  Space,
+  Tabs,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconCheck,
+  IconCode,
+  IconCopy,
+  IconDelete,
+  IconDownload,
+  IconEdit,
+  IconEye,
+  IconLaunch,
+  IconMore,
+  IconPlus,
+  IconPublic,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -28,10 +49,13 @@ import {
   DataImportModal,
   DetailAuditDrawer,
   MetricCardGrid,
-  StatusBadge,
 } from '../../shared';
 import { ClusterContextBar } from '../shared/ClusterContextBar';
 import { useK8sClusters } from '../shared/K8sClusterContext';
+
+const Row = Grid.Row;
+const Col = Grid.Col;
+const FormItem = Form.Item;
 
 export type K8sServiceType = 'ClusterIP' | 'NodePort' | 'LoadBalancer' | 'Headless';
 
@@ -70,6 +94,22 @@ export interface K8sServiceRow {
   state: string;
   tone: Tone;
   diagnosis: string;
+}
+
+const SELECTED_ROW_CLASS = '[&>td]:bg-[var(--brand-primary-muted)]!';
+
+function toneToTagColor(tone: Tone): 'green' | 'orange' | 'red' | 'arcoblue' | 'gray' {
+  if (tone === 'ok') return 'green';
+  if (tone === 'warn') return 'orange';
+  if (tone === 'danger') return 'red';
+  if (tone === 'run') return 'arcoblue';
+  return 'gray';
+}
+
+function serviceTypeTagColor(type: K8sServiceType): 'arcoblue' | 'orange' | 'gray' {
+  if (type === 'LoadBalancer') return 'arcoblue';
+  if (type === 'NodePort') return 'orange';
+  return 'gray';
 }
 
 const INITIAL_SERVICES: K8sServiceRow[] = [
@@ -532,8 +572,7 @@ spec:
     setModalOpen(true);
   };
 
-  const handleSaveService = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveService = () => {
     const resolvedName =
       editorTab === 'form'
         ? formName.trim()
@@ -659,8 +698,155 @@ spec:
     ),
   ];
 
+  const columns: ColumnProps<K8sServiceRow>[] = [
+    {
+      title: '服务名称 / 命名空间',
+      dataIndex: 'name',
+      width: 184,
+      ellipsis: true,
+      render: (_: unknown, svc) => (
+        <div className="min-w-0" style={{ maxWidth: 164 }}>
+          <Tooltip content={svc.name}>
+            <div className="font-medium mono truncate text-[var(--text-primary)]">{svc.name}</div>
+          </Tooltip>
+          <Tooltip content={`${svc.ns} · ${svc.selector}`}>
+            <div className="text-caption mono text-[var(--text-tertiary)] truncate">
+              {svc.ns} · {svc.selector}
+            </div>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '类型与地址',
+      dataIndex: 'type',
+      width: 148,
+      ellipsis: true,
+      render: (_: unknown, svc) => {
+        const addr = svc.externalIP ? `${svc.clusterIP} · ${svc.externalIP}` : svc.clusterIP;
+        return (
+          <div className="min-w-0" style={{ maxWidth: 132 }}>
+            <div>
+              <Tag size="small" color={serviceTypeTagColor(svc.type)}>
+                {svc.type}
+              </Tag>
+            </div>
+            <Tooltip content={addr}>
+              <div className="mono text-caption text-[var(--text-secondary)] truncate mt-0.5">
+                {addr}
+              </div>
+            </Tooltip>
+          </div>
+        );
+      },
+    },
+    {
+      title: '端口映射',
+      dataIndex: 'ports',
+      width: 136,
+      ellipsis: true,
+      render: (_: unknown, svc) => {
+        const summary = formatPortsSummary(svc.ports);
+        return (
+          <Tooltip content={summary}>
+            <div
+              className="mono text-caption text-[var(--text-primary)] truncate"
+              style={{ maxWidth: 120 }}
+            >
+              {summary}
+            </div>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: '就绪端点',
+      dataIndex: 'endpointsReady',
+      width: 88,
+      render: (_: unknown, svc) => (
+        <span
+          className={`tabular font-medium whitespace-nowrap ${
+            svc.endpointsReady === 0
+              ? 'text-[var(--color-error)]'
+              : svc.endpointsReady < svc.endpointsTotal
+                ? 'text-[var(--color-warning)]'
+                : 'text-[var(--text-primary)]'
+          }`}
+        >
+          {svc.endpointsReady} / {svc.endpointsTotal}
+        </span>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'state',
+      width: 112,
+      render: (_: unknown, svc) => (
+        <Tag size="small" color={toneToTagColor(svc.tone)}>
+          {svc.state}
+        </Tag>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.compact,
+      render: (_: unknown, svc) => (
+        <div
+          className="inline-flex items-center gap-0.5 whitespace-nowrap"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button
+            type="text"
+            size="mini"
+            className="px-1.5!"
+            onClick={() => openEditModal(svc)}
+          >
+            编辑
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            className="px-1.5!"
+            onClick={() => setYamlPreviewTarget(svc)}
+          >
+            YAML
+          </Button>
+          <Dropdown
+            trigger="click"
+            position="br"
+            droplist={
+              <Menu
+                onClickMenuItem={(key) => {
+                  if (key === 'detail') setDrawerState({ row: svc, mode: 'detail' });
+                  if (key === 'remove') setRemoveTarget(svc);
+                }}
+              >
+                <Menu.Item key="detail">
+                  <IconEye className="mr-1.5" />
+                  详情
+                </Menu.Item>
+                <Menu.Item key="remove" className="text-[var(--color-error)]">
+                  <IconDelete className="mr-1.5" />
+                  移除
+                </Menu.Item>
+              </Menu>
+            }
+          >
+            <Button type="text" size="mini" className="px-1.5!" icon={<IconMore />}>
+              更多
+            </Button>
+          </Dropdown>
+        </div>
+      ),
+    },
+  ];
+
+  const hasFilters = Boolean(query.trim()) || typeFilter !== '全部' || selectedNs !== '全部';
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 服务`}
         title="服务发现与端点治理"
@@ -674,14 +860,9 @@ spec:
         onView={onView}
         onToast={onToast}
         extra={
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => onView('k8sIngress')}
-          >
-            <Globe size={13} />
-            <span>查看应用路由 (Ingress)</span>
-          </button>
+          <Button icon={<IconPublic />} onClick={() => onView('k8sIngress')}>
+            查看应用路由 (Ingress)
+          </Button>
         }
       />
 
@@ -715,336 +896,239 @@ spec:
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           activeSvc ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title="服务端点与流量链路"
-              extra={<StatusBadge tone={activeSvc.tone}>{activeSvc.state}</StatusBadge>}
+              extra={
+                <Tag size="small" color={toneToTagColor(activeSvc.tone)}>
+                  {activeSvc.state}
+                </Tag>
+              }
             >
-              <div className="mb-3">
-                <strong className="block text-[15px] text-[var(--text-primary)] mono">
-                  {activeSvc.name}
-                </strong>
-                <small className="text-[12px] text-[var(--text-muted)]">
-                  {activeCluster.name} / {activeSvc.ns} · {activeSvc.type}
-                </small>
+              <div>
+                <Tooltip content={activeSvc.name}>
+                  <div className="font-semibold text-body-lg text-[var(--text-primary)] mono truncate">
+                    {activeSvc.name}
+                  </div>
+                </Tooltip>
+                <div className="text-caption text-[var(--text-tertiary)] mt-0.5 truncate">
+                  {activeCluster.name} / <span className="mono">{activeSvc.ns}</span> ·{' '}
+                  {activeSvc.type}
+                </div>
               </div>
 
-              <div className="flex flex-col gap-1.5 text-[13px] mb-3">
-                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-between gap-2">
-                  <div>
-                    <span className="block text-[12px] text-[var(--text-muted)]">上游七层路由</span>
-                    <strong className="mono text-[13px]">
-                      {activeSvc.upstreamIngress ?? '仅集群内东西向调用'}
-                    </strong>
+              <div className="flex flex-col gap-1.5 text-body-sm">
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="block text-caption text-[var(--text-tertiary)]">
+                      上游七层路由
+                    </span>
+                    <Tooltip content={activeSvc.upstreamIngress ?? '仅集群内东西向调用'}>
+                      <span className="block font-medium mono text-body-sm text-[var(--text-primary)] truncate">
+                        {activeSvc.upstreamIngress ?? '仅集群内东西向调用'}
+                      </span>
+                    </Tooltip>
                   </div>
                   {activeSvc.upstreamIngress && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm text-[var(--primary)]"
+                    <Button
+                      type="text"
+                      size="mini"
+                      icon={<IconLaunch />}
                       onClick={() => onView('k8sIngress')}
                     >
-                      <span>路由</span>
-                      <ArrowUpRight size={13} />
-                    </button>
+                      路由
+                    </Button>
                   )}
                 </div>
 
-                <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
+                <div
+                  className="text-center text-caption text-[var(--text-tertiary)] leading-none"
+                  aria-hidden="true"
+                >
+                  ↓
+                </div>
 
-                <div className="p-2.5 rounded-lg bg-[var(--primary-soft)] border border-[#c7d9ff]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[12px] text-[var(--primary)] font-semibold">
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] border border-[var(--panel-border-strong)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-caption text-[var(--brand-primary)] font-semibold">
                       Service ({activeSvc.type})
                     </span>
-                    <span className="mono text-[12px] text-[var(--text-secondary)]">
+                    <span className="mono text-caption text-[var(--text-secondary)]">
                       RV {activeSvc.resourceVersion}
                     </span>
                   </div>
-                  <strong className="block mono text-[13px] mt-0.5">
+                  <div className="font-medium mono text-body-sm text-[var(--text-primary)] mt-0.5 truncate">
                     {activeSvc.clusterIP}
                     {activeSvc.externalIP ? ` · ${activeSvc.externalIP}` : ''}
-                  </strong>
-                  <small className="block mono text-[12px] text-[var(--text-secondary)] mt-0.5">
-                    Selector: {activeSvc.selector}
-                  </small>
+                  </div>
+                  <Tooltip content={`Selector: ${activeSvc.selector}`}>
+                    <div className="mono text-caption text-[var(--text-secondary)] mt-0.5 truncate">
+                      Selector: {activeSvc.selector}
+                    </div>
+                  </Tooltip>
                 </div>
 
-                <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
+                <div
+                  className="text-center text-caption text-[var(--text-tertiary)] leading-none"
+                  aria-hidden="true"
+                >
+                  ↓
+                </div>
 
-                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)]">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[12px] text-[var(--text-muted)]">
+                    <span className="text-caption text-[var(--text-tertiary)]">
                       匹配的 Pod Endpoints
                     </span>
-                    <strong className="tabular text-[12px]">
+                    <span className="tabular font-medium text-caption text-[var(--text-primary)]">
                       {activeSvc.endpointsReady} / {activeSvc.endpointsTotal} Ready
-                    </strong>
+                    </span>
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    {activeSvc.endpoints.map((ep) => (
-                      <div
-                        key={ep.podName}
-                        className={`px-2.5 py-1.5 rounded border text-[12px] flex items-center justify-between gap-2 ${
-                          ep.ready
-                            ? 'bg-[var(--surface)] border-[var(--border-subtle)]'
-                            : 'bg-[var(--danger-bg)] border-[var(--danger-border)]'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <strong className="block mono truncate text-[12px]">
-                            {ep.ip}:{activeSvc.ports[0]?.targetPort ?? 8080}
-                          </strong>
-                          <small className="block text-[11px] text-[var(--text-muted)] truncate">
-                            {ep.podName} · {ep.node}
-                            {ep.reason ? ` (${ep.reason})` : ''}
-                          </small>
+                    {activeSvc.endpoints.map((ep) => {
+                      const podMeta = `${ep.podName} · ${ep.node}${ep.reason ? ` (${ep.reason})` : ''}`;
+                      return (
+                        <div
+                          key={ep.podName}
+                          className={`px-2.5 py-1.5 rounded-[var(--radius-md)] border text-caption flex items-center justify-between gap-2 ${
+                            ep.ready
+                              ? 'bg-[var(--panel-bg-solid)] border-[var(--panel-border)]'
+                              : 'bg-[var(--color-error-bg)] border-[var(--danger-border)]'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="font-medium mono truncate text-caption text-[var(--text-primary)]">
+                              {ep.ip}:{activeSvc.ports[0]?.targetPort ?? 8080}
+                            </div>
+                            <Tooltip content={podMeta}>
+                              <div className="text-caption text-[var(--text-tertiary)] truncate">
+                                {podMeta}
+                              </div>
+                            </Tooltip>
+                          </div>
+                          <Tag size="small" color={ep.ready ? 'green' : 'red'} className="shrink-0">
+                            {ep.ready ? 'Ready' : '摘除'}
+                          </Tag>
                         </div>
-                        <StatusBadge tone={ep.ready ? 'ok' : 'danger'}>
-                          {ep.ready ? 'Ready' : '摘除'}
-                        </StatusBadge>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
 
-              <div
-                className={`insight-box ${
+              <Alert
+                type={
                   activeSvc.tone === 'danger'
-                    ? 'danger'
+                    ? 'error'
                     : activeSvc.tone === 'warn'
-                      ? ''
+                      ? 'warning'
                       : 'info'
-                }`}
-              >
-                <strong>端点连通性诊断</strong>
-                <p>{activeSvc.diagnosis}</p>
-              </div>
+                }
+                title="端点连通性诊断"
+                content={activeSvc.diagnosis}
+              />
 
-              <div className="grid grid-cols-2 gap-2 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => openEditModal(activeSvc)}
-                >
+              <div className="grid grid-cols-2 gap-2">
+                <Button size="small" icon={<IconEdit />} onClick={() => openEditModal(activeSvc)}>
                   编辑服务配置
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                </Button>
+                <Button
+                  size="small"
+                  icon={<IconCode />}
                   onClick={() => setYamlPreviewTarget(activeSvc)}
                 >
                   查看 YAML
-                </button>
+                </Button>
               </div>
 
-              <div className="flex flex-col gap-2 mt-2">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
-                  onClick={() => onView('k8s')}
-                >
-                  进入工作负载诊断 ({activeSvc.workloadName})
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-wide"
-                  onClick={() => setDrawerState({ row: activeSvc, mode: 'audit' })}
-                >
+              <div className="flex flex-col gap-2">
+                <Tooltip content={`进入工作负载诊断 (${activeSvc.workloadName})`}>
+                  <Button type="primary" long onClick={() => onView('k8s')}>
+                    <span className="block truncate">
+                      进入工作负载诊断 ({activeSvc.workloadName})
+                    </span>
+                  </Button>
+                </Tooltip>
+                <Button long onClick={() => setDrawerState({ row: activeSvc, mode: 'audit' })}>
                   查看变更审计记录
-                </button>
+                </Button>
               </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder="搜索 Service 名称、ClusterIP、端口或 Selector 标签"
-            filterOptions={['全部', 'ClusterIP', 'NodePort', 'LoadBalancer', 'Headless', '仅异常']}
-            filterValue={typeFilter}
-            onFilterChange={setTypeFilter}
-            onReset={() => {
-              setQuery('');
-              setTypeFilter('全部');
-              setSelectedNs('全部');
-            }}
-            extra={
-              <div className="flex items-center gap-2 flex-wrap">
-                <select
-                  className="filter-select"
-                  value={selectedNs}
-                  onChange={(e) => setSelectedNs(e.target.value)}
-                  aria-label="按命名空间筛选服务"
-                >
-                  {namespaceOptions.map((ns) => (
-                    <option key={ns} value={ns}>
-                      {ns === '全部' ? '命名空间：全部' : `NS: ${ns}`}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
-                  <Upload size={13} />
-                  <span>导入</span>
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-                  <Download size={13} />
-                  <span>导出</span>
-                </button>
-              </div>
+        <SearchToolbar
+          keyword={query}
+          keywordPlaceholder="搜索 Service 名称、ClusterIP、端口或 Selector 标签"
+          onKeywordChange={setQuery}
+          inlineFilters={
+            <>
+              <Select
+                style={{ width: 124 }}
+                value={selectedNs}
+                onChange={(val: string) => setSelectedNs(val)}
+                aria-label="按命名空间筛选服务"
+                options={namespaceOptions.map((ns) => ({
+                  label: ns === '全部' ? 'NS：全部' : `NS: ${ns}`,
+                  value: ns,
+                }))}
+              />
+              <Select
+                style={{ width: 118 }}
+                value={typeFilter}
+                onChange={(val: string) => setTypeFilter(val)}
+                aria-label="按服务类型筛选"
+                options={[
+                  { label: '类型：全部', value: '全部' },
+                  { label: 'ClusterIP', value: 'ClusterIP' },
+                  { label: 'NodePort', value: 'NodePort' },
+                  { label: 'LoadBalancer', value: 'LoadBalancer' },
+                  { label: 'Headless', value: 'Headless' },
+                  { label: '仅异常', value: '仅异常' },
+                ]}
+              />
+            </>
+          }
+          hasActiveFilters={hasFilters}
+          onClearAll={() => {
+            setQuery('');
+            setTypeFilter('全部');
+            setSelectedNs('全部');
+          }}
+          extra={
+            <Space size={6}>
+              <Button size="small" icon={<IconUpload />} onClick={() => setImportOpen(true)}>
+                导入
+              </Button>
+              <Button size="small" icon={<IconDownload />} onClick={() => setExportOpen(true)}>
+                导出
+              </Button>
+            </Space>
+          }
+        />
+
+        <Card className="page-panel overflow-hidden" bodyStyle={{ padding: 0 }}>
+          <AppTable<K8sServiceRow>
+            rowKey={(svc) => `${svc.ns}-${svc.name}`}
+            columns={columns}
+            data={visibleServices}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            emptyText="没有匹配的 Kubernetes Service，请尝试调整筛选条件或创建新的服务声明"
+            rowClassName={(svc) =>
+              activeSvc?.name === svc.name && activeSvc?.ns === svc.ns ? SELECTED_ROW_CLASS : ''
             }
+            onRow={(svc) => ({
+              onClick: () => setSelectedName(svc.name),
+              className: 'cursor-pointer',
+            })}
           />
+        </Card>
+      </PageSplitLayout>
 
-          {visibleServices.length === 0 ? (
-            <LegacyPageEmpty
-              title="没有匹配的 Kubernetes Service"
-              description="请尝试调整命名空间、服务类型或搜索关键字，或者直接创建新的服务声明。"
-              action={
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setQuery('');
-                    setTypeFilter('全部');
-                    setSelectedNs('全部');
-                  }}
-                >
-                  重置筛选条件
-                </button>
-              }
-            />
-          ) : (
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>服务名称 / 命名空间</th>
-                  <th>类型与地址</th>
-                  <th>端口映射</th>
-                  <th>就绪端点</th>
-                  <th>状态</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleServices.map((svc) => {
-                  const isSelected = activeSvc?.name === svc.name && activeSvc?.ns === svc.ns;
-                  return (
-                    <tr
-                      key={`${svc.ns}-${svc.name}`}
-                      onClick={() => setSelectedName(svc.name)}
-                      className={`cursor-pointer ${isSelected ? 'bg-[var(--surface-selected)]' : ''}`}
-                    >
-                      <td>
-                        <div className="flex items-center gap-2.5">
-                          <span className="record-badge-icon">
-                            <Network size={14} />
-                          </span>
-                          <div className="min-w-0">
-                            <strong className="block mono whitespace-nowrap">{svc.name}</strong>
-                            <small className="block mono text-[12px] text-[var(--text-muted)] truncate max-w-[210px]">
-                              {svc.ns} · {svc.selector}
-                            </small>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-1.5">
-                          <StatusBadge
-                            tone={
-                              svc.type === 'LoadBalancer'
-                                ? 'run'
-                                : svc.type === 'NodePort'
-                                  ? 'warn'
-                                  : 'idle'
-                            }
-                          >
-                            {svc.type}
-                          </StatusBadge>
-                        </div>
-                        <small className="block mono text-[12px] text-[var(--text-secondary)] mt-1 whitespace-nowrap">
-                          {svc.externalIP ? `${svc.clusterIP} · ${svc.externalIP}` : svc.clusterIP}
-                        </small>
-                      </td>
-                      <td>
-                        <div className="flex flex-col gap-0.5">
-                          {svc.ports.map((p) => (
-                            <span
-                              key={`${p.name}-${p.port}`}
-                              className="mono text-[12px] whitespace-nowrap"
-                            >
-                              {p.nodePort
-                                ? `${p.port}:${p.nodePort}→${p.targetPort}/${p.protocol}`
-                                : `${p.port}:${p.targetPort}/${p.protocol}`}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="tabular font-semibold whitespace-nowrap">
-                        <span className={svc.endpointsReady === 0 ? 'text-[var(--danger)]' : ''}>
-                          {svc.endpointsReady} / {svc.endpointsTotal}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <StatusBadge tone={svc.tone}>{svc.state}</StatusBadge>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <div className="table-actions">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditModal(svc);
-                            }}
-                          >
-                            编辑
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setYamlPreviewTarget(svc);
-                            }}
-                          >
-                            YAML
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDrawerState({ row: svc, mode: 'detail' });
-                            }}
-                          >
-                            详情
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-[var(--danger)]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setRemoveTarget(svc);
-                            }}
-                          >
-                            移除
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </LegacyAppTable>
-          )}
-        </section>
-      </LegacyPageSplitLayout>
-
-      <LegacyAppModal
+      <AppModal
         visible={modalOpen}
         size="lg"
         title={
@@ -1052,116 +1136,112 @@ spec:
             ? `编辑 Kubernetes 服务 · ${editingRow.ns}/${editingRow.name}`
             : `创建 Kubernetes 服务 · ${activeCluster.name}`
         }
-        subtitle={`目标集群：${activeCluster.name} (${activeCluster.version})${
-          editingRow ? ` · 乐观锁版本 RV ${editingRow.resourceVersion}` : ''
-        }`}
         onCancel={() => setModalOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setModalOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="k8s-service-editor-form" className="btn btn-primary">
-              {editingRow ? '保存并同步到集群' : '创建并下发'}
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setModalOpen(false)}
+            onSubmit={handleSaveService}
+            submitText={editingRow ? '保存并同步到集群' : '创建并下发'}
+          />
         }
       >
-        <div className="segmented w-full mb-4">
-          <button
-            type="button"
-            className={`flex-1 ${editorTab === 'form' ? 'on-blue' : ''}`}
-            onClick={() => setEditorTab('form')}
-          >
-            结构化表单配置
-          </button>
-          <button
-            type="button"
-            className={`flex-1 ${editorTab === 'yaml' ? 'on-blue' : ''}`}
-            onClick={() => setEditorTab('yaml')}
-          >
-            YAML 清单编辑
-          </button>
+        <div className="text-caption text-[var(--text-secondary)] mb-2">
+          目标集群：{activeCluster.name} ({activeCluster.version})
+          {editingRow ? ` · 乐观锁版本 RV ${editingRow.resourceVersion}` : ''}
         </div>
 
-        <form id="k8s-service-editor-form" onSubmit={handleSaveService} className="flex flex-col gap-3">
-          {formError && (
-            <div className="insight-box danger m-0">
-              <p className="text-[var(--danger)]">{formError}</p>
-            </div>
-          )}
+        <Tabs
+          activeTab={editorTab}
+          onChange={(key) => setEditorTab(key as 'form' | 'yaml')}
+          type="line"
+        >
+          <Tabs.TabPane key="form" title="结构化表单配置" />
+          <Tabs.TabPane key="yaml" title="YAML 清单编辑" />
+        </Tabs>
 
+        {formError && <Alert type="error" content={formError} className="mb-3" />}
+
+        <Form
+          layout="vertical"
+          onSubmit={() => {
+            handleSaveService();
+          }}
+        >
           {editorTab === 'form' ? (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="form-field m-0">
-                  <span>Service 名称</span>
-                  <input
-                    value={formName}
-                    disabled={Boolean(editingRow)}
-                    onChange={(e) => setFormName(e.target.value)}
-                    placeholder="例如：checkout-api"
-                  />
-                </label>
-                <label className="form-field m-0">
-                  <span>所属命名空间</span>
-                  <select
-                    value={formNs}
-                    disabled={Boolean(editingRow)}
-                    onChange={(e) => setFormNs(e.target.value)}
-                  >
-                    {(activeCluster.namespaces.length > 0
-                      ? activeCluster.namespaces.map((n) => n.name)
-                      : ['default']
-                    ).map((ns) => (
-                      <option key={ns} value={ns}>
-                        {ns}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="form-field m-0">
-                  <span>服务暴露类型</span>
-                  <select
-                    value={formType}
-                    onChange={(e) => setFormType(e.target.value as K8sServiceType)}
-                  >
-                    <option value="ClusterIP">ClusterIP（集群内虚拟 IP）</option>
-                    <option value="NodePort">NodePort（节点端口直通）</option>
-                    <option value="LoadBalancer">LoadBalancer（外部负载均衡）</option>
-                    <option value="Headless">Headless（ClusterIP: None）</option>
-                  </select>
-                </label>
-              </div>
+              <Row gutter={12}>
+                <Col xs={24} sm={8}>
+                  <FormItem label="Service 名称" required>
+                    <Input
+                      value={formName}
+                      disabled={Boolean(editingRow)}
+                      onChange={setFormName}
+                      placeholder="例如：checkout-api"
+                    />
+                  </FormItem>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <FormItem label="所属命名空间" required>
+                    <Select
+                      value={formNs}
+                      disabled={Boolean(editingRow)}
+                      onChange={(val: string) => setFormNs(val)}
+                      options={(activeCluster.namespaces.length > 0
+                        ? activeCluster.namespaces.map((n) => n.name)
+                        : ['default']
+                      ).map((ns) => ({ label: ns, value: ns }))}
+                    />
+                  </FormItem>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <FormItem label="服务暴露类型">
+                    <Select
+                      value={formType}
+                      onChange={(val: string) => setFormType(val as K8sServiceType)}
+                      options={[
+                        { label: 'ClusterIP（集群内虚拟 IP）', value: 'ClusterIP' },
+                        { label: 'NodePort（节点端口直通）', value: 'NodePort' },
+                        { label: 'LoadBalancer（外部负载均衡）', value: 'LoadBalancer' },
+                        { label: 'Headless（ClusterIP: None）', value: 'Headless' },
+                      ]}
+                    />
+                  </FormItem>
+                </Col>
+              </Row>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="form-field m-0">
-                  <span>Pod Selector 标签选择器</span>
-                  <input
-                    className="mono"
-                    value={formSelector}
-                    onChange={(e) => setFormSelector(e.target.value)}
-                    placeholder="例如：app=checkout-api,tier=backend"
-                  />
-                </label>
-                <label className="form-field m-0">
-                  <span>会话保持 (SessionAffinity)</span>
-                  <select
-                    value={formAffinity}
-                    onChange={(e) => setFormAffinity(e.target.value as 'None' | 'ClientIP')}
-                  >
-                    <option value="None">None（默认轮询转发）</option>
-                    <option value="ClientIP">ClientIP（按来源 IP 粘性转发）</option>
-                  </select>
-                </label>
-              </div>
+              <Row gutter={12}>
+                <Col xs={24} sm={12}>
+                  <FormItem label="Pod Selector 标签选择器">
+                    <Input
+                      className="mono"
+                      value={formSelector}
+                      onChange={setFormSelector}
+                      placeholder="例如：app=checkout-api,tier=backend"
+                    />
+                  </FormItem>
+                </Col>
+                <Col xs={24} sm={12}>
+                  <FormItem label="会话保持 (SessionAffinity)">
+                    <Select
+                      value={formAffinity}
+                      onChange={(val: string) => setFormAffinity(val as 'None' | 'ClientIP')}
+                      options={[
+                        { label: 'None（默认轮询转发）', value: 'None' },
+                        { label: 'ClientIP（按来源 IP 粘性转发）', value: 'ClientIP' },
+                      ]}
+                    />
+                  </FormItem>
+                </Col>
+              </Row>
 
-              <div className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]">
+              <div className="p-3 rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-bg-solid)]">
                 <div className="flex items-center justify-between mb-2">
-                  <strong className="text-[13px]">端口映射规则 (Ports)</strong>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <span className="font-medium text-body-sm text-[var(--text-primary)]">
+                    端口映射规则 (Ports)
+                  </span>
+                  <Button
+                    size="small"
+                    icon={<IconPlus />}
                     onClick={() =>
                       setFormPorts((prev) => [
                         ...prev,
@@ -1174,148 +1254,161 @@ spec:
                       ])
                     }
                   >
-                    <Plus size={13} />
-                    <span>添加端口</span>
-                  </button>
+                    添加端口
+                  </Button>
                 </div>
 
                 <div className="flex flex-col gap-2">
                   {formPorts.map((portItem, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-12 gap-2 items-center bg-[var(--surface)] p-2 rounded border border-[var(--border-subtle)]"
+                      className="grid grid-cols-12 gap-2 items-center bg-[var(--panel-muted)] p-2 rounded-[var(--radius-md)] border border-[var(--panel-border)]"
                     >
-                      <input
-                        className="col-span-3 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                        value={portItem.name}
-                        placeholder="端口名"
-                        aria-label="端口名称"
-                        onChange={(e) =>
-                          setFormPorts((prev) =>
-                            prev.map((p, i) => (i === idx ? { ...p, name: e.target.value } : p)),
-                          )
-                        }
-                      />
-                      <select
-                        className="col-span-2 text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                        value={portItem.protocol}
-                        aria-label="协议"
-                        onChange={(e) =>
-                          setFormPorts((prev) =>
-                            prev.map((p, i) =>
-                              i === idx ? { ...p, protocol: e.target.value as 'TCP' | 'UDP' } : p,
-                            ),
-                          )
-                        }
-                      >
-                        <option value="TCP">TCP</option>
-                        <option value="UDP">UDP</option>
-                      </select>
-                      <input
-                        type="number"
-                        className="col-span-3 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                        value={portItem.port}
-                        placeholder="Service Port"
-                        aria-label="服务端口"
-                        onChange={(e) =>
-                          setFormPorts((prev) =>
-                            prev.map((p, i) =>
-                              i === idx ? { ...p, port: Number(e.target.value) || 80 } : p,
-                            ),
-                          )
-                        }
-                      />
-                      <input
-                        type="number"
-                        className="col-span-3 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                        value={portItem.targetPort}
-                        placeholder="Target Port"
-                        aria-label="容器端口"
-                        onChange={(e) =>
-                          setFormPorts((prev) =>
-                            prev.map((p, i) =>
-                              i === idx ? { ...p, targetPort: Number(e.target.value) || 8080 } : p,
-                            ),
-                          )
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="col-span-1 btn btn-ghost btn-sm text-[var(--danger)] justify-center"
-                        disabled={formPorts.length <= 1}
-                        aria-label="删除该端口"
-                        onClick={() =>
-                          setFormPorts((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      <div className="col-span-3">
+                        <Input
+                          className="mono"
+                          value={portItem.name}
+                          placeholder="端口名"
+                          aria-label="端口名称"
+                          onChange={(val) =>
+                            setFormPorts((prev) =>
+                              prev.map((p, i) => (i === idx ? { ...p, name: val } : p)),
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <Select
+                          value={portItem.protocol}
+                          aria-label="协议"
+                          options={[
+                            { label: 'TCP', value: 'TCP' },
+                            { label: 'UDP', value: 'UDP' },
+                          ]}
+                          onChange={(val: string) =>
+                            setFormPorts((prev) =>
+                              prev.map((p, i) =>
+                                i === idx ? { ...p, protocol: val as 'TCP' | 'UDP' } : p,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <InputNumber
+                          className="mono w-full"
+                          min={1}
+                          max={65535}
+                          value={portItem.port}
+                          placeholder="Service Port"
+                          aria-label="服务端口"
+                          onChange={(val) =>
+                            setFormPorts((prev) =>
+                              prev.map((p, i) =>
+                                i === idx ? { ...p, port: Number(val) || 80 } : p,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <InputNumber
+                          className="mono w-full"
+                          min={1}
+                          max={65535}
+                          value={portItem.targetPort}
+                          placeholder="Target Port"
+                          aria-label="容器端口"
+                          onChange={(val) =>
+                            setFormPorts((prev) =>
+                              prev.map((p, i) =>
+                                i === idx ? { ...p, targetPort: Number(val) || 8080 } : p,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-span-1 flex justify-center">
+                        <Button
+                          type="text"
+                          status="danger"
+                          size="small"
+                          icon={<IconDelete />}
+                          disabled={formPorts.length <= 1}
+                          aria-label="删除该端口"
+                          onClick={() =>
+                            setFormPorts((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
             </>
           ) : (
-            <label className="form-field m-0">
-              <span>Service Manifest YAML</span>
-              <textarea
-                className="code min-h-[240px]"
+            <FormItem label="Service Manifest YAML">
+              <Input.TextArea
+                className="mono"
+                autoSize={{ minRows: 10, maxRows: 18 }}
                 value={yamlDraft}
-                onChange={(e) => setYamlDraft(e.target.value)}
+                onChange={setYamlDraft}
               />
-            </label>
+            </FormItem>
           )}
-        </form>
-      </LegacyAppModal>
+        </Form>
+      </AppModal>
 
-      {yamlPreviewTarget && (
-        <LegacyAppModal
-          visible
-          size="lg"
-          title={`Manifest YAML · Service/${yamlPreviewTarget.name}`}
-          subtitle={`${activeCluster.name} / ${yamlPreviewTarget.ns} · 类型：${yamlPreviewTarget.type}`}
-          onCancel={() => {
-            setYamlPreviewTarget(null);
-            setCopiedYaml(false);
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  const text = buildServiceYaml(
-                    activeCluster.name,
-                    activeCluster.endpoint,
-                    yamlPreviewTarget,
-                  );
-                  void navigator.clipboard?.writeText(text);
-                  setCopiedYaml(true);
-                  window.setTimeout(() => setCopiedYaml(false), 1800);
-                  onToast('YAML 已复制', `Service/${yamlPreviewTarget.name} 清单已复制到剪贴板`);
-                }}
-              >
-                {copiedYaml ? <Check size={13} /> : <Copy size={13} />}
-                <span>{copiedYaml ? '已复制' : '复制 YAML'}</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  setYamlPreviewTarget(null);
-                  setCopiedYaml(false);
-                }}
-              >
-                关闭
-              </button>
-            </>
-          }
-        >
-          <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0">
-            {buildServiceYaml(activeCluster.name, activeCluster.endpoint, yamlPreviewTarget)}
-          </pre>
-        </LegacyAppModal>
-      )}
+      <AppModal
+        visible={yamlPreviewTarget !== null}
+        size="lg"
+        title={yamlPreviewTarget ? `Manifest YAML · Service/${yamlPreviewTarget.name}` : ''}
+        onCancel={() => {
+          setYamlPreviewTarget(null);
+          setCopiedYaml(false);
+        }}
+        footer={
+          <Space>
+            <Button
+              icon={copiedYaml ? <IconCheck /> : <IconCopy />}
+              onClick={() => {
+                if (!yamlPreviewTarget) return;
+                const text = buildServiceYaml(
+                  activeCluster.name,
+                  activeCluster.endpoint,
+                  yamlPreviewTarget,
+                );
+                void navigator.clipboard?.writeText(text);
+                setCopiedYaml(true);
+                window.setTimeout(() => setCopiedYaml(false), 1800);
+                onToast('YAML 已复制', `Service/${yamlPreviewTarget.name} 清单已复制到剪贴板`);
+              }}
+            >
+              {copiedYaml ? '已复制' : '复制 YAML'}
+            </Button>
+            <Button
+              type="primary"
+              onClick={() => {
+                setYamlPreviewTarget(null);
+                setCopiedYaml(false);
+              }}
+            >
+              关闭
+            </Button>
+          </Space>
+        }
+      >
+        {yamlPreviewTarget && (
+          <>
+            <div className="text-caption text-[var(--text-secondary)] mb-2">
+              {activeCluster.name} / {yamlPreviewTarget.ns} · 类型：{yamlPreviewTarget.type}
+            </div>
+            <pre className="p-4 rounded-[var(--radius-md)] bg-[var(--panel-bg-solid)] border border-[var(--panel-border)] text-[var(--text-primary)] mono text-caption leading-relaxed overflow-x-auto m-0">
+              {buildServiceYaml(activeCluster.name, activeCluster.endpoint, yamlPreviewTarget)}
+            </pre>
+          </>
+        )}
+      </AppModal>
 
       {drawerState && (
         <DetailAuditDrawer
@@ -1529,7 +1622,7 @@ spec:
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 

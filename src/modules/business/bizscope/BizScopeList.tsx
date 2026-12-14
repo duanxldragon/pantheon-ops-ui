@@ -1,6 +1,29 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, Download, Edit3, Layers, Package, Search, Trash2, Upload } from 'lucide-react';
-import { LegacyAppModal, LegacyAppTable, LegacyPageContainer } from '../../../components';
+import {
+  Button,
+  Card,
+  Dropdown,
+  Menu,
+  Radio,
+  Select,
+  Space,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import {
+  IconDelete,
+  IconDownload,
+  IconEdit,
+  IconMore,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  PageEmpty,
+  SearchToolbar,
+} from '@pantheon/base-ui';
 import type { View } from '../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -11,7 +34,52 @@ import {
   useOpsWorkflow,
 } from '../shared';
 
+interface BizDomainRecord {
+  name: string;
+  desc: string;
+  owner: string;
+  res: number;
+  svc: number;
+  risk: number;
+  health: string;
+  note: string;
+}
+
+interface CapacityCompareRow {
+  metric: string;
+  testVal: string;
+  prodVal: string;
+  prodWarn?: boolean;
+  conclusion: string;
+  tone: 'ok' | 'warn';
+}
+
 const domainCols = ['业务域', '职责', '负责人', '资源数', '服务数', '健康度'];
+
+const CAPACITY_ROWS: CapacityCompareRow[] = [
+  {
+    metric: '运行实例数',
+    testVal: '5 实例',
+    prodVal: '3 实例',
+    prodWarn: true,
+    conclusion: '建议 ≥ 4',
+    tone: 'warn',
+  },
+  {
+    metric: '单实例 CPU 配额',
+    testVal: '2000m',
+    prodVal: '2000m',
+    conclusion: '一致',
+    tone: 'ok',
+  },
+  {
+    metric: '峰值内存利用率',
+    testVal: '54%',
+    prodVal: '79%',
+    conclusion: '余量偏紧',
+    tone: 'warn',
+  },
+];
 
 const BizScopeList: React.FC<{
   onView: (v: View) => void;
@@ -21,11 +89,9 @@ const BizScopeList: React.FC<{
     hosts,
     serviceInstances,
     setActiveBizDomain,
-    setWorkflowTargetIps,
-    setObservabilityFocus,
   } = useOpsWorkflow();
 
-  const [domainList, setDomainList] = useState([
+  const [domainList, setDomainList] = useState<BizDomainRecord[]>([
     { name: '订单中心', desc: '核心交易域', owner: '王晨', res: 4, svc: 4, risk: 0, health: '启用', note: '责任边界与数据范围正常生效' },
     { name: '会员中心', desc: '用户与权益', owner: '李明', res: 1, svc: 2, risk: 0, health: '启用', note: '责任边界与数据范围正常生效' },
     { name: '商品中心', desc: '商品与库存', owner: '王晨', res: 3, svc: 3, risk: 0, health: '启用', note: '责任边界与数据范围正常生效' },
@@ -61,8 +127,8 @@ const BizScopeList: React.FC<{
   const [exportOpen, setExportOpen] = useState(false);
   const [diffModalOpen, setDiffModalOpen] = useState(false);
   const [capacityModalOpen, setCapacityModalOpen] = useState(false);
-  const [editDomain, setEditDomain] = useState<(typeof domainList)[number] | null>(null);
-  const [deleteDomain, setDeleteDomain] = useState<(typeof domainList)[number] | null>(null);
+  const [editDomain, setEditDomain] = useState<BizDomainRecord | null>(null);
+  const [deleteDomain, setDeleteDomain] = useState<BizDomainRecord | null>(null);
 
   const domains = domainList.filter((d) => {
     const matchQ = !query.trim() || d.name.includes(query.trim()) || d.desc.includes(query.trim());
@@ -70,11 +136,11 @@ const BizScopeList: React.FC<{
     return matchQ && matchO;
   });
 
-  const toExportRows = (list: typeof domainList) =>
+  const toExportRows = (list: BizDomainRecord[]) =>
     list.map((d) => [d.name, d.desc, d.owner, String(d.res), String(d.svc), d.health]);
 
   const handleImport = (rows: string[][], mode: 'append' | 'upsert') => {
-    const imported = rows.map((r) => ({
+    const imported: BizDomainRecord[] = rows.map((r) => ({
       name: r[0],
       desc: r[1] || '业务子域',
       owner: r[2] || '王晨',
@@ -100,8 +166,164 @@ const BizScopeList: React.FC<{
     onToast(`已导入 ${imported.length} 个业务域`, '业务域全景已更新');
   };
 
+  const renderDomainMoreMenu = (d: BizDomainRecord) => (
+    <Menu
+      onClickMenuItem={(key, e) => {
+        e.stopPropagation();
+        if (key === 'ownership') {
+          onView('ownership');
+        } else if (key === 'environments') {
+          onView('environments');
+        } else if (key === 'delete') {
+          setDeleteDomain(d);
+        }
+      }}
+    >
+      <Menu.Item key="ownership">资源绑定</Menu.Item>
+      <Menu.Item key="environments">环境管理</Menu.Item>
+      <Menu.Item key="delete">
+        <span className="text-[var(--color-error)]">删除业务域</span>
+      </Menu.Item>
+    </Menu>
+  );
+
+  const listColumns: ColumnProps<BizDomainRecord>[] = [
+    {
+      title: '业务域',
+      dataIndex: 'name',
+      width: 160,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate font-medium text-[var(--text-primary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '职责',
+      dataIndex: 'desc',
+      width: 220,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate text-[var(--text-secondary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '负责人',
+      dataIndex: 'owner',
+      width: 120,
+      ellipsis: true,
+    },
+    {
+      title: '资源数',
+      dataIndex: 'res',
+      width: 100,
+      render: (_: unknown, d) => (
+        <span className="tabular">{liveDomainMetrics[d.name]?.hostIps.length ?? d.res}</span>
+      ),
+    },
+    {
+      title: '服务数',
+      dataIndex: 'svc',
+      width: 100,
+      render: (_: unknown, d) => (
+        <span className="tabular">{liveDomainMetrics[d.name]?.svcs || d.svc}</span>
+      ),
+    },
+    {
+      title: '健康度',
+      dataIndex: 'health',
+      width: 108,
+      render: (val: string) => <span className="tabular whitespace-nowrap">{val}</span>,
+    },
+    {
+      title: '状态',
+      dataIndex: 'risk',
+      width: 108,
+      render: (_: unknown, d) => (
+        <StatusBadge tone={d.risk > 0 ? 'warn' : 'ok'}>
+          {d.risk > 0 ? `${d.risk} 风险` : '健康'}
+        </StatusBadge>
+      ),
+    },
+    {
+      title: '操作',
+      dataIndex: 'actions',
+      width: 196,
+      fixed: 'right',
+      render: (_: unknown, d) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              setActiveBizDomain(d.name);
+              onView('bizscopeDetail');
+            }}
+          >
+            详情
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconEdit />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditDomain({ ...d });
+            }}
+          >
+            编辑
+          </Button>
+          <Dropdown trigger="click" position="br" droplist={renderDomainMoreMenu(d)}>
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconMore />}
+              onClick={(e) => e.stopPropagation()}
+            >
+              更多
+            </Button>
+          </Dropdown>
+        </Space>
+      ),
+    },
+  ];
+
+  const capacityColumns: ColumnProps<CapacityCompareRow>[] = [
+    { title: '指标', dataIndex: 'metric', width: 160 },
+    {
+      title: 'test 环境',
+      dataIndex: 'testVal',
+      width: 120,
+      render: (val: string) => <span className="tabular">{val}</span>,
+    },
+    {
+      title: 'prod 环境',
+      dataIndex: 'prodVal',
+      width: 120,
+      render: (val: string, row) => (
+        <span
+          className={`tabular ${
+            row.prodWarn ? 'font-medium text-[var(--color-warning)]' : ''
+          }`}
+        >
+          {val}
+        </span>
+      ),
+    },
+    {
+      title: '评估结论',
+      dataIndex: 'conclusion',
+      width: 132,
+      render: (val: string, row) => <StatusBadge tone={row.tone}>{val}</StatusBadge>,
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="业务域 / 业务域台账"
         title="业务域与责任边界"
@@ -111,271 +333,216 @@ const BizScopeList: React.FC<{
         onSecondaryAction={(msg) => onToast(msg, '业务域')}
       />
 
-      <div className="panel mb-4">
-        <div className="search-toolbar border-b-0">
-          <label className="search-input-wrap">
-            <Search size={15} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索业务域名称或职责"
+      <SearchToolbar
+        keyword={query}
+        keywordPlaceholder="搜索业务域名称或职责"
+        onKeywordChange={setQuery}
+        inlineFilters={
+          <>
+            <Radio.Group
+              type="button"
+              value={viewMode}
+              onChange={(val) => setViewMode(val as 'grid' | 'list')}
+              options={[
+                { label: '全景视图', value: 'grid' },
+                { label: '列表视图', value: 'list' },
+              ]}
             />
-          </label>
-          <div className="segmented">
-            <button
-              type="button"
-              className={viewMode === 'grid' ? 'on-blue' : ''}
-              onClick={() => setViewMode('grid')}
-            >
-              全景视图
-            </button>
-            <button
-              type="button"
-              className={viewMode === 'list' ? 'on-blue' : ''}
-              onClick={() => setViewMode('list')}
-            >
-              列表视图
-            </button>
-          </div>
-          <select
-            className="filter-select"
-            value={ownerFilter}
-            onChange={(e) => setOwnerFilter(e.target.value)}
-            aria-label="筛选负责人"
-          >
-            <option value="全部">负责人：全部</option>
-            <option value="王晨">负责人：王晨</option>
-            <option value="李明">负责人：李明</option>
-          </select>
-          <div className="ml-auto flex items-center gap-2">
-            <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
-              <Upload size={13} />
-              <span>导入</span>
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-              <Download size={13} />
-              <span>导出</span>
-            </button>
-          </div>
-        </div>
-      </div>
+            <Select
+              style={{ width: 160 }}
+              aria-label="筛选负责人"
+              value={ownerFilter}
+              onChange={setOwnerFilter}
+              options={[
+                { label: '负责人：全部', value: '全部' },
+                { label: '负责人：王晨', value: '王晨' },
+                { label: '负责人：李明', value: '李明' },
+              ]}
+            />
+          </>
+        }
+        hasActiveFilters={Boolean(query.trim() || ownerFilter !== '全部')}
+        onClearAll={() => {
+          setQuery('');
+          setOwnerFilter('全部');
+        }}
+        extra={
+          <Space size={8}>
+            <Button size="small" icon={<IconUpload />} onClick={() => setImportOpen(true)}>
+              导入
+            </Button>
+            <Button size="small" icon={<IconDownload />} onClick={() => setExportOpen(true)}>
+              导出
+            </Button>
+          </Space>
+        }
+      />
 
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          {domains.map((d, i) => (
-            <section
-              key={d.name}
-              className={`panel p-4 ${d.risk > 0 && i === 0 ? 'border-[#fecdca]' : ''}`}
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <span className="record-badge-icon font-bold">{d.name[0]}</span>
-                <div className="flex-1">
-                  <button
-                    type="button"
-                    className="text-[15px] font-bold m-0 text-left text-[var(--text-primary)] hover:text-[var(--primary)] hover:underline"
-                    onClick={() => {
-                      setActiveBizDomain(d.name);
-                      onView('bizscopeDetail');
-                    }}
-                  >
-                    {d.name}
-                  </button>
-                  <p className="text-[12px] text-[var(--text-secondary)] m-0">
-                    {d.desc} · 负责人 {d.owner}
-                  </p>
-                </div>
-                <StatusBadge tone={d.risk > 0 ? 'warn' : 'ok'}>
-                  {d.risk > 0 ? `${d.risk} 风险` : '健康'}
-                </StatusBadge>
-              </div>
-              <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] mb-3 tabular">
-                <div>
-                  <strong className="block text-[16px]">
-                    {liveDomainMetrics[d.name]?.hostIps.length ?? d.res}
-                  </strong>
-                  <small className="text-[12px] text-[var(--text-secondary)]">已关联主机 (引用)</small>
-                </div>
-                <div>
-                  <strong className="block text-[16px]">
-                    {liveDomainMetrics[d.name]?.svcs || d.svc}
-                  </strong>
-                  <small className="text-[12px] text-[var(--text-secondary)]">关联主机实例</small>
-                </div>
-                <div>
-                  <strong className="block text-[16px]">dev / test / prod</strong>
-                  <small className="text-[12px] text-[var(--text-secondary)]">启用环境</small>
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--border-subtle)]">
-                <span className="text-[12px] text-[var(--text-secondary)]">{d.note}</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      setActiveBizDomain(d.name);
-                      onView('bizscopeDetail');
-                    }}
-                  >
-                    <span>详情</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setEditDomain({ ...d })}
-                  >
-                    <Edit3 size={12} />
-                    <span>编辑</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => onView('ownership')}
-                  >
-                    <Layers size={12} />
-                    <span>资源绑定</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm text-[var(--danger)]"
-                    onClick={() => setDeleteDomain(d)}
-                  >
-                    <Trash2 size={12} />
-                    <span>删除</span>
-                  </button>
-                </div>
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <div className="panel mb-4">
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>业务域</th>
-                <th>职责</th>
-                <th>负责人</th>
-                <th>资源数</th>
-                <th>服务数</th>
-                <th>健康度</th>
-                <th>状态</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {domains.map((d) => (
-                <tr
-                  key={d.name}
-                  onClick={() => {
-                    setActiveBizDomain(d.name);
-                    onView('bizscopeDetail');
-                  }}
-                >
-                  <td className="font-semibold text-[var(--text-primary)]">{d.name}</td>
-                  <td>{d.desc}</td>
-                  <td>{d.owner}</td>
-                  <td className="tabular">{d.res}</td>
-                  <td className="tabular">{d.svc}</td>
-                  <td className="tabular">{d.health}</td>
-                  <td>
-                    <StatusBadge tone={d.risk > 0 ? 'warn' : 'ok'}>
-                      {d.risk > 0 ? `${d.risk} 风险` : '健康'}
-                    </StatusBadge>
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
+        domains.length === 0 ? (
+          <Card className="page-panel my-4">
+            <PageEmpty description="暂无匹配的业务域" />
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
+            {domains.map((d) => (
+              <Card key={d.name} className="page-panel">
+                <div className="flex items-center gap-3 mb-4">
+                  <span className="w-9 h-9 rounded-[var(--radius-lg)] bg-[var(--brand-primary-muted)] text-[var(--brand-primary)] font-semibold grid place-items-center shrink-0">
+                    {d.name[0]}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      className="text-body-lg font-semibold text-[var(--text-primary)] hover:text-[var(--brand-primary)] hover:underline cursor-pointer truncate"
+                      onClick={() => {
+                        setActiveBizDomain(d.name);
+                        onView('bizscopeDetail');
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
                           setActiveBizDomain(d.name);
                           onView('bizscopeDetail');
-                        }}
-                      >
-                        详情
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditDomain({ ...d });
-                        }}
-                      >
-                        编辑
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onView('environments');
-                        }}
-                      >
-                        环境管理
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-[var(--danger)]"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteDomain(d);
-                        }}
-                      >
-                        删除
-                      </button>
+                        }
+                      }}
+                    >
+                      {d.name}
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
-        </div>
+                    <p className="text-caption text-[var(--text-secondary)] m-0 truncate">
+                      {d.desc} · 负责人 {d.owner}
+                    </p>
+                  </div>
+                  <StatusBadge tone={d.risk > 0 ? 'warn' : 'ok'}>
+                    {d.risk > 0 ? `${d.risk} 风险` : '健康'}
+                  </StatusBadge>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 p-3 rounded-[var(--radius-lg)] bg-[var(--panel-muted)] border border-[var(--panel-border)] mb-3 tabular">
+                  <div>
+                    <strong className="block text-body-lg font-semibold text-[var(--text-primary)]">
+                      {liveDomainMetrics[d.name]?.hostIps.length ?? d.res}
+                    </strong>
+                    <span className="text-caption text-[var(--text-secondary)]">
+                      已关联主机 (引用)
+                    </span>
+                  </div>
+                  <div>
+                    <strong className="block text-body-lg font-semibold text-[var(--text-primary)]">
+                      {liveDomainMetrics[d.name]?.svcs || d.svc}
+                    </strong>
+                    <span className="text-caption text-[var(--text-secondary)]">
+                      关联主机实例
+                    </span>
+                  </div>
+                  <div>
+                    <strong className="block text-body font-semibold mono text-[var(--text-primary)]">
+                      dev / test / prod
+                    </strong>
+                    <span className="text-caption text-[var(--text-secondary)]">启用环境</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-2.5 border-t border-[var(--panel-border)]">
+                  <span className="text-caption text-[var(--text-secondary)]">{d.note}</span>
+                  <Space size={4}>
+                    <Button
+                      type="text"
+                      size="mini"
+                      onClick={() => {
+                        setActiveBizDomain(d.name);
+                        onView('bizscopeDetail');
+                      }}
+                    >
+                      详情
+                    </Button>
+                    <Button
+                      type="text"
+                      size="mini"
+                      icon={<IconEdit />}
+                      onClick={() => setEditDomain({ ...d })}
+                    >
+                      编辑
+                    </Button>
+                    <Dropdown trigger="click" position="br" droplist={renderDomainMoreMenu(d)}>
+                      <Button type="text" size="mini" icon={<IconMore />}>
+                        更多
+                      </Button>
+                    </Dropdown>
+                  </Space>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )
+      ) : (
+        <Card className="page-panel my-4">
+          <AppTable<BizDomainRecord>
+            rowKey="name"
+            columns={listColumns}
+            data={domains}
+            emptyText="暂无匹配的业务域"
+            scroll={{ x: 'max-content' }}
+            pagination={false}
+            onRow={(d) => ({
+              onClick: () => {
+                setActiveBizDomain(d.name);
+                onView('bizscopeDetail');
+              },
+              style: { cursor: 'pointer' },
+            })}
+          />
+        </Card>
       )}
 
-      <section className="panel">
-        <div className="card-head">
-          <div className="card-head-title">
-            <strong>环境漂移检测</strong>
-            <small>发现环境之间的版本、配置和资源差异</small>
+      <Card
+        className="page-panel"
+        title={
+          <div>
+            <div className="text-body font-medium text-[var(--text-primary)]">环境漂移检测</div>
+            <div className="text-caption font-normal text-[var(--text-tertiary)]">
+              发现环境之间的版本、配置和资源差异
+            </div>
           </div>
-          <button type="button" className="btn btn-sm" onClick={() => setDiffModalOpen(true)}>
+        }
+        extra={
+          <Button size="small" onClick={() => setDiffModalOpen(true)}>
             查看全量差异
-          </button>
-        </div>
-        <div className="divide-y divide-[var(--border-subtle)]">
-          <div className="p-4 flex items-center justify-between gap-4 flex-wrap text-[13px]">
+          </Button>
+        }
+      >
+        <div className="divide-y divide-[var(--panel-border)]">
+          <div className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-4 flex-wrap text-body-sm">
             <div>
-              <strong className="mr-3">订单中心</strong>
-              <span className="mono text-[var(--text-secondary)]">staging (v2.8.0) → prod (v2.7.1)</span>
-              <span className="ml-3 text-[var(--text-secondary)]">版本落后 · 配置项差异 3</span>
+              <strong className="font-medium mr-3">订单中心</strong>
+              <span className="mono text-[var(--text-secondary)]">
+                staging (v2.8.0) → prod (v2.7.1)
+              </span>
+              <span className="ml-3 text-[var(--text-secondary)]">
+                版本落后 · 配置项差异 3
+              </span>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setDiffModalOpen(true)}
-            >
+            <Button size="small" onClick={() => setDiffModalOpen(true)}>
               对比差异
-            </button>
+            </Button>
           </div>
-          <div className="p-4 flex items-center justify-between gap-4 flex-wrap text-[13px]">
+          <div className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-4 flex-wrap text-body-sm">
             <div>
-              <strong className="mr-3">履约中心</strong>
-              <span className="mono text-[var(--text-secondary)]">test (5 实例) → prod (3 实例)</span>
-              <span className="ml-3 text-[var(--text-secondary)]">容量差异 · 生产副本低于测试</span>
+              <strong className="font-medium mr-3">履约中心</strong>
+              <span className="tabular text-[var(--text-secondary)]">
+                test (5 实例) → prod (3 实例)
+              </span>
+              <span className="ml-3 text-[var(--text-secondary)]">
+                容量差异 · 生产副本低于测试
+              </span>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setCapacityModalOpen(true)}
-            >
+            <Button size="small" onClick={() => setCapacityModalOpen(true)}>
               查看容量
-            </button>
+            </Button>
           </div>
         </div>
-      </section>
+      </Card>
 
       <DataImportModal
         visible={importOpen}
@@ -429,56 +596,54 @@ const BizScopeList: React.FC<{
         }}
       />
 
-      <LegacyAppModal
+      <AppModal
         visible={diffModalOpen}
         size="lg"
         title="环境漂移对比 · 订单中心"
-        subtitle="staging (v2.8.0) vs prod (v2.7.1) 配置与镜像差异"
         onCancel={() => setDiffModalOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setDiffModalOpen(false)}>
-              关闭
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+          <Space size={8}>
+            <Button onClick={() => setDiffModalOpen(false)}>关闭</Button>
+            <Button
+              type="primary"
               onClick={() => {
                 setDiffModalOpen(false);
                 onView('execution');
               }}
             >
               前往部署中心晋级
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <div className="diff-viewer">
-          <div className="diff-line ctx"><span></span><span># 订单中心 order-api 环境配置基线比对</span></div>
-          <div className="diff-line del"><span>-</span><span>image: registry.pantheon.io/order/order-api:v2.7.1 (prod)</span></div>
-          <div className="diff-line add"><span>+</span><span>image: registry.pantheon.io/order/order-api:v2.8.0 (staging)</span></div>
-          <div className="diff-line del"><span>-</span><span>DATASOURCE_MAX_POOL_SIZE: "50"</span></div>
-          <div className="diff-line add"><span>+</span><span>DATASOURCE_MAX_POOL_SIZE: "80"</span></div>
-          <div className="diff-line del"><span>-</span><span>PAYMENT_TIMEOUT_MS: "3000"</span></div>
-          <div className="diff-line add"><span>+</span><span>PAYMENT_TIMEOUT_MS: "5000"</span></div>
-          <div className="diff-line ctx"><span></span><span>TRACE_SAMPLING_RATE: "0.25"</span></div>
+        <div className="flex flex-col gap-2">
+          <div className="text-caption text-[var(--text-secondary)]">
+            staging (<span className="mono">v2.8.0</span>) vs prod (
+            <span className="mono">v2.7.1</span>) 配置与镜像差异
+          </div>
+          <div className="diff-viewer">
+            <div className="diff-line ctx"><span></span><span># 订单中心 order-api 环境配置基线比对</span></div>
+            <div className="diff-line del"><span>-</span><span>image: registry.pantheon.io/order/order-api:v2.7.1 (prod)</span></div>
+            <div className="diff-line add"><span>+</span><span>image: registry.pantheon.io/order/order-api:v2.8.0 (staging)</span></div>
+            <div className="diff-line del"><span>-</span><span>DATASOURCE_MAX_POOL_SIZE: "50"</span></div>
+            <div className="diff-line add"><span>+</span><span>DATASOURCE_MAX_POOL_SIZE: "80"</span></div>
+            <div className="diff-line del"><span>-</span><span>PAYMENT_TIMEOUT_MS: "3000"</span></div>
+            <div className="diff-line add"><span>+</span><span>PAYMENT_TIMEOUT_MS: "5000"</span></div>
+            <div className="diff-line ctx"><span></span><span>TRACE_SAMPLING_RATE: "0.25"</span></div>
+          </div>
         </div>
-      </LegacyAppModal>
+      </AppModal>
 
-      <LegacyAppModal
+      <AppModal
         visible={capacityModalOpen}
         size="md"
         title="容量比对 · 履约中心"
-        subtitle="对比 test 与 prod 副本容量与资源水位"
         onCancel={() => setCapacityModalOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setCapacityModalOpen(false)}>
-              关闭
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+          <Space size={8}>
+            <Button onClick={() => setCapacityModalOpen(false)}>关闭</Button>
+            <Button
+              type="primary"
               onClick={() => {
                 setDomainList((prev) =>
                   prev.map((d) =>
@@ -492,41 +657,18 @@ const BizScopeList: React.FC<{
               }}
             >
               将 prod 最小副本校准至 4
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <LegacyAppTable>
-          <thead>
-            <tr>
-              <th>指标</th>
-              <th>test 环境</th>
-              <th>prod 环境</th>
-              <th>评估结论</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>运行实例数</td>
-              <td className="tabular">5 实例</td>
-              <td className="tabular font-semibold text-[#b54708]">3 实例</td>
-              <td><StatusBadge tone="warn">建议 ≥ 4</StatusBadge></td>
-            </tr>
-            <tr>
-              <td>单实例 CPU 配额</td>
-              <td className="tabular">2000m</td>
-              <td className="tabular">2000m</td>
-              <td><StatusBadge tone="ok">一致</StatusBadge></td>
-            </tr>
-            <tr>
-              <td>峰值内存利用率</td>
-              <td className="tabular">54%</td>
-              <td className="tabular">79%</td>
-              <td><StatusBadge tone="warn">余量偏紧</StatusBadge></td>
-            </tr>
-          </tbody>
-        </LegacyAppTable>
-      </LegacyAppModal>
+        <AppTable<CapacityCompareRow>
+          rowKey="metric"
+          columns={capacityColumns}
+          data={CAPACITY_ROWS}
+          pagination={false}
+        />
+      </AppModal>
+
       <ResourceFormModal
         visible={editDomain !== null}
         title={`编辑业务域 · ${editDomain?.name ?? ''}`}
@@ -571,20 +713,18 @@ const BizScopeList: React.FC<{
         }}
       />
 
-      <LegacyAppModal
+      <AppModal
         visible={deleteDomain !== null}
         size="sm"
         title="确认删除业务域"
-        subtitle={deleteDomain ? `即将移除业务域「${deleteDomain.name}」` : ''}
         onCancel={() => setDeleteDomain(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setDeleteDomain(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
+          <Space size={8}>
+            <Button onClick={() => setDeleteDomain(null)}>取消</Button>
+            <Button
+              type="primary"
+              status="danger"
+              icon={<IconDelete />}
               onClick={() => {
                 if (!deleteDomain) return;
                 setDomainList((prev) => prev.filter((item) => item.name !== deleteDomain.name));
@@ -593,15 +733,22 @@ const BizScopeList: React.FC<{
               }}
             >
               确认删除
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <p className="text-[14px] text-[var(--text-secondary)] m-0">
-          业务域与 CMDB 资产为松耦合关系，删除该业务域不会删除底层主机，仅解除主机归属标签。
-        </p>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+        <div className="flex flex-col gap-2">
+          {deleteDomain ? (
+            <p className="text-body font-medium text-[var(--text-primary)] m-0">
+              即将移除业务域「{deleteDomain.name}」
+            </p>
+          ) : null}
+          <p className="text-body-sm text-[var(--text-secondary)] m-0">
+            业务域与 CMDB 资产为松耦合关系，删除该业务域不会删除底层主机，仅解除主机归属标签。
+          </p>
+        </div>
+      </AppModal>
+    </PageContainer>
   );
 };
 

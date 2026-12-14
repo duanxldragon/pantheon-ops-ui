@@ -1,6 +1,29 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Edit3, Plus, Search, Trash2, Upload } from 'lucide-react';
-import { LegacyAppModal, LegacyAppTable, LegacyPageContainer, LegacyPageSplitLayout, LegacySideRailPanel } from '../../../components';
+import {
+  Button,
+  Card,
+  Input,
+  Space,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import {
+  IconDelete,
+  IconDownload,
+  IconEdit,
+  IconPlus,
+  IconSearch,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
+} from '../../../components';
 import type { Overlay, Tone, View } from '../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -33,6 +56,18 @@ interface InstanceItem {
   state: string;
   tone: Tone;
 }
+
+const SERVICE_EVENTS: Array<{
+  time: string;
+  kind: string;
+  desc: string;
+  tone: Tone;
+}> = [
+  { time: '14:26', kind: '告警', desc: '支付接口成功率低于 95%', tone: 'danger' },
+  { time: '14:23', kind: 'systemd', desc: 'ops-prod-02 进程健康探针超时重启', tone: 'warn' },
+  { time: '14:20', kind: '主机部署', desc: '下发软件包 v2.7.1', tone: 'run' },
+  { time: '昨天', kind: '配置', desc: '更新 systemd 连接池环境变量 50 → 80', tone: 'ok' },
+];
 
 const ServiceCatalog: React.FC<{
   onView: (v: View) => void;
@@ -84,8 +119,94 @@ const ServiceCatalog: React.FC<{
   const instances = allInstances.filter((inst) => (onlyAbnormal ? inst.tone !== 'ok' : true));
   const instanceColumns = ['实例 ID', '载体类型', '运行位置', '版本', '状态'];
 
+  const tableColumns: ColumnProps<InstanceItem>[] = [
+    {
+      title: '实例 ID',
+      dataIndex: 'id',
+      width: 150,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <div className="font-medium mono truncate whitespace-nowrap">{val}</div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '载体类型',
+      dataIndex: 'kind',
+      width: 140,
+      render: (val: string) => <span className="whitespace-nowrap">{val}</span>,
+    },
+    {
+      title: '运行位置',
+      dataIndex: 'loc',
+      width: 240,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <div className="mono truncate whitespace-nowrap">{val}</div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '版本',
+      dataIndex: 'ver',
+      width: 110,
+      render: (val: string) => <span className="mono whitespace-nowrap">{val}</span>,
+    },
+    {
+      title: '状态',
+      dataIndex: 'state',
+      width: 120,
+      render: (_: unknown, r) => (
+        <div className="whitespace-nowrap">
+          <StatusBadge tone={r.tone}>{r.state}</StatusBadge>
+        </div>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      render: (_: unknown, r) => (
+        <div className="inline-flex items-center whitespace-nowrap">
+          <Space size={0}>
+            <Button
+              type="text"
+              size="mini"
+              onClick={() => setInspectInstance(r)}
+            >
+              详情
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              onClick={() => onView('topology')}
+            >
+              运行拓扑
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              onClick={() => {
+                setLocalImportedInstances((prev) =>
+                  prev.filter((item) => item.id !== r.id),
+                );
+                onToast('已解除实例挂载', r.id);
+              }}
+            >
+              删除
+            </Button>
+          </Space>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="服务管理 / 主机服务"
         title="虚拟机服务与中间件目录"
@@ -104,227 +225,202 @@ const ServiceCatalog: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        variant="3-wide"
-        leftRail={
-          <aside className="col-left p-3">
-            <div className="panel-heading px-1">
-              <span>应用与服务</span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setGroupModalOpen(true)}
-                aria-label="新增"
-              >
-                <Plus size={14} />
-              </button>
-            </div>
-            <label className="inline-search-box mb-3">
-              <Search size={14} />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索应用或服务"
-              />
-            </label>
-
-            {visibleServices.map((s) => (
-              <button
-                type="button"
-                key={s.name}
-                className={`sidebar-list-btn ${current.name === s.name ? 'active' : ''}`}
-                onClick={() => setSelectedSvc(s.name)}
-              >
-                <span className="truncate flex-1">{s.name}</span>
-                <StatusBadge tone={s.tone}>{s.state}</StatusBadge>
-              </button>
-            ))}
-          </aside>
-        }
-        rightRail={
-          <LegacySideRailPanel
+      <PageSplitLayout
+        rail={
+          <SideRailPanel
             title="服务动态"
             extra={
-              <button type="button" className="btn btn-sm" onClick={() => onView('observability')}>
+              <Button size="mini" onClick={() => onView('observability')}>
                 联合观测
-              </button>
+              </Button>
             }
           >
-            <div className="flex flex-col gap-3 mt-2">
-              {[
-                { time: '14:26', kind: '告警', desc: '支付接口成功率低于 95%', tone: 'danger' },
-                { time: '14:23', kind: 'systemd', desc: 'ops-prod-02 进程健康探针超时重启', tone: 'warn' },
-                { time: '14:20', kind: '主机部署', desc: '下发软件包 v2.7.1', tone: 'run' },
-                { time: '昨天', kind: '配置', desc: '更新 systemd 连接池环境变量 50 → 80', tone: 'ok' },
-              ].map((e) => (
-                <div key={e.time + e.kind} className="p-2.5 rounded-lg border border-[var(--border-subtle)] text-[13px]">
-                  <div className="flex items-center justify-between mb-1">
-                    <strong>{e.kind}</strong>
-                    <time className="text-[12px] text-[var(--text-secondary)] mono">{e.time}</time>
+            <div className="divide-y divide-[var(--panel-border)]">
+              {SERVICE_EVENTS.map((e) => (
+                <div key={e.time + e.kind} className="py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="font-medium text-body-sm">{e.kind}</span>
+                    <time className="text-caption text-[var(--text-tertiary)] tabular">
+                      {e.time}
+                    </time>
                   </div>
-                  <span className="text-[var(--text-secondary)]">{e.desc}</span>
+                  <div className="text-body-sm text-[var(--text-secondary)]">{e.desc}</div>
                 </div>
               ))}
             </div>
-            <button
-              type="button"
-              className="btn btn-wide mt-4"
+            <Button
+              long
+              className="mt-3"
               onClick={() => onView('topology')}
             >
               查看完整故障时间线
-            </button>
-          </LegacySideRailPanel>
+            </Button>
+          </SideRailPanel>
         }
       >
-        <section className="col-main p-4 gap-4">
-          <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]">
-            <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-              <div className="flex items-center gap-3">
-                <span className="w-11 h-11 rounded-lg bg-[#155eef] text-white font-bold text-[18px] grid place-items-center">
-                  {current.name[0].toUpperCase()}
-                </span>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-[17px] font-bold m-0">{current.name}</h2>
-                    <StatusBadge tone={current.tone}>{current.state}</StatusBadge>
+        <div className="grid grid-cols-1 xl:grid-cols-[220px_minmax(0,1fr)] gap-4 items-start">
+          <Card
+            className="page-panel"
+            title="应用与服务"
+            extra={
+              <Tooltip content="新增分组">
+                <Button
+                  size="mini"
+                  icon={<IconPlus />}
+                  aria-label="新增"
+                  onClick={() => setGroupModalOpen(true)}
+                />
+              </Tooltip>
+            }
+          >
+            <Input
+              allowClear
+              className="mb-3"
+              prefix={<IconSearch />}
+              value={query}
+              onChange={setQuery}
+              placeholder="搜索应用或服务"
+            />
+
+            <div className="flex flex-col gap-1">
+              {visibleServices.map((s) => {
+                const isSelected = current.name === s.name;
+                return (
+                  <Button
+                    key={s.name}
+                    long
+                    type="text"
+                    onClick={() => setSelectedSvc(s.name)}
+                    className={`flex! items-center justify-between gap-2 px-2.5! text-left ${
+                      isSelected
+                        ? 'bg-[var(--surface-selected)]! text-[var(--brand-primary)]!'
+                        : 'text-[var(--text-primary)]!'
+                    }`}
+                  >
+                    <span className="mono truncate min-w-0">{s.name}</span>
+                    <StatusBadge tone={s.tone}>{s.state}</StatusBadge>
+                  </Button>
+                );
+              })}
+            </div>
+          </Card>
+
+          <div className="flex flex-col gap-4 min-w-0">
+            <Card className="page-panel">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-10 h-10 rounded-[var(--radius-md)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] font-semibold text-body-lg grid place-items-center shrink-0">
+                    {current.name[0].toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Typography.Text className="text-heading-sm font-semibold mono">
+                        {current.name}
+                      </Typography.Text>
+                      <StatusBadge tone={current.tone}>{current.state}</StatusBadge>
+                    </div>
+                    <div className="text-body-sm text-[var(--text-secondary)] mt-0.5">
+                      {current.domain} · 负责人：{current.owner}
+                    </div>
                   </div>
-                  <p className="text-[13px] text-[var(--text-secondary)] m-0 mt-0.5">
-                    {current.domain} · 负责人：{current.owner}
-                  </p>
+                </div>
+                <Space size={8} wrap>
+                  <Button
+                    size="small"
+                    icon={<IconEdit />}
+                    onClick={() => setEditServiceTarget({ ...current })}
+                  >
+                    编辑服务
+                  </Button>
+                  <Button
+                    size="small"
+                    status="danger"
+                    icon={<IconDelete />}
+                    onClick={() => setDeleteServiceTarget(current)}
+                  >
+                    删除服务
+                  </Button>
+                  <Button size="small" onClick={() => onView('topology')}>
+                    打开运行拓扑
+                  </Button>
+                  <Button
+                    size="small"
+                    type="outline"
+                    onClick={() => onOverlay('deployConfirm')}
+                  >
+                    发起部署
+                  </Button>
+                </Space>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 mt-4 border-t border-[var(--panel-border)] tabular">
+                <div>
+                  <div className="text-caption text-[var(--text-secondary)]">生产版本</div>
+                  <div className="text-heading-sm font-semibold mono mt-1">{current.ver}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-[var(--text-secondary)]">实例健康</div>
+                  <div className="text-heading-sm font-semibold mt-1">{current.inst}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-[var(--text-secondary)]">可用性</div>
+                  <div className="text-heading-sm font-semibold mt-1">{current.avail}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-[var(--text-secondary)]">P95 延迟</div>
+                  <div className="text-heading-sm font-semibold mt-1">{current.p95}</div>
                 </div>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setEditServiceTarget({ ...current })}
-                >
-                  <Edit3 size={13} />
-                  <span>编辑服务</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm text-[var(--danger)]"
-                  onClick={() => setDeleteServiceTarget(current)}
-                >
-                  <Trash2 size={13} />
-                  <span>删除服务</span>
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => onView('topology')}>
-                  打开运行拓扑
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => onOverlay('deployConfirm')}
-                >
-                  发起部署
-                </button>
-              </div>
-            </div>
+            </Card>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular">
-              <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-                <span className="text-[12px] text-[var(--text-secondary)]">生产版本</span>
-                <strong className="block text-[17px] mt-1">{current.ver}</strong>
-              </div>
-              <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-                <span className="text-[12px] text-[var(--text-secondary)]">实例健康</span>
-                <strong className="block text-[17px] mt-1">{current.inst}</strong>
-              </div>
-              <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-                <span className="text-[12px] text-[var(--text-secondary)]">可用性</span>
-                <strong className="block text-[17px] mt-1">{current.avail}</strong>
-              </div>
-              <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-                <span className="text-[12px] text-[var(--text-secondary)]">P95 延迟</span>
-                <strong className="block text-[17px] mt-1">{current.p95}</strong>
-              </div>
-            </div>
+            <Card
+              className="page-panel"
+              title={
+                <span className="inline-flex items-baseline gap-2">
+                  <span>生产实例</span>
+                  <span className="text-caption font-normal text-[var(--text-tertiary)] tabular">
+                    prod · {instances.length} 个实例
+                  </span>
+                </span>
+              }
+              extra={
+                <Space size={8} wrap>
+                  <Button
+                    size="small"
+                    icon={<IconUpload />}
+                    onClick={() => setImportOpen(true)}
+                  >
+                    导入
+                  </Button>
+                  <Button
+                    size="small"
+                    icon={<IconDownload />}
+                    onClick={() => setExportOpen(true)}
+                  >
+                    导出
+                  </Button>
+                  <Button
+                    size="small"
+                    type={onlyAbnormal ? 'outline' : 'secondary'}
+                    onClick={() => setOnlyAbnormal((v) => !v)}
+                  >
+                    {onlyAbnormal ? '显示全部' : '仅看异常'}
+                  </Button>
+                </Space>
+              }
+            >
+              <AppTable<InstanceItem>
+                rowKey="id"
+                columns={tableColumns}
+                data={instances}
+                pagination={false}
+                scroll={{ x: 'max-content' }}
+                emptyText="暂无符合筛选条件的生产实例"
+              />
+            </Card>
           </div>
-
-          <div className="panel">
-            <div className="card-head">
-              <div className="card-head-title">
-                <strong>生产实例</strong>
-                <small>prod · {instances.length} 个实例</small>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
-                  <Upload size={13} />
-                  <span>导入</span>
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-                  <Download size={13} />
-                  <span>导出</span>
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${onlyAbnormal ? 'btn-primary' : ''}`}
-                  onClick={() => setOnlyAbnormal((v) => !v)}
-                >
-                  {onlyAbnormal ? '显示全部' : '仅看异常'}
-                </button>
-              </div>
-            </div>
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>实例 ID</th>
-                  <th>载体类型</th>
-                  <th>运行位置</th>
-                  <th>版本</th>
-                  <th>状态</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {instances.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <strong>{r.id}</strong>
-                    </td>
-                    <td>{r.kind}</td>
-                    <td className="mono">{r.loc}</td>
-                    <td className="mono">{r.ver}</td>
-                    <td>
-                      <StatusBadge tone={r.tone}>{r.state}</StatusBadge>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => setInspectInstance(r)}
-                        >
-                          详情
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => onView('topology')}
-                        >
-                          运行拓扑
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={() => {
-                            setLocalImportedInstances((prev) => prev.filter((item) => item.id !== r.id));
-                            onToast('已解除实例挂载', r.id);
-                          }}
-                        >
-                          删除
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </LegacyAppTable>
-          </div>
-        </section>
-      </LegacyPageSplitLayout>
+        </div>
+      </PageSplitLayout>
 
       <ResourceFormModal
         visible={registerOpen}
@@ -443,6 +539,7 @@ const ServiceCatalog: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
+
       <ResourceFormModal
         visible={editServiceTarget !== null}
         title={`编辑主机服务 · ${editServiceTarget?.name ?? ''}`}
@@ -468,20 +565,17 @@ const ServiceCatalog: React.FC<{
         }}
       />
 
-      <LegacyAppModal
+      <AppModal
         visible={deleteServiceTarget !== null}
         size="sm"
         title="确认删除主机服务"
-        subtitle={deleteServiceTarget ? `即将从服务目录移除「${deleteServiceTarget.name}」` : ''}
         onCancel={() => setDeleteServiceTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setDeleteServiceTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
+          <Space size={8}>
+            <Button onClick={() => setDeleteServiceTarget(null)}>取消</Button>
+            <Button
+              type="primary"
+              status="danger"
               onClick={() => {
                 if (!deleteServiceTarget || services.length <= 1) {
                   setDeleteServiceTarget(null);
@@ -495,15 +589,20 @@ const ServiceCatalog: React.FC<{
               }}
             >
               确认删除
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+        {deleteServiceTarget ? (
+          <p className="text-[var(--text-primary)] mt-0 mb-2">
+            即将从服务目录移除「{deleteServiceTarget.name}」
+          </p>
+        ) : null}
+        <p className="text-[var(--text-secondary)] m-0">
           删除服务目录项不会终止宿主机上正在运行的进程。
         </p>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+      </AppModal>
+    </PageContainer>
   );
 };
 

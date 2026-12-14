@@ -1,6 +1,31 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Edit3, Trash2 } from 'lucide-react';
-import { LegacyAppModal, LegacyAppTable, LegacyPageContainer, LegacyPageSplitLayout, LegacySideRailPanel } from '../../../../components';
+import {
+  Alert,
+  Button,
+  Card,
+  Form,
+  Input,
+  Select,
+  Space,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import {
+  IconDelete,
+  IconDownload,
+  IconEdit,
+  IconExperiment,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
+} from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -81,7 +106,12 @@ const BackupList: React.FC<{
       const planKey = `${activeCluster.id}:${p.name}`;
       const verified = verifiedMap[planKey];
       const state = verified ? '演练通过' : p.baseState;
-      const tone = verified || p.baseState === '已验证' ? ('ok' as const) : p.baseState === '待演练' ? ('warn' as const) : ('danger' as const);
+      const tone =
+        verified || p.baseState === '已验证'
+          ? ('ok' as const)
+          : p.baseState === '待演练'
+            ? ('warn' as const)
+            : ('danger' as const);
       return { ...p, state, tone };
     })
     .filter((p) => (onlyRisk ? p.tone !== 'ok' : true));
@@ -110,8 +140,74 @@ const BackupList: React.FC<{
     );
   };
 
+  const columns: ColumnProps<SnapshotRecord>[] = [
+    {
+      title: '备份时间',
+      dataIndex: 'time',
+      width: 112,
+      render: (v: string) => <span className="mono tabular whitespace-nowrap">{v}</span>,
+    },
+    {
+      title: '快照 ID',
+      dataIndex: 'id',
+      width: 240,
+      ellipsis: true,
+      render: (v: string) => (
+        <Tooltip content={v}>
+          <span className="mono font-medium block truncate">{v}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '快照大小',
+      dataIndex: 'size',
+      width: 112,
+      render: (v: string) => <span className="tabular whitespace-nowrap">{v}</span>,
+    },
+    {
+      title: '校验状态',
+      dataIndex: 'status',
+      width: 120,
+      render: (_: unknown, s) => <StatusBadge tone={s.tone}>{s.status}</StatusBadge>,
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      render: (_: unknown, s) => (
+        <Space size={0}>
+          <Button
+            type="text"
+            size="mini"
+            onClick={() => {
+              setDrillSnapshot(s.time);
+              setDrillModalOpen(true);
+            }}
+          >
+            恢复演练
+          </Button>
+          <Button type="text" size="mini" onClick={() => setInspectSnap(s)}>
+            详情
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            onClick={() => {
+              setDeletedSnapIds((prev) => [...prev, s.id]);
+              onToast('已删除快照恢复点', s.id);
+            }}
+          >
+            删除
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 备份与恢复`}
         title="备份与恢复工作台"
@@ -124,8 +220,13 @@ const BackupList: React.FC<{
       <ClusterContextBar onView={onView} onToast={onToast} />
 
       <MetricCardGrid
+        variant="strip"
         items={[
-          { label: `${activeCluster.name} 保护计划`, value: `${clusterPlans.length} / ${activeCluster.namespaces.length}`, note: '命名空间覆盖' },
+          {
+            label: `${activeCluster.name} 保护计划`,
+            value: `${clusterPlans.length} / ${activeCluster.namespaces.length}`,
+            note: '命名空间覆盖',
+          },
           { label: '最近恢复点', value: '14:00', note: 'RPO 目标 1 小时' },
           {
             label: '可恢复验证',
@@ -136,212 +237,207 @@ const BackupList: React.FC<{
           {
             label: '失败任务',
             value: String(clusterPlans.filter((p) => p.baseState === '不可用').length),
-            note: clusterPlans.some((p) => p.baseState === '不可用') ? '对象存储超时' : '近 24 小时无失败',
+            note: clusterPlans.some((p) => p.baseState === '不可用')
+              ? '对象存储超时'
+              : '近 24 小时无失败',
             tone: clusterPlans.some((p) => p.baseState === '不可用') ? 'danger' : 'ok',
           },
         ]}
       />
 
-      <LegacyPageSplitLayout
-        variant="3-wide"
-        leftRail={
-          <aside className="col-left">
-            <div className="card-head">
-              <div className="card-head-title">
-                <strong>保护计划</strong>
-                <small>{activeCluster.name} · 按恢复风险排序</small>
-              </div>
-              <button
-                type="button"
-                className={`btn btn-sm ${onlyRisk ? 'btn-primary' : ''}`}
-                onClick={() => setOnlyRisk((v) => !v)}
-              >
-                {onlyRisk ? '全部' : '只看风险'}
-              </button>
-            </div>
-            <div className="divide-y divide-[var(--border-subtle)]">
-              {plans.map((p) => (
-                <div
-                  key={p.name}
-                  onClick={() => setSelectedPlan(p.name)}
-                  className={`p-3.5 flex items-center justify-between gap-2 cursor-pointer ${
-                    selectedPlan === p.name ? 'bg-[var(--primary-soft)]' : 'hover:bg-[var(--surface-subtle)]'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <strong className="block text-[14px]">{p.name}</strong>
-                    <small className="text-[12px] text-[var(--text-secondary)]">
-                      {p.freq} · {p.latest}
-                    </small>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <StatusBadge tone={p.tone}>{p.state}</StatusBadge>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditPlanTarget({
-                          cluster: p.cluster,
-                          name: p.name,
-                          freq: p.freq,
-                          latest: p.latest,
-                          baseState: p.baseState,
-                        });
-                      }}
-                      title="编辑计划"
-                    >
-                      <Edit3 size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm text-[var(--danger)]"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPlanDefs((prev) =>
-                          prev.filter((item) => !(item.cluster === p.cluster && item.name === p.name)),
-                        );
-                        onToast('已删除备份计划', `${activeCluster.name} / ${p.name}`);
-                      }}
-                      title="删除计划"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </aside>
-        }
-        rightRail={
-          <LegacySideRailPanel title="恢复风险">
-            <div className={`insight-box ${isCurrentVerified ? 'info' : ''}`}>
-              <strong>
-                {isCurrentVerified ? '最近恢复点已演练通过' : '最新恢复点未演练'}
-              </strong>
-              <p>
-                {isCurrentVerified
+      <PageSplitLayout
+        rail={
+          <SideRailPanel title="恢复风险">
+            <Alert
+              type={isCurrentVerified ? 'success' : 'warning'}
+              title={isCurrentVerified ? '最近恢复点已演练通过' : '最新恢复点未演练'}
+              content={
+                isCurrentVerified
                   ? `已经在 ${activeCluster.name} 临时命名空间内完成 Pod 启动与数据库一致性核验。`
-                  : '资源和卷快照已完成，但尚未在隔离命名空间验证应用启动和数据一致性。'}
-              </p>
-            </div>
-            <span className="section-micro-label">演练步骤</span>
-            <ol className="pl-5 text-[13px] text-[var(--text-secondary)] space-y-1.5 mb-4">
+                  : '资源和卷快照已完成，但尚未在隔离命名空间验证应用启动和数据一致性。'
+              }
+            />
+            <Typography.Text className="block text-caption font-medium text-[var(--text-secondary)]">
+              演练步骤
+            </Typography.Text>
+            <ol className="pl-5 m-0 text-body-sm text-[var(--text-secondary)] space-y-1.5">
               <li>恢复到临时隔离命名空间</li>
               <li>执行数据库一致性检查</li>
               <li>验证 Service 与关键接口</li>
               <li>标记恢复点为可恢复</li>
             </ol>
-            <button
-              type="button"
-              className="btn btn-primary btn-wide"
+            <Button
+              type="primary"
+              long
+              icon={<IconExperiment />}
               onClick={() => setDrillModalOpen(true)}
             >
               立即恢复演练
-            </button>
-          </LegacySideRailPanel>
+            </Button>
+          </SideRailPanel>
         }
       >
-        <section className="col-main p-4 gap-4">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <strong className="text-[15px]">{activeCluster.name} / {selectedPlan} 恢复验证链</strong>
-              <small className="block text-[12px] text-[var(--text-secondary)]">最近快照 14:00</small>
+        <div className="grid grid-cols-1 xl:grid-cols-[248px_minmax(0,1fr)] gap-4 items-start">
+          <Card
+            className="page-panel"
+            title="保护计划"
+            extra={
+              <Button
+                size="mini"
+                type={onlyRisk ? 'primary' : 'secondary'}
+                onClick={() => setOnlyRisk((v) => !v)}
+              >
+                {onlyRisk ? '全部' : '只看风险'}
+              </Button>
+            }
+            bodyStyle={{ padding: 0 }}
+          >
+            <div className="px-4 py-1.5 text-caption text-[var(--text-tertiary)] border-b border-[var(--panel-border)]">
+              {activeCluster.name} · 按恢复风险排序
             </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => setDrillModalOpen(true)}
-            >
-              发起恢复演练
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
-            {[
-              { step: '资源快照', desc: '42 个对象', ok: true },
-              { step: '卷快照', desc: '3 个 PVC', ok: true },
-              { step: '对象存储', desc: 'MinIO / velero', ok: true },
-              { step: '隔离恢复', desc: isCurrentVerified ? '演练通过' : '尚未验证', ok: isCurrentVerified },
-              { step: '应用校验', desc: isCurrentVerified ? '接口 200' : '等待恢复', ok: isCurrentVerified },
-            ].map((s, idx) => (
-              <div key={s.step} className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]">
-                <strong className="block text-[13px] mb-1">
-                  {idx + 1}. {s.step}
-                </strong>
-                <StatusBadge tone={s.ok ? 'ok' : 'warn'}>{s.desc}</StatusBadge>
-              </div>
-            ))}
-          </div>
-
-          <div className="panel">
-            <div className="card-head">
-              <div className="card-head-title">
-                <strong>可用恢复点</strong>
-                <small>{activeCluster.name} / {selectedPlan} · 共 {snapshots.length} 个快照点</small>
-              </div>
-              <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-                <Download size={13} />
-                <span>导出快照</span>
-              </button>
-            </div>
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>备份时间</th>
-                  <th>快照 ID</th>
-                  <th>快照大小</th>
-                  <th>校验状态</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {snapshots.map((s) => (
-                  <tr key={s.id}>
-                    <td className="mono">{s.time}</td>
-                    <td className="mono font-medium">{s.id}</td>
-                    <td className="tabular">{s.size}</td>
-                    <td>
-                      <StatusBadge tone={s.tone}>{s.status}</StatusBadge>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => {
-                            setDrillSnapshot(s.time);
-                            setDrillModalOpen(true);
-                          }}
-                        >
-                          恢复演练
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => setInspectSnap(s)}
-                        >
-                          详情
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={() => {
-                            setDeletedSnapIds((prev) => [...prev, s.id]);
-                            onToast('已删除快照恢复点', s.id);
-                          }}
-                        >
-                          删除
-                        </button>
+            <div className="divide-y divide-[var(--panel-border)]">
+              {plans.map((p) => (
+                <div
+                  key={p.name}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedPlan(p.name)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedPlan(p.name);
+                    }
+                  }}
+                  className={`px-3.5 py-3 flex items-center justify-between gap-2 cursor-pointer ${
+                    selectedPlan === p.name
+                      ? 'bg-[var(--brand-primary-soft)]'
+                      : 'hover:bg-[var(--panel-muted)]'
+                  }`}
+                >
+                  <Tooltip content={`${p.name} · ${p.freq} · ${p.latest}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium truncate">{p.name}</div>
+                      <div className="text-caption text-[var(--text-secondary)] truncate">
+                        {p.freq} · {p.latest}
                       </div>
-                    </td>
-                  </tr>
+                    </div>
+                  </Tooltip>
+                  <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <StatusBadge tone={p.tone}>{p.state}</StatusBadge>
+                    <Tooltip content="编辑计划">
+                      <Button
+                        type="text"
+                        size="mini"
+                        icon={<IconEdit />}
+                        aria-label="编辑计划"
+                        onClick={() =>
+                          setEditPlanTarget({
+                            cluster: p.cluster,
+                            name: p.name,
+                            freq: p.freq,
+                            latest: p.latest,
+                            baseState: p.baseState,
+                          })
+                        }
+                      />
+                    </Tooltip>
+                    <Tooltip content="删除计划">
+                      <Button
+                        type="text"
+                        size="mini"
+                        status="danger"
+                        icon={<IconDelete />}
+                        aria-label="删除计划"
+                        onClick={() => {
+                          setPlanDefs((prev) =>
+                            prev.filter(
+                              (item) => !(item.cluster === p.cluster && item.name === p.name),
+                            ),
+                          );
+                          onToast('已删除备份计划', `${activeCluster.name} / ${p.name}`);
+                        }}
+                      />
+                    </Tooltip>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="page-panel">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <Typography.Text className="block font-semibold">
+                    {activeCluster.name} / {selectedPlan} 恢复验证链
+                  </Typography.Text>
+                  <span className="text-caption text-[var(--text-secondary)]">最近快照 14:00</span>
+                </div>
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<IconExperiment />}
+                  onClick={() => setDrillModalOpen(true)}
+                >
+                  发起恢复演练
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+                {[
+                  { step: '资源快照', desc: '42 个对象', ok: true },
+                  { step: '卷快照', desc: '3 个 PVC', ok: true },
+                  { step: '对象存储', desc: 'MinIO / velero', ok: true },
+                  {
+                    step: '隔离恢复',
+                    desc: isCurrentVerified ? '演练通过' : '尚未验证',
+                    ok: isCurrentVerified,
+                  },
+                  {
+                    step: '应用校验',
+                    desc: isCurrentVerified ? '接口 200' : '等待恢复',
+                    ok: isCurrentVerified,
+                  },
+                ].map((s, idx) => (
+                  <div
+                    key={s.step}
+                    className="p-3 rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)]"
+                  >
+                    <div className="text-body-sm font-medium mb-1">
+                      {idx + 1}. {s.step}
+                    </div>
+                    <StatusBadge tone={s.ok ? 'ok' : 'warn'}>{s.desc}</StatusBadge>
+                  </div>
                 ))}
-              </tbody>
-            </LegacyAppTable>
-          </div>
-        </section>
-      </LegacyPageSplitLayout>
+              </div>
+
+              <div className="pt-2 border-t border-[var(--panel-border)]">
+                <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+                  <div>
+                    <Typography.Text className="block font-medium">可用恢复点</Typography.Text>
+                    <span className="text-caption text-[var(--text-secondary)]">
+                      {activeCluster.name} / {selectedPlan} · 共 {snapshots.length} 个快照点
+                    </span>
+                  </div>
+                  <Button
+                    size="small"
+                    icon={<IconDownload />}
+                    onClick={() => setExportOpen(true)}
+                  >
+                    导出快照
+                  </Button>
+                </div>
+                <AppTable<SnapshotRecord>
+                  rowKey="id"
+                  columns={columns}
+                  data={snapshots}
+                  pagination={false}
+                />
+              </div>
+            </div>
+          </Card>
+        </div>
+      </PageSplitLayout>
 
       <ResourceFormModal
         visible={createPlanOpen}
@@ -356,8 +452,20 @@ const BackupList: React.FC<{
             options: activeCluster.namespaces.map((n) => n.name),
             required: true,
           },
-          { name: 'freq', label: '快照调度周期', type: 'select', options: ['每 30 分钟', '每小时', '每天 02:00', '每周日 03:00'], required: true },
-          { name: 'bucket', label: '目标对象存储桶', type: 'select', options: ['MinIO / velero-prod', 'Aliyun OSS / k8s-backup'], required: true },
+          {
+            name: 'freq',
+            label: '快照调度周期',
+            type: 'select',
+            options: ['每 30 分钟', '每小时', '每天 02:00', '每周日 03:00'],
+            required: true,
+          },
+          {
+            name: 'bucket',
+            label: '目标对象存储桶',
+            type: 'select',
+            options: ['MinIO / velero-prod', 'Aliyun OSS / k8s-backup'],
+            required: true,
+          },
         ]}
         onCancel={() => setCreatePlanOpen(false)}
         onSubmit={(vals) => {
@@ -371,48 +479,53 @@ const BackupList: React.FC<{
           setPlanDefs((prev) => [plan, ...prev]);
           setSelectedPlan(plan.name);
           setCreatePlanOpen(false);
-          onToast(`已在 ${activeCluster.name} 创建备份计划「${plan.name}」`, `${plan.freq} · 存储至 ${vals.bucket}`);
+          onToast(
+            `已在 ${activeCluster.name} 创建备份计划「${plan.name}」`,
+            `${plan.freq} · 存储至 ${vals.bucket}`,
+          );
         }}
       />
 
-      <LegacyAppModal
+      <AppModal
         visible={drillModalOpen}
         size="md"
         title={`隔离恢复演练向导 · ${activeCluster.name} / ${selectedPlan}`}
-        subtitle="在独立隔离命名空间挂载快照并校验应用接口健康"
         onCancel={() => setDrillModalOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setDrillModalOpen(false)}>
-              取消
-            </button>
-            <button type="button" className="btn btn-primary" onClick={executeDrill}>
-              启动沙箱恢复演练
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setDrillModalOpen(false)}
+            onSubmit={executeDrill}
+            submitText="启动沙箱恢复演练"
+          />
         }
       >
         <div className="flex flex-col gap-3">
-          <div className="insight-box info m-0">
-            <strong>非侵入演练隔离说明</strong>
-            <p className="mt-1">演练将在独立命名空间中执行恢复，不会覆盖生产实例或生产数据库卷，验证结束后自动清理临时资源。</p>
-          </div>
-          <label className="form-field m-0">
-            <span>选择恢复点快照</span>
-            <select value={drillSnapshot} onChange={(e) => setDrillSnapshot(e.target.value)}>
-              {['14:00', '13:30', '13:00', '12:30', '12:00'].map((t) => (
-                <option key={t} value={t}>
-                  {activeCluster.name}-{selectedPlan}-{t.replace(':', '')} ({t})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field m-0">
-            <span>目标隔离命名空间</span>
-            <input value={drillNamespace} onChange={(e) => setDrillNamespace(e.target.value)} />
-          </label>
+          <Alert
+            type="info"
+            title="非侵入演练隔离说明"
+            content="演练将在独立命名空间中执行恢复，不会覆盖生产实例或生产数据库卷，验证结束后自动清理临时资源。"
+          />
+          <Form layout="vertical">
+            <Form.Item label="选择恢复点快照">
+              <Select
+                value={drillSnapshot}
+                onChange={(v: string) => setDrillSnapshot(v)}
+                options={['14:00', '13:30', '13:00', '12:30', '12:00'].map((t) => ({
+                  label: `${activeCluster.name}-${selectedPlan}-${t.replace(':', '')} (${t})`,
+                  value: t,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item label="目标隔离命名空间" className="mb-0">
+              <Input
+                value={drillNamespace}
+                onChange={(v) => setDrillNamespace(v)}
+                placeholder="例如 velero-drill-tmp"
+              />
+            </Form.Item>
+          </Form>
         </div>
-      </LegacyAppModal>
+      </AppModal>
 
       {inspectSnap && (
         <DetailAuditDrawer
@@ -429,7 +542,11 @@ const BackupList: React.FC<{
             { label: '校验状态', value: inspectSnap.status },
           ]}
           relations={[
-            { name: `${selectedPlan}-resources.tar.gz`, kind: 'Kubernetes 清单归档', status: '完整性通过' },
+            {
+              name: `${selectedPlan}-resources.tar.gz`,
+              kind: 'Kubernetes 清单归档',
+              status: '完整性通过',
+            },
             { name: `${selectedPlan}-pvc-csi`, kind: 'CSI 卷快照', status: inspectSnap.status },
           ]}
           onClose={() => setInspectSnap(null)}
@@ -445,6 +562,7 @@ const BackupList: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
+
       <ResourceFormModal
         visible={editPlanTarget !== null}
         title={`编辑备份保护计划 · ${editPlanTarget?.name ?? ''}`}
@@ -486,7 +604,7 @@ const BackupList: React.FC<{
           setEditPlanTarget(null);
         }}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 

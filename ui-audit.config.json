@@ -58,6 +58,13 @@
     "/system/user"
   ],
   "laptopViews": ["/dashboard", "/business/cmdb/host", "/business/k8s/workload"],
-  "mobileViews": ["/dashboard", "/business/cmdb/host", "/business/k8s/workload"],
+  "tabletViews": ["/business/database/mysql"],
+  "mobileViews": [
+    "/dashboard",
+    "/business/cmdb/host",
+    "/business/k8s/workload",
+    "/business/database/mysql",
+    "/business/database/postgres"
+  ],
   "darkViews": ["/dashboard", "/business/cmdb/host"]
 }

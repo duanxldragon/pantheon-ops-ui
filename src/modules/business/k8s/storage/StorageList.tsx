@@ -1,25 +1,47 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  Database,
-  Download,
-  HardDrive,
-  Layers,
-  Maximize2,
-  RotateCcw,
-  Star,
-  Upload,
-} from 'lucide-react';
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Dropdown,
+  Form,
+  Input,
+  InputNumber,
+  Menu,
+  Progress,
+  Select,
+  Space,
+  Tabs,
+  Tag,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconApps,
+  IconCheck,
+  IconCode,
+  IconCopy,
+  IconDelete,
+  IconDownload,
+  IconExpand,
+  IconHistory,
+  IconLaunch,
+  IconMore,
+  IconStar,
+  IconStorage,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_COLUMN_WIDTH,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -30,7 +52,6 @@ import {
   DataImportModal,
   DetailAuditDrawer,
   MetricCardGrid,
-  StatusBadge,
 } from '../../shared';
 import { ClusterContextBar } from '../shared/ClusterContextBar';
 import { useK8sClusters } from '../shared/K8sClusterContext';
@@ -81,6 +102,16 @@ export interface K8sStorageClassRow {
   allowVolumeExpansion: boolean;
   isDefault: boolean;
   diagnosis: string;
+}
+
+const SELECTED_ROW_CLASS = '[&>td]:bg-[var(--brand-primary-muted)]!';
+
+function toneToTagColor(tone: Tone): string {
+  if (tone === 'ok') return 'green';
+  if (tone === 'warn') return 'orange';
+  if (tone === 'danger') return 'red';
+  if (tone === 'run') return 'arcoblue';
+  return 'gray';
 }
 
 const INITIAL_STORAGE_CLASSES: K8sStorageClassRow[] = [
@@ -709,8 +740,7 @@ allowVolumeExpansion: true`);
     setCreateOpen(true);
   };
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateSubmit = () => {
     const resolvedName =
       editorMode === 'form'
         ? formName.trim()
@@ -932,8 +962,409 @@ allowVolumeExpansion: true`);
     },
   ];
 
+  const pvcColumns: ColumnProps<K8sPvcRow>[] = [
+    {
+      title: 'PVC 声明 / 命名空间',
+      dataIndex: 'name',
+      width: 196,
+      render: (_: unknown, pvc) => (
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-7 h-7 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] text-[var(--brand-primary)] grid place-items-center shrink-0">
+            <IconStorage />
+          </span>
+          <div className="min-w-0">
+            <Tooltip content={pvc.name}>
+              <div className="font-medium truncate">{pvc.name}</div>
+            </Tooltip>
+            <Tooltip content={`${pvc.ns} · ${pvc.mountedWorkload}`}>
+              <div className="text-caption text-[var(--text-tertiary)] truncate">
+                {pvc.ns} · <span className="mono">{pvc.mountedWorkload}</span>
+              </div>
+            </Tooltip>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '存储类 / 绑定卷',
+      dataIndex: 'storageClass',
+      width: 176,
+      ellipsis: true,
+      render: (_: unknown, pvc) => (
+        <Tooltip content={`${pvc.storageClass} (${pvc.accessModes}) · ${pvc.pvName}`}>
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="mono text-caption truncate max-w-[100px]">{pvc.storageClass}</span>
+            <Tag size="small">{pvc.accessModes}</Tag>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '容量与空间水位',
+      dataIndex: 'capacityGi',
+      width: 184,
+      render: (_: unknown, pvc) => (
+        <div className="flex items-center gap-2 whitespace-nowrap">
+          <span className="font-medium tabular w-13 shrink-0">{pvc.capacityGi} Gi</span>
+          <div className="flex-1 min-w-[56px]">
+            <Progress
+              percent={pvc.status === 'Pending' ? 0 : pvc.usedPct}
+              size="small"
+              showText={false}
+              status={
+                pvc.usedPct >= 85 ? 'error' : pvc.usedPct >= 75 ? 'warning' : 'normal'
+              }
+            />
+          </div>
+          <span
+            className={`text-caption tabular w-11 text-right shrink-0 ${
+              pvc.usedPct >= 80
+                ? 'text-[var(--color-warning)] font-medium'
+                : 'text-[var(--text-tertiary)]'
+            }`}
+          >
+            {pvc.status === 'Pending' ? '未挂载' : `${pvc.usedPct}%`}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 92,
+      render: (_: unknown, pvc) => (
+        <Tag size="small" color={toneToTagColor(pvc.tone)}>
+          {pvc.status}
+        </Tag>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: 164,
+      render: (_: unknown, pvc) => {
+        const expandable = canExpandPvc(pvc);
+        return (
+          <div
+            className="inline-flex items-center gap-1 whitespace-nowrap"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Tooltip
+              content={
+                expandable
+                  ? '在线扩容该 PVC'
+                  : `存储类 ${pvc.storageClass} 不支持在线扩容`
+              }
+            >
+              <Button
+                type="text"
+                size="mini"
+                className="px-1.5!"
+                disabled={!expandable}
+                onClick={() => {
+                  setExpandTarget(pvc);
+                  setTargetCapacityGi(pvc.capacityGi + 50);
+                }}
+              >
+                扩容
+              </Button>
+            </Tooltip>
+            <Button
+              type="text"
+              size="mini"
+              className="px-1.5!"
+              onClick={() => setDrawerTarget({ pvc, mode: 'detail' })}
+            >
+              详情
+            </Button>
+            <Dropdown
+              trigger="click"
+              position="br"
+              droplist={
+                <Menu
+                  onClickMenuItem={(key) => {
+                    if (key === 'yaml') {
+                      setYamlPreview({ kind: 'PVC', row: pvc });
+                    }
+                    if (key === 'remove') {
+                      setRemoveTarget({
+                        kind: 'PVC',
+                        name: pvc.name,
+                        ns: pvc.ns,
+                        detail: `${pvc.capacityGi}Gi · 挂载于 ${pvc.mountedWorkload}`,
+                        requireAck: pvc.mountedWorkload !== '未挂载工作负载',
+                      });
+                    }
+                  }}
+                >
+                  <Menu.Item key="yaml">
+                    <IconCode className="mr-1" />
+                    查看 YAML
+                  </Menu.Item>
+                  <Menu.Item key="remove" className="text-[var(--color-error)]">
+                    <IconDelete className="mr-1" />
+                    移除声明
+                  </Menu.Item>
+                </Menu>
+              }
+            >
+              <Button type="text" size="mini" className="px-1.5!" icon={<IconMore />}>
+                更多
+              </Button>
+            </Dropdown>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const pvColumns: ColumnProps<K8sPvRow>[] = [
+    {
+      title: '持久卷 (PV) / 后端位置',
+      dataIndex: 'name',
+      width: 184,
+      render: (_: unknown, pv) => (
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-7 h-7 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] text-[var(--brand-primary)] grid place-items-center shrink-0">
+            <IconStorage />
+          </span>
+          <div className="min-w-0">
+            <Tooltip content={pv.name}>
+              <div className="font-medium truncate">{pv.name}</div>
+            </Tooltip>
+            <Tooltip content={pv.backendTarget}>
+              <div className="text-caption text-[var(--text-tertiary)] mono truncate">
+                {pv.backendTarget}
+              </div>
+            </Tooltip>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '容量与模式',
+      dataIndex: 'capacityGi',
+      width: 120,
+      render: (_: unknown, pv) => (
+        <div className="flex items-center gap-1 whitespace-nowrap">
+          <span className="font-medium tabular">{pv.capacityGi} Gi</span>
+          <Tag size="small">{pv.accessModes}</Tag>
+        </div>
+      ),
+    },
+    {
+      title: '存储类 / 回收',
+      dataIndex: 'storageClass',
+      width: 156,
+      ellipsis: true,
+      render: (_: unknown, pv) => (
+        <Tooltip content={`${pv.storageClass} · ${pv.reclaimPolicy}`}>
+          <div className="flex items-center gap-1 whitespace-nowrap">
+            <span className="mono text-caption truncate max-w-[76px]">{pv.storageClass}</span>
+            <Tag size="small" color={pv.reclaimPolicy === 'Retain' ? 'green' : 'orange'}>
+              {pv.reclaimPolicy}
+            </Tag>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '绑定声明',
+      dataIndex: 'claimRef',
+      width: 148,
+      ellipsis: true,
+      render: (claimRef: string) => (
+        <Tooltip content={claimRef}>
+          <span className="block truncate mono text-caption">{claimRef}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 92,
+      render: (_: unknown, pv) => (
+        <Tag size="small" color={toneToTagColor(pv.tone)}>
+          {pv.status}
+        </Tag>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: 172,
+      render: (_: unknown, pv) => (
+        <div
+          className="inline-flex items-center gap-1 whitespace-nowrap"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {pv.status === 'Released' ? (
+            <Button
+              type="text"
+              size="mini"
+              className="px-1.5!"
+              onClick={() => handleReleasePvToAvailable(pv)}
+            >
+              释放复用
+            </Button>
+          ) : null}
+          <Button
+            type="text"
+            size="mini"
+            className="px-1.5!"
+            onClick={() => setYamlPreview({ kind: 'PV', row: pv })}
+          >
+            YAML
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            className="px-1.5!"
+            onClick={() =>
+              setRemoveTarget({
+                kind: 'PV',
+                name: pv.name,
+                detail: `${pv.capacityGi}Gi · ClaimRef: ${pv.claimRef}`,
+                requireAck: pv.status === 'Bound',
+              })
+            }
+          >
+            移除
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const scColumns: ColumnProps<K8sStorageClassRow>[] = [
+    {
+      title: '存储类名称',
+      dataIndex: 'name',
+      width: 188,
+      render: (_: unknown, sc) => (
+        <div className="flex items-center gap-2 whitespace-nowrap min-w-0">
+          <span className="w-7 h-7 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] text-[var(--brand-primary)] grid place-items-center shrink-0">
+            <IconApps />
+          </span>
+          <Tooltip content={sc.name}>
+            <span className="font-medium truncate max-w-[100px]">{sc.name}</span>
+          </Tooltip>
+          {sc.isDefault ? (
+            <Tag size="small" color="arcoblue">
+              默认
+            </Tag>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      title: 'CSI Provisioner / 绑定',
+      dataIndex: 'provisioner',
+      width: 192,
+      ellipsis: true,
+      render: (_: unknown, sc) => (
+        <Tooltip content={`${sc.provisioner} · ${sc.volumeBindingMode}`}>
+          <span className="block truncate mono text-caption">{sc.provisioner}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '回收与扩容能力',
+      key: 'capabilities',
+      width: 176,
+      render: (_: unknown, sc) => (
+        <div className="flex items-center gap-1 whitespace-nowrap">
+          <Tag size="small" color={sc.reclaimPolicy === 'Retain' ? 'green' : 'orange'}>
+            {sc.reclaimPolicy}
+          </Tag>
+          <Tag size="small" color={sc.allowVolumeExpansion ? 'green' : 'gray'}>
+            {sc.allowVolumeExpansion ? '支持扩容' : '不可扩容'}
+          </Tag>
+        </div>
+      ),
+    },
+    {
+      title: '关联 PVC',
+      key: 'boundCount',
+      width: TABLE_COLUMN_WIDTH.count,
+      render: (_: unknown, sc) => {
+        const boundCount = clusterPvcs.filter((p) => p.storageClass === sc.name).length;
+        return <span className="tabular font-medium">{boundCount}</span>;
+      },
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: 172,
+      render: (_: unknown, sc) => {
+        const boundCount = clusterPvcs.filter((p) => p.storageClass === sc.name).length;
+        const removeDisabled = sc.isDefault && clusterScs.length > 1;
+        return (
+          <div
+            className="inline-flex items-center gap-1 whitespace-nowrap"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {!sc.isDefault ? (
+              <Button
+                type="text"
+                size="mini"
+                className="px-1.5!"
+                onClick={() => handleSetDefaultSc(sc.name)}
+              >
+                设为默认
+              </Button>
+            ) : null}
+            <Button
+              type="text"
+              size="mini"
+              className="px-1.5!"
+              onClick={() => setYamlPreview({ kind: 'StorageClass', row: sc })}
+            >
+              YAML
+            </Button>
+            <Tooltip
+              content={
+                removeDisabled
+                  ? '请先指定其他默认存储类后再移除'
+                  : '移除该 StorageClass'
+              }
+            >
+              <Button
+                type="text"
+                size="mini"
+                status="danger"
+                className="px-1.5!"
+                disabled={removeDisabled}
+                onClick={() =>
+                  setRemoveTarget({
+                    kind: 'StorageClass',
+                    name: sc.name,
+                    detail: `${sc.provisioner} · 关联 ${boundCount} 个 PVC`,
+                    requireAck: boundCount > 0,
+                  })
+                }
+              >
+                移除
+              </Button>
+            </Tooltip>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const formNamespaceOptions = (
+    activeCluster.namespaces.length > 0
+      ? activeCluster.namespaces.map((n) => n.name)
+      : ['default']
+  ).map((ns) => ({ label: ns, value: ns }));
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={
           tab === 'pvc'
@@ -965,14 +1396,9 @@ allowVolumeExpansion: true`);
         onView={onView}
         onToast={onToast}
         extra={
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => onView('k8sBackup')}
-          >
-            <RotateCcw size={13} />
-            <span>卷快照与备份恢复</span>
-          </button>
+          <Button icon={<IconHistory />} onClick={() => onView('k8sBackup')}>
+            卷快照与备份恢复
+          </Button>
         }
       />
 
@@ -1013,1049 +1439,766 @@ allowVolumeExpansion: true`);
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
-          <LegacySideRailPanel
+      <PageSplitLayout
+        rail={
+          <SideRailPanel
             title="存储绑定链路与容量诊断"
             extra={
               tab === 'pvc' && activePvc ? (
-                <StatusBadge tone={activePvc.tone}>{activePvc.status}</StatusBadge>
+                <Tag size="small" color={toneToTagColor(activePvc.tone)}>
+                  {activePvc.status}
+                </Tag>
               ) : tab === 'pv' && activePv ? (
-                <StatusBadge tone={activePv.tone}>{activePv.status}</StatusBadge>
+                <Tag size="small" color={toneToTagColor(activePv.tone)}>
+                  {activePv.status}
+                </Tag>
               ) : (
-                <StatusBadge tone="ok">CSI Ready</StatusBadge>
+                <Tag size="small" color="green">
+                  CSI Ready
+                </Tag>
               )
             }
           >
-            {tab === 'pvc' && activePvc && (
+            {tab === 'pvc' && activePvc ? (
               <>
                 <div className="mb-3">
-                  <strong className="block text-[15px] text-[var(--text-primary)] mono">
+                  <Typography.Text className="block text-body-lg font-semibold">
                     {activePvc.name}
-                  </strong>
-                  <small className="text-[12px] text-[var(--text-muted)]">
+                  </Typography.Text>
+                  <span className="text-caption text-[var(--text-tertiary)]">
                     {activeCluster.name} / {activePvc.ns} · {activePvc.accessModes} ·{' '}
                     {activePvc.capacityGi}Gi
-                  </small>
+                  </span>
                 </div>
 
-                <div className="p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] mb-3">
-                  <div className="flex items-center justify-between text-[12px] mb-1.5">
-                    <span className="text-[var(--text-muted)]">文件系统空间水位</span>
-                    <strong
-                      className={`tabular ${
+                <div className="p-3 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] mb-3">
+                  <div className="flex items-center justify-between text-caption mb-1.5">
+                    <span className="text-[var(--text-secondary)]">文件系统空间水位</span>
+                    <span
+                      className={`font-medium tabular ${
                         activePvc.usedPct >= 80
-                          ? 'text-[var(--warning)]'
+                          ? 'text-[var(--color-warning)]'
                           : 'text-[var(--text-primary)]'
                       }`}
                     >
-                      {activePvc.usedPct}% ({Math.round((activePvc.capacityGi * activePvc.usedPct) / 100)} /{' '}
+                      {activePvc.usedPct}% (
+                      {Math.round((activePvc.capacityGi * activePvc.usedPct) / 100)} /{' '}
                       {activePvc.capacityGi} GiB)
-                    </strong>
+                    </span>
                   </div>
-                  <div className="h-2 rounded-full bg-[var(--border)] overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${
-                        activePvc.usedPct >= 85
-                          ? 'bg-[#d92d20]'
-                          : activePvc.usedPct >= 75
-                            ? 'bg-[#d97706]'
-                            : 'bg-[var(--primary)]'
-                      }`}
-                      style={{ width: `${Math.min(100, activePvc.usedPct)}%` }}
-                    />
-                  </div>
+                  <Progress
+                    percent={activePvc.usedPct}
+                    size="small"
+                    showText={false}
+                    status={
+                      activePvc.usedPct >= 85
+                        ? 'error'
+                        : activePvc.usedPct >= 75
+                          ? 'warning'
+                          : 'normal'
+                    }
+                  />
                 </div>
 
-                <div className="flex flex-col gap-1.5 text-[13px] mb-3">
-                  <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-between gap-2">
-                    <div>
-                      <span className="block text-[12px] text-[var(--text-muted)]">
+                <div className="flex flex-col gap-1.5 text-body-sm mb-3">
+                  <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="block text-caption text-[var(--text-tertiary)]">
                         挂载消费工作负载
                       </span>
-                      <strong className="mono text-[12px]">{activePvc.mountedWorkload}</strong>
+                      <span className="block font-medium mono text-caption truncate">
+                        {activePvc.mountedWorkload}
+                      </span>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm text-[var(--primary)]"
+                    <Button
+                      type="text"
+                      size="mini"
+                      icon={<IconLaunch />}
                       onClick={() => onView('k8s')}
                     >
-                      <span>负载</span>
-                      <ArrowUpRight size={13} />
-                    </button>
+                      负载
+                    </Button>
                   </div>
 
-                  <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
+                  <div className="text-center text-[var(--text-tertiary)] leading-none">↓</div>
 
-                  <div className="p-2.5 rounded-lg bg-[var(--primary-soft)] border border-[#c7d9ff]">
-                    <span className="block text-[12px] text-[var(--primary)] font-semibold">
+                  <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] border border-[var(--panel-border)]">
+                    <span className="block text-caption text-[var(--brand-primary)] font-medium">
                       PVC ({activePvc.volumeMode})
                     </span>
-                    <strong className="block mono text-[13px] mt-0.5">
+                    <span className="block font-medium mono text-body-sm mt-0.5 truncate">
                       {activePvc.ns}/{activePvc.name}
-                    </strong>
+                    </span>
                   </div>
 
-                  <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
+                  <div className="text-center text-[var(--text-tertiary)] leading-none">↓</div>
 
-                  <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
-                    <span className="block text-[12px] text-[var(--text-muted)]">
+                  <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)]">
+                    <span className="block text-caption text-[var(--text-tertiary)]">
                       底层 PV 与存储类供给
                     </span>
-                    <strong className="block mono text-[12px] mt-0.5">{activePvc.pvName}</strong>
-                    <small className="block mono text-[12px] text-[var(--text-secondary)] mt-0.5">
+                    <span className="block font-medium mono text-caption mt-0.5">
+                      {activePvc.pvName}
+                    </span>
+                    <span className="block mono text-caption text-[var(--text-secondary)] mt-0.5">
                       StorageClass: {activePvc.storageClass} (
                       {canExpandPvc(activePvc) ? '支持在线扩容' : '不支持扩容'})
-                    </small>
+                    </span>
                   </div>
                 </div>
 
-                <div className={`insight-box ${activePvc.tone === 'warn' ? '' : 'info'}`}>
-                  <strong>存储卷状态诊断</strong>
-                  <p>{activePvc.diagnosis}</p>
-                </div>
+                <Alert
+                  type={activePvc.tone === 'warn' ? 'warning' : 'info'}
+                  showIcon
+                  title="存储卷状态诊断"
+                  content={activePvc.diagnosis}
+                />
 
                 <div className="grid grid-cols-2 gap-2 mt-3">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={!canExpandPvc(activePvc)}
-                    title={
+                  <Tooltip
+                    content={
                       canExpandPvc(activePvc)
                         ? '发起 CSI 在线容量扩展'
                         : `存储类 ${activePvc.storageClass} 未开启 allowVolumeExpansion`
                     }
-                    onClick={() => {
-                      setExpandTarget(activePvc);
-                      setTargetCapacityGi(activePvc.capacityGi + 50);
-                    }}
                   >
-                    <Maximize2 size={13} />
-                    <span>在线扩容</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                    <Button
+                      size="small"
+                      icon={<IconExpand />}
+                      disabled={!canExpandPvc(activePvc)}
+                      onClick={() => {
+                        setExpandTarget(activePvc);
+                        setTargetCapacityGi(activePvc.capacityGi + 50);
+                      }}
+                    >
+                      在线扩容
+                    </Button>
+                  </Tooltip>
+                  <Button
+                    size="small"
+                    icon={<IconCode />}
                     onClick={() => setYamlPreview({ kind: 'PVC', row: activePvc })}
                   >
                     查看 YAML
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="flex flex-col gap-2 mt-2">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-wide"
-                    onClick={() => onView('k8sBackup')}
-                  >
+                  <Button type="primary" long onClick={() => onView('k8sBackup')}>
                     配置该命名空间卷快照备份
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-wide"
+                  </Button>
+                  <Button
+                    long
                     onClick={() => setDrawerTarget({ pvc: activePvc, mode: 'audit' })}
                   >
                     查看变更审计记录
-                  </button>
+                  </Button>
                 </div>
               </>
-            )}
+            ) : null}
 
-            {tab === 'pv' && activePv && (
+            {tab === 'pv' && activePv ? (
               <>
                 <div className="mb-3">
-                  <strong className="block text-[15px] text-[var(--text-primary)] mono">
+                  <Typography.Text className="block text-body-lg font-semibold">
                     {activePv.name}
-                  </strong>
-                  <small className="text-[12px] text-[var(--text-muted)]">
+                  </Typography.Text>
+                  <span className="text-caption text-[var(--text-tertiary)]">
                     {activePv.capacityGi}Gi · {activePv.accessModes} · 回收策略{' '}
                     {activePv.reclaimPolicy}
-                  </small>
+                  </span>
                 </div>
 
-                <dl className="kv-dl mb-3">
-                  <dt>所属存储类</dt>
-                  <dd className="mono">{activePv.storageClass}</dd>
-                  <dt>绑定声明 (ClaimRef)</dt>
-                  <dd className="mono break-all">{activePv.claimRef}</dd>
-                  <dt>卷设备模式</dt>
-                  <dd>{activePv.volumeMode}</dd>
-                  <dt>回收保护策略</dt>
-                  <dd>{activePv.reclaimPolicy}</dd>
-                  <dt>后端存储位置</dt>
-                  <dd className="mono text-[12px] break-all">{activePv.backendTarget}</dd>
-                </dl>
-
-                <div className={`insight-box ${activePv.tone === 'warn' ? '' : 'info'}`}>
-                  <strong>持久卷生命周期诊断</strong>
-                  <p>{activePv.diagnosis}</p>
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] flex flex-col gap-2 mb-3 text-caption">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-tertiary)] shrink-0">所属存储类</span>
+                    <Tooltip content={activePv.storageClass}>
+                      <span className="mono font-medium truncate">{activePv.storageClass}</span>
+                    </Tooltip>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-tertiary)] shrink-0">绑定声明</span>
+                    <Tooltip content={activePv.claimRef}>
+                      <span className="mono truncate">{activePv.claimRef}</span>
+                    </Tooltip>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-tertiary)] shrink-0">卷设备模式</span>
+                    <span>{activePv.volumeMode}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-tertiary)] shrink-0">回收保护策略</span>
+                    <span>{activePv.reclaimPolicy}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-tertiary)] shrink-0">后端存储位置</span>
+                    <Tooltip content={activePv.backendTarget}>
+                      <span className="mono truncate">{activePv.backendTarget}</span>
+                    </Tooltip>
+                  </div>
                 </div>
+
+                <Alert
+                  type={activePv.tone === 'warn' ? 'warning' : 'info'}
+                  showIcon
+                  title="持久卷生命周期诊断"
+                  content={activePv.diagnosis}
+                />
 
                 <div className="flex flex-col gap-2 mt-3">
-                  {activePv.status === 'Released' && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-wide"
+                  {activePv.status === 'Released' ? (
+                    <Button
+                      type="primary"
+                      long
                       onClick={() => handleReleasePvToAvailable(activePv)}
                     >
                       清理残留 ClaimRef 转为可复用
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-wide"
+                    </Button>
+                  ) : null}
+                  <Button
+                    long
+                    icon={<IconCode />}
                     onClick={() => setYamlPreview({ kind: 'PV', row: activePv })}
                   >
                     查看 PV Manifest YAML
-                  </button>
+                  </Button>
                 </div>
               </>
-            )}
+            ) : null}
 
-            {tab === 'sc' && activeSc && (
+            {tab === 'sc' && activeSc ? (
               <>
                 <div className="mb-3">
-                  <div className="flex items-center gap-2">
-                    <strong className="text-[15px] text-[var(--text-primary)] mono">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Typography.Text className="text-body-lg font-semibold">
                       {activeSc.name}
-                    </strong>
-                    {activeSc.isDefault && <StatusBadge tone="run">默认存储类</StatusBadge>}
+                    </Typography.Text>
+                    {activeSc.isDefault ? (
+                      <Tag size="small" color="arcoblue">
+                        默认存储类
+                      </Tag>
+                    ) : null}
                   </div>
-                  <small className="block mono text-[12px] text-[var(--text-muted)] mt-0.5">
+                  <span className="block mono text-caption text-[var(--text-tertiary)] mt-0.5">
                     {activeSc.provisioner}
-                  </small>
+                  </span>
                 </div>
 
-                <dl className="kv-dl mb-3">
-                  <dt>绑定时机 (BindingMode)</dt>
-                  <dd className="mono">{activeSc.volumeBindingMode}</dd>
-                  <dt>回收策略 (ReclaimPolicy)</dt>
-                  <dd>{activeSc.reclaimPolicy}</dd>
-                  <dt>在线卷扩容</dt>
-                  <dd>{activeSc.allowVolumeExpansion ? '允许 (true)' : '禁止 (false)'}</dd>
-                  <dt>当前关联 PVC 数</dt>
-                  <dd className="tabular">
-                    {clusterPvcs.filter((p) => p.storageClass === activeSc.name).length} 个声明
-                  </dd>
-                </dl>
-
-                <div className="insight-box info">
-                  <strong>供给策略说明</strong>
-                  <p>{activeSc.diagnosis}</p>
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] flex flex-col gap-2 mb-3 text-caption">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-tertiary)] shrink-0">绑定时机</span>
+                    <Tooltip content={activeSc.volumeBindingMode}>
+                      <span className="mono truncate">{activeSc.volumeBindingMode}</span>
+                    </Tooltip>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-tertiary)] shrink-0">回收策略</span>
+                    <span>{activeSc.reclaimPolicy}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-tertiary)] shrink-0">在线卷扩容</span>
+                    <span>{activeSc.allowVolumeExpansion ? '允许 (true)' : '禁止 (false)'}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-tertiary)] shrink-0">当前关联 PVC</span>
+                    <span className="tabular font-medium">
+                      {clusterPvcs.filter((p) => p.storageClass === activeSc.name).length} 个声明
+                    </span>
+                  </div>
                 </div>
+
+                <Alert
+                  type="info"
+                  showIcon
+                  title="供给策略说明"
+                  content={activeSc.diagnosis}
+                />
 
                 <div className="flex flex-col gap-2 mt-3">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-wide"
+                  <Button
+                    type="primary"
+                    long
                     onClick={() => openCreateForCurrentTab(activeSc.name)}
                   >
                     使用该存储类创建 PVC
-                  </button>
-                  {!activeSc.isDefault && (
-                    <button
-                      type="button"
-                      className="btn btn-wide"
+                  </Button>
+                  {!activeSc.isDefault ? (
+                    <Button
+                      long
+                      icon={<IconStar />}
                       onClick={() => handleSetDefaultSc(activeSc.name)}
                     >
-                      <Star size={13} />
-                      <span>设为当前集群默认存储类</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-wide"
+                      设为当前集群默认存储类
+                    </Button>
+                  ) : null}
+                  <Button
+                    long
+                    icon={<IconCode />}
                     onClick={() => setYamlPreview({ kind: 'StorageClass', row: activeSc })}
                   >
                     查看 StorageClass YAML
-                  </button>
+                  </Button>
                 </div>
               </>
-            )}
-          </LegacySideRailPanel>
+            ) : null}
+          </SideRailPanel>
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder={
-              tab === 'pvc'
-                ? '搜索 PVC 名称、存储类、绑定 PV 或挂载工作负载'
-                : tab === 'pv'
-                  ? '搜索 PV 名称、绑定 ClaimRef 或后端存储路径'
-                  : '搜索 StorageClass 名称或 CSI Provisioner'
-            }
-            filterOptions={
-              tab === 'pvc'
-                ? ['全部', 'Bound', 'Pending', '高水位 (>=80%)']
-                : tab === 'pv'
-                  ? ['全部', 'Bound', 'Available', 'Released']
-                  : undefined
-            }
-            filterValue={statusFilter}
-            onFilterChange={setStatusFilter}
-            onReset={() => {
-              setQuery('');
-              setStatusFilter('全部');
-              setSelectedNs('全部');
-            }}
-            extra={
-              <div className="flex items-center gap-2 flex-wrap">
-                {tab === 'pvc' && (
-                  <select
-                    className="filter-select"
-                    value={selectedNs}
-                    onChange={(e) => setSelectedNs(e.target.value)}
-                    aria-label="按命名空间筛选 PVC"
-                  >
-                    {namespaceOptions.map((ns) => (
-                      <option key={ns} value={ns}>
-                        {ns === '全部' ? '命名空间：全部' : `NS: ${ns}`}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {tab === 'pvc' && (
-                  <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
-                    <Upload size={13} />
-                    <span>导入</span>
-                  </button>
-                )}
-                <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-                  <Download size={13} />
-                  <span>导出</span>
-                </button>
-              </div>
-            }
-          />
-
-          {tab === 'pvc' &&
-            (visiblePvcs.length === 0 ? (
-              <LegacyPageEmpty
-                title="没有匹配的 PVC 存储声明"
-                description="请尝试调整命名空间或状态筛选条件，或创建新的持久卷声明。"
-                action={
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setQuery('');
-                      setStatusFilter('全部');
-                      setSelectedNs('全部');
-                    }}
-                  >
-                    重置筛选条件
-                  </button>
-                }
+        <SearchToolbar
+          keyword={query}
+          onKeywordChange={setQuery}
+          keywordPlaceholder={
+            tab === 'pvc'
+              ? '搜索 PVC 名称、存储类、绑定 PV 或挂载工作负载'
+              : tab === 'pv'
+                ? '搜索 PV 名称、绑定 ClaimRef 或后端存储路径'
+                : '搜索 StorageClass 名称或 CSI Provisioner'
+          }
+          inlineFilters={
+            tab === 'pvc' ? (
+              <>
+                <Select
+                  className="w-40"
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  aria-label="按状态筛选 PVC"
+                  options={['全部', 'Bound', 'Pending', '高水位 (>=80%)'].map((s) => ({
+                    label: s === '全部' ? '状态：全部' : s,
+                    value: s,
+                  }))}
+                />
+                <Select
+                  className="w-44"
+                  value={selectedNs}
+                  onChange={setSelectedNs}
+                  aria-label="按命名空间筛选 PVC"
+                  options={namespaceOptions.map((ns) => ({
+                    label: ns === '全部' ? '命名空间：全部' : `NS: ${ns}`,
+                    value: ns,
+                  }))}
+                />
+              </>
+            ) : tab === 'pv' ? (
+              <Select
+                className="w-40"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                aria-label="按状态筛选 PV"
+                options={['全部', 'Bound', 'Available', 'Released'].map((s) => ({
+                  label: s === '全部' ? '状态：全部' : s,
+                  value: s,
+                }))}
               />
-            ) : (
-              <LegacyAppTable>
-                <thead>
-                  <tr>
-                    <th>PVC 声明 / 命名空间</th>
-                    <th>存储类与卷绑定</th>
-                    <th>容量与空间水位</th>
-                    <th>状态</th>
-                    <th className="whitespace-nowrap">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visiblePvcs.map((pvc) => {
-                    const isSelected =
-                      activePvc?.name === pvc.name && activePvc?.ns === pvc.ns;
-                    const expandable = canExpandPvc(pvc);
-                    return (
-                      <tr
-                        key={`${pvc.ns}-${pvc.name}`}
-                        onClick={() => setSelectedPvcName(pvc.name)}
-                        className={`cursor-pointer ${isSelected ? 'bg-[var(--surface-selected)]' : ''}`}
-                      >
-                        <td>
-                          <div className="flex items-center gap-2.5">
-                            <span className="record-badge-icon">
-                              <Database size={14} />
-                            </span>
-                            <div className="min-w-0">
-                              <strong className="block mono whitespace-nowrap">{pvc.name}</strong>
-                              <small className="block mono text-[12px] text-[var(--text-muted)] truncate max-w-[220px]">
-                                {pvc.ns} · {pvc.mountedWorkload}
-                              </small>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span className="block mono text-[13px] whitespace-nowrap">
-                            {pvc.storageClass} ({pvc.accessModes})
-                          </span>
-                          <small className="block mono text-[12px] text-[var(--text-muted)] whitespace-nowrap">
-                            {pvc.pvName}
-                          </small>
-                        </td>
-                        <td>
-                          <div className="min-w-[124px]">
-                            <div className="flex items-center justify-between text-[12px] tabular mb-1">
-                              <strong>{pvc.capacityGi} Gi</strong>
-                              <span
-                                className={
-                                  pvc.usedPct >= 80
-                                    ? 'text-[var(--warning)] font-semibold'
-                                    : 'text-[var(--text-muted)]'
-                                }
-                              >
-                                {pvc.status === 'Pending' ? '未挂载' : `${pvc.usedPct}%`}
-                              </span>
-                            </div>
-                            <div className="h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
-                              <div
-                                className={`h-full rounded-full ${
-                                  pvc.usedPct >= 85
-                                    ? 'bg-[#d92d20]'
-                                    : pvc.usedPct >= 75
-                                      ? 'bg-[#d97706]'
-                                      : 'bg-[var(--primary)]'
-                                }`}
-                                style={{ width: `${Math.min(100, pvc.usedPct)}%` }}
-                              />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap">
-                          <StatusBadge tone={pvc.tone}>{pvc.status}</StatusBadge>
-                        </td>
-                        <td className="whitespace-nowrap">
-                          <div className="table-actions">
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              disabled={!expandable}
-                              title={
-                                expandable
-                                  ? '在线扩容该 PVC'
-                                  : `存储类 ${pvc.storageClass} 不支持在线扩容`
-                              }
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setExpandTarget(pvc);
-                                setTargetCapacityGi(pvc.capacityGi + 50);
-                              }}
-                            >
-                              扩容
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setYamlPreview({ kind: 'PVC', row: pvc });
-                              }}
-                            >
-                              YAML
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDrawerTarget({ pvc, mode: 'detail' });
-                              }}
-                            >
-                              详情
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm text-[var(--danger)]"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setRemoveTarget({
-                                  kind: 'PVC',
-                                  name: pvc.name,
-                                  ns: pvc.ns,
-                                  detail: `${pvc.capacityGi}Gi · 挂载于 ${pvc.mountedWorkload}`,
-                                  requireAck: pvc.mountedWorkload !== '未挂载工作负载',
-                                });
-                              }}
-                            >
-                              移除
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </LegacyAppTable>
-            ))}
+            ) : undefined
+          }
+          hasActiveFilters={
+            Boolean(query) || statusFilter !== '全部' || selectedNs !== '全部'
+          }
+          onClearAll={() => {
+            setQuery('');
+            setStatusFilter('全部');
+            setSelectedNs('全部');
+          }}
+          extra={
+            <Space>
+              {tab === 'pvc' ? (
+                <Button icon={<IconUpload />} onClick={() => setImportOpen(true)}>
+                  导入
+                </Button>
+              ) : null}
+              <Button icon={<IconDownload />} onClick={() => setExportOpen(true)}>
+                导出
+              </Button>
+            </Space>
+          }
+        />
 
-          {tab === 'pv' &&
-            (visiblePvs.length === 0 ? (
-              <LegacyPageEmpty
-                title="没有匹配的持久卷 (PV)"
-                description="请调整搜索关键字或状态筛选条件。"
-              />
-            ) : (
-              <LegacyAppTable>
-                <thead>
-                  <tr>
-                    <th>持久卷 (PV) / 后端位置</th>
-                    <th>容量与模式</th>
-                    <th>存储类 / 回收</th>
-                    <th>绑定声明 (ClaimRef)</th>
-                    <th>状态</th>
-                    <th className="whitespace-nowrap">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visiblePvs.map((pv) => {
-                    const isSelected = activePv?.name === pv.name;
-                    return (
-                      <tr
-                        key={pv.name}
-                        onClick={() => setSelectedPvName(pv.name)}
-                        className={`cursor-pointer ${isSelected ? 'bg-[var(--surface-selected)]' : ''}`}
-                      >
-                        <td>
-                          <div className="flex items-center gap-2.5">
-                            <span className="record-badge-icon">
-                              <HardDrive size={14} />
-                            </span>
-                            <div className="min-w-0">
-                              <strong className="block mono whitespace-nowrap">{pv.name}</strong>
-                              <small className="block mono text-[12px] text-[var(--text-muted)] truncate max-w-[200px]">
-                                {pv.backendTarget}
-                              </small>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap">
-                          <strong className="tabular">{pv.capacityGi} Gi</strong>
-                          <small className="block mono text-[12px] text-[var(--text-muted)]">
-                            {pv.accessModes}
-                          </small>
-                        </td>
-                        <td className="whitespace-nowrap">
-                          <span className="block mono text-[13px]">{pv.storageClass}</span>
-                          <small className="block text-[12px] text-[var(--text-muted)]">
-                            {pv.reclaimPolicy}
-                          </small>
-                        </td>
-                        <td className="mono text-[12px]">{pv.claimRef}</td>
-                        <td className="whitespace-nowrap">
-                          <StatusBadge tone={pv.tone}>{pv.status}</StatusBadge>
-                        </td>
-                        <td className="whitespace-nowrap">
-                          <div className="table-actions">
-                            {pv.status === 'Released' && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm text-[var(--primary)]"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleReleasePvToAvailable(pv);
-                                }}
-                              >
-                                释放复用
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setYamlPreview({ kind: 'PV', row: pv });
-                              }}
-                            >
-                              YAML
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm text-[var(--danger)]"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setRemoveTarget({
-                                  kind: 'PV',
-                                  name: pv.name,
-                                  detail: `${pv.capacityGi}Gi · ClaimRef: ${pv.claimRef}`,
-                                  requireAck: pv.status === 'Bound',
-                                });
-                              }}
-                            >
-                              移除
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </LegacyAppTable>
-            ))}
+        <Card className="page-panel" bodyStyle={{ padding: '12px 14px' }}>
+          {tab === 'pvc' ? (
+            <AppTable<K8sPvcRow>
+              rowKey={(pvc) => `${pvc.ns}-${pvc.name}`}
+              columns={pvcColumns}
+              data={visiblePvcs}
+              pagination={false}
+              scroll={{ x: 'max-content' }}
+              emptyText="没有匹配的 PVC 存储声明，请调整筛选条件或新建声明。"
+              rowClassName={(pvc) =>
+                activePvc?.name === pvc.name && activePvc?.ns === pvc.ns
+                  ? SELECTED_ROW_CLASS
+                  : ''
+              }
+              onRow={(pvc) => ({
+                onClick: () => setSelectedPvcName(pvc.name),
+                className: 'cursor-pointer',
+              })}
+            />
+          ) : tab === 'pv' ? (
+            <AppTable<K8sPvRow>
+              rowKey="name"
+              columns={pvColumns}
+              data={visiblePvs}
+              pagination={false}
+              scroll={{ x: 'max-content' }}
+              emptyText="没有匹配的持久卷 (PV)，请调整搜索关键字或状态筛选条件。"
+              rowClassName={(pv) => (activePv?.name === pv.name ? SELECTED_ROW_CLASS : '')}
+              onRow={(pv) => ({
+                onClick: () => setSelectedPvName(pv.name),
+                className: 'cursor-pointer',
+              })}
+            />
+          ) : (
+            <AppTable<K8sStorageClassRow>
+              rowKey="name"
+              columns={scColumns}
+              data={visibleScs}
+              pagination={false}
+              scroll={{ x: 'max-content' }}
+              emptyText="没有匹配的 StorageClass，请清空搜索条件或新建存储类。"
+              rowClassName={(sc) => (activeSc?.name === sc.name ? SELECTED_ROW_CLASS : '')}
+              onRow={(sc) => ({
+                onClick: () => setSelectedScName(sc.name),
+                className: 'cursor-pointer',
+              })}
+            />
+          )}
+        </Card>
+      </PageSplitLayout>
 
-          {tab === 'sc' &&
-            (visibleScs.length === 0 ? (
-              <LegacyPageEmpty
-                title="没有匹配的 StorageClass"
-                description="请清空搜索条件或新建存储类。"
-              />
-            ) : (
-              <LegacyAppTable>
-                <thead>
-                  <tr>
-                    <th>存储类名称</th>
-                    <th>CSI Provisioner / 绑定模式</th>
-                    <th>回收与扩容能力</th>
-                    <th>关联 PVC</th>
-                    <th className="whitespace-nowrap">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleScs.map((sc) => {
-                    const isSelected = activeSc?.name === sc.name;
-                    const boundCount = clusterPvcs.filter(
-                      (p) => p.storageClass === sc.name,
-                    ).length;
-                    return (
-                      <tr
-                        key={sc.name}
-                        onClick={() => setSelectedScName(sc.name)}
-                        className={`cursor-pointer ${isSelected ? 'bg-[var(--surface-selected)]' : ''}`}
-                      >
-                        <td className="whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <span className="record-badge-icon">
-                              <Layers size={14} />
-                            </span>
-                            <strong className="mono">{sc.name}</strong>
-                            {sc.isDefault && <StatusBadge tone="run">默认</StatusBadge>}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="block mono text-[13px] whitespace-nowrap">
-                            {sc.provisioner}
-                          </span>
-                          <small className="block mono text-[12px] text-[var(--text-muted)]">
-                            {sc.volumeBindingMode}
-                          </small>
-                        </td>
-                        <td className="whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            <StatusBadge tone={sc.reclaimPolicy === 'Retain' ? 'ok' : 'warn'}>
-                              {sc.reclaimPolicy}
-                            </StatusBadge>
-                            <StatusBadge tone={sc.allowVolumeExpansion ? 'ok' : 'idle'}>
-                              {sc.allowVolumeExpansion ? '支持扩容' : '不可扩容'}
-                            </StatusBadge>
-                          </div>
-                        </td>
-                        <td className="tabular font-semibold">{boundCount}</td>
-                        <td className="whitespace-nowrap">
-                          <div className="table-actions">
-                            {!sc.isDefault && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleSetDefaultSc(sc.name);
-                                }}
-                              >
-                                设为默认
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setYamlPreview({ kind: 'StorageClass', row: sc });
-                              }}
-                            >
-                              YAML
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm text-[var(--danger)]"
-                              disabled={sc.isDefault && clusterScs.length > 1}
-                              title={
-                                sc.isDefault
-                                  ? '请先指定其他默认存储类后再移除'
-                                  : '移除该 StorageClass'
-                              }
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setRemoveTarget({
-                                  kind: 'StorageClass',
-                                  name: sc.name,
-                                  detail: `${sc.provisioner} · 关联 ${boundCount} 个 PVC`,
-                                  requireAck: boundCount > 0,
-                                });
-                              }}
-                            >
-                              移除
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </LegacyAppTable>
-            ))}
-        </section>
-      </LegacyPageSplitLayout>
-
-      <LegacyAppModal
+      <AppModal
         visible={createOpen}
         size="lg"
         title={`${createModalLabel} · ${activeCluster.name}`}
-        subtitle={`目标集群：${activeCluster.name} (${activeCluster.version})`}
         onCancel={() => setCreateOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setCreateOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="k8s-storage-create-form" className="btn btn-primary">
-              创建并下发
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setCreateOpen(false)}
+            onSubmit={handleCreateSubmit}
+            submitText="创建并下发"
+          />
         }
       >
-        <div className="segmented w-full mb-4">
-          <button
-            type="button"
-            className={`flex-1 ${editorMode === 'form' ? 'on-blue' : ''}`}
-            onClick={() => setEditorMode('form')}
-          >
-            结构化表单创建
-          </button>
-          <button
-            type="button"
-            className={`flex-1 ${editorMode === 'yaml' ? 'on-blue' : ''}`}
-            onClick={() => setEditorMode('yaml')}
-          >
-            YAML 清单编辑
-          </button>
-        </div>
+        <div className="flex flex-col gap-3">
+          <div className="text-caption text-[var(--text-secondary)]">
+            目标集群：{activeCluster.name} ({activeCluster.version})
+          </div>
 
-        <form id="k8s-storage-create-form" onSubmit={handleCreateSubmit} className="flex flex-col gap-3">
-          {formError && (
-            <div className="insight-box danger m-0">
-              <p className="text-[var(--danger)]">{formError}</p>
-            </div>
-          )}
+          <Tabs
+            activeTab={editorMode}
+            onChange={(key) => setEditorMode(key as 'form' | 'yaml')}
+            type="rounded"
+          >
+            <Tabs.TabPane key="form" title="结构化表单创建" />
+            <Tabs.TabPane key="yaml" title="YAML 清单编辑" />
+          </Tabs>
 
-          {editorMode === 'form' ? (
-            createKind === 'pvc' ? (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="form-field m-0">
-                    <span>PVC 声明名称</span>
-                    <input
-                      value={formName}
-                      onChange={(e) => setFormName(e.target.value)}
-                      placeholder="例如：order-audit-pvc"
-                    />
-                  </label>
-                  <label className="form-field m-0">
-                    <span>所属命名空间</span>
-                    <select value={formNs} onChange={(e) => setFormNs(e.target.value)}>
-                      {(activeCluster.namespaces.length > 0
-                        ? activeCluster.namespaces.map((n) => n.name)
-                        : ['default']
-                      ).map((ns) => (
-                        <option key={ns} value={ns}>
-                          {ns}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+          {formError ? <Alert type="error" showIcon content={formError} /> : null}
+
+          <Form layout="vertical">
+            {editorMode === 'form' ? (
+              createKind === 'pvc' ? (
+                <div className="flex flex-col gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Form.Item label="PVC 声明名称" required className="mb-0!">
+                      <Input
+                        value={formName}
+                        onChange={setFormName}
+                        placeholder="例如：order-audit-pvc"
+                      />
+                    </Form.Item>
+                    <Form.Item label="所属命名空间" required className="mb-0!">
+                      <Select
+                        value={formNs}
+                        onChange={setFormNs}
+                        options={formNamespaceOptions}
+                      />
+                    </Form.Item>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Form.Item label="存储类 (StorageClass)" className="mb-0!">
+                      <Select
+                        value={formSc}
+                        onChange={setFormSc}
+                        options={clusterScs.map((sc) => ({
+                          label: `${sc.name}${sc.isDefault ? ' (默认)' : ''}`,
+                          value: sc.name,
+                        }))}
+                      />
+                    </Form.Item>
+                    <Form.Item label="访问模式 (AccessMode)" className="mb-0!">
+                      <Select
+                        value={formAccessMode}
+                        onChange={(v) => setFormAccessMode(v as StorageAccessMode)}
+                        options={[
+                          { label: 'RWO（单节点读写）', value: 'RWO' },
+                          { label: 'RWX（多节点共享读写）', value: 'RWX' },
+                          { label: 'ROX（多节点只读）', value: 'ROX' },
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item label="申请容量 (GiB)" className="mb-0!">
+                      <InputNumber
+                        className="w-full"
+                        min={1}
+                        max={16384}
+                        value={formCapacityGi}
+                        onChange={(v) => setFormCapacityGi(Math.max(1, Number(v) || 10))}
+                      />
+                    </Form.Item>
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label className="form-field m-0">
-                    <span>存储类 (StorageClass)</span>
-                    <select value={formSc} onChange={(e) => setFormSc(e.target.value)}>
-                      {clusterScs.map((sc) => (
-                        <option key={sc.name} value={sc.name}>
-                          {sc.name} {sc.isDefault ? '(默认)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="form-field m-0">
-                    <span>访问模式 (AccessMode)</span>
-                    <select
-                      value={formAccessMode}
-                      onChange={(e) => setFormAccessMode(e.target.value as StorageAccessMode)}
-                    >
-                      <option value="RWO">RWO（单节点读写）</option>
-                      <option value="RWX">RWX（多节点共享读写）</option>
-                      <option value="ROX">ROX（多节点只读）</option>
-                    </select>
-                  </label>
-                  <label className="form-field m-0">
-                    <span>申请容量 (GiB)</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={16384}
-                      value={formCapacityGi}
-                      onChange={(e) =>
-                        setFormCapacityGi(Math.max(1, Number(e.target.value) || 10))
-                      }
-                    />
-                  </label>
+              ) : createKind === 'pv' ? (
+                <div className="flex flex-col gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Form.Item label="静态 PV 名称" required className="mb-0!">
+                      <Input
+                        value={formName}
+                        onChange={setFormName}
+                        placeholder="例如：pv-static-archive-01"
+                      />
+                    </Form.Item>
+                    <Form.Item label="匹配 StorageClass" className="mb-0!">
+                      <Select
+                        value={formSc}
+                        onChange={setFormSc}
+                        options={clusterScs.map((sc) => ({
+                          label: sc.name,
+                          value: sc.name,
+                        }))}
+                      />
+                    </Form.Item>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Form.Item label="卷容量 (GiB)" className="mb-0!">
+                      <InputNumber
+                        className="w-full"
+                        min={1}
+                        value={formCapacityGi}
+                        onChange={(v) => setFormCapacityGi(Math.max(1, Number(v) || 50))}
+                      />
+                    </Form.Item>
+                    <Form.Item label="访问模式" className="mb-0!">
+                      <Select
+                        value={formAccessMode}
+                        onChange={(v) => setFormAccessMode(v as StorageAccessMode)}
+                        options={[
+                          { label: 'RWO (ReadWriteOnce)', value: 'RWO' },
+                          { label: 'RWX (ReadWriteMany)', value: 'RWX' },
+                          { label: 'ROX (ReadOnlyMany)', value: 'ROX' },
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item label="回收策略 (ReclaimPolicy)" className="mb-0!">
+                      <Select
+                        value={formReclaim}
+                        onChange={(v) => setFormReclaim(v as ReclaimPolicy)}
+                        options={[
+                          { label: 'Retain（保留底层数据）', value: 'Retain' },
+                          { label: 'Delete（随声明联动删除）', value: 'Delete' },
+                        ]}
+                      />
+                    </Form.Item>
+                  </div>
                 </div>
-              </>
-            ) : createKind === 'pv' ? (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="form-field m-0">
-                    <span>静态 PV 名称</span>
-                    <input
-                      value={formName}
-                      onChange={(e) => setFormName(e.target.value)}
-                      placeholder="例如：pv-static-archive-01"
-                    />
-                  </label>
-                  <label className="form-field m-0">
-                    <span>匹配 StorageClass</span>
-                    <select value={formSc} onChange={(e) => setFormSc(e.target.value)}>
-                      {clusterScs.map((sc) => (
-                        <option key={sc.name} value={sc.name}>
-                          {sc.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Form.Item label="StorageClass 名称" required className="mb-0!">
+                      <Input
+                        value={formName}
+                        onChange={setFormName}
+                        placeholder="例如：fast-nvme-csi"
+                      />
+                    </Form.Item>
+                    <Form.Item label="CSI Provisioner 驱动" className="mb-0!">
+                      <Input
+                        className="mono"
+                        value={formProvisioner}
+                        onChange={setFormProvisioner}
+                        placeholder="rbd.csi.ceph.com"
+                      />
+                    </Form.Item>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Form.Item label="卷绑定模式 (VolumeBindingMode)" className="mb-0!">
+                      <Select
+                        value={formBindingMode}
+                        onChange={(v) => setFormBindingMode(v as VolumeBindingMode)}
+                        options={[
+                          {
+                            label: 'WaitForFirstConsumer（推荐，等 Pod 调度后建卷）',
+                            value: 'WaitForFirstConsumer',
+                          },
+                          {
+                            label: 'Immediate（创建声明后立即建卷）',
+                            value: 'Immediate',
+                          },
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item label="回收策略 (ReclaimPolicy)" className="mb-0!">
+                      <Select
+                        value={formReclaim}
+                        onChange={(v) => setFormReclaim(v as ReclaimPolicy)}
+                        options={[
+                          { label: 'Retain（保留数据块）', value: 'Retain' },
+                          { label: 'Delete（自动销毁卷）', value: 'Delete' },
+                        ]}
+                      />
+                    </Form.Item>
+                  </div>
+                  <Checkbox checked={formAllowExpand} onChange={setFormAllowExpand}>
+                    开启在线热扩容 (allowVolumeExpansion: true)
+                  </Checkbox>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label className="form-field m-0">
-                    <span>卷容量 (GiB)</span>
-                    <input
-                      type="number"
-                      min={1}
-                      value={formCapacityGi}
-                      onChange={(e) =>
-                        setFormCapacityGi(Math.max(1, Number(e.target.value) || 50))
-                      }
-                    />
-                  </label>
-                  <label className="form-field m-0">
-                    <span>访问模式</span>
-                    <select
-                      value={formAccessMode}
-                      onChange={(e) => setFormAccessMode(e.target.value as StorageAccessMode)}
-                    >
-                      <option value="RWO">RWO (ReadWriteOnce)</option>
-                      <option value="RWX">RWX (ReadWriteMany)</option>
-                      <option value="ROX">ROX (ReadOnlyMany)</option>
-                    </select>
-                  </label>
-                  <label className="form-field m-0">
-                    <span>回收策略 (ReclaimPolicy)</span>
-                    <select
-                      value={formReclaim}
-                      onChange={(e) => setFormReclaim(e.target.value as ReclaimPolicy)}
-                    >
-                      <option value="Retain">Retain（保留底层数据）</option>
-                      <option value="Delete">Delete（随声明联动删除）</option>
-                    </select>
-                  </label>
-                </div>
-              </>
+              )
             ) : (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="form-field m-0">
-                    <span>StorageClass 名称</span>
-                    <input
-                      value={formName}
-                      onChange={(e) => setFormName(e.target.value)}
-                      placeholder="例如：fast-nvme-csi"
-                    />
-                  </label>
-                  <label className="form-field m-0">
-                    <span>CSI Provisioner 驱动</span>
-                    <input
-                      className="mono"
-                      value={formProvisioner}
-                      onChange={(e) => setFormProvisioner(e.target.value)}
-                      placeholder="rbd.csi.ceph.com"
-                    />
-                  </label>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="form-field m-0">
-                    <span>卷绑定模式 (VolumeBindingMode)</span>
-                    <select
-                      value={formBindingMode}
-                      onChange={(e) =>
-                        setFormBindingMode(e.target.value as VolumeBindingMode)
-                      }
-                    >
-                      <option value="WaitForFirstConsumer">
-                        WaitForFirstConsumer（推荐，等 Pod 调度后建卷）
-                      </option>
-                      <option value="Immediate">Immediate（创建声明后立即建卷）</option>
-                    </select>
-                  </label>
-                  <label className="form-field m-0">
-                    <span>回收策略 (ReclaimPolicy)</span>
-                    <select
-                      value={formReclaim}
-                      onChange={(e) => setFormReclaim(e.target.value as ReclaimPolicy)}
-                    >
-                      <option value="Retain">Retain（保留数据块）</option>
-                      <option value="Delete">Delete（自动销毁卷）</option>
-                    </select>
-                  </label>
-                </div>
-                <label className="flex items-center gap-2.5 text-[13px] cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={formAllowExpand}
-                    onChange={(e) => setFormAllowExpand(e.target.checked)}
-                    className="w-4 h-4 accent-[var(--primary)]"
-                  />
-                  <span>开启在线热扩容 (allowVolumeExpansion: true)</span>
-                </label>
-              </>
-            )
-          ) : (
-            <label className="form-field m-0">
-              <span>Kubernetes Storage Manifest YAML</span>
-              <textarea
-                className="code min-h-[220px]"
-                value={yamlDraft}
-                onChange={(e) => setYamlDraft(e.target.value)}
-              />
-            </label>
-          )}
-        </form>
-      </LegacyAppModal>
+              <Form.Item label="Kubernetes Storage Manifest YAML" className="mb-0!">
+                <Input.TextArea
+                  className="mono text-caption"
+                  autoSize={{ minRows: 9, maxRows: 16 }}
+                  value={yamlDraft}
+                  onChange={setYamlDraft}
+                />
+              </Form.Item>
+            )}
+          </Form>
+        </div>
+      </AppModal>
 
-      {expandTarget && (
-        <LegacyAppModal
-          visible
-          size="sm"
-          title={`在线扩容 PVC · ${expandTarget.name}`}
-          subtitle={`${activeCluster.name} / ${expandTarget.ns} · 存储类 ${expandTarget.storageClass}`}
-          onCancel={() => setExpandTarget(null)}
-          footer={
-            <>
-              <button type="button" className="btn" onClick={() => setExpandTarget(null)}>
-                取消
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={targetCapacityGi <= expandTarget.capacityGi}
-                onClick={handleConfirmExpand}
-              >
-                确认在线扩容
-              </button>
-            </>
-          }
-        >
-          <div className="confirm-summary mt-0 mb-3">
-            <div className="confirm-summary-row">
-              <span>当前容量</span>
-              <strong className="tabular">
-                {expandTarget.capacityGi} GiB (已用 {expandTarget.usedPct}%)
-              </strong>
+      <AppModal
+        visible={Boolean(expandTarget)}
+        size="sm"
+        title={expandTarget ? `在线扩容 PVC · ${expandTarget.name}` : '在线扩容 PVC'}
+        onCancel={() => setExpandTarget(null)}
+        footer={
+          <Space>
+            <Button onClick={() => setExpandTarget(null)}>取消</Button>
+            <Button
+              type="primary"
+              disabled={!expandTarget || targetCapacityGi <= expandTarget.capacityGi}
+              onClick={handleConfirmExpand}
+            >
+              确认在线扩容
+            </Button>
+          </Space>
+        }
+      >
+        {expandTarget ? (
+          <div className="flex flex-col gap-3">
+            <div className="text-caption text-[var(--text-secondary)]">
+              {activeCluster.name} / {expandTarget.ns} · 存储类 {expandTarget.storageClass}
             </div>
-            <div className="confirm-summary-row">
-              <span>绑定持久卷</span>
-              <strong className="mono">{expandTarget.pvName}</strong>
-            </div>
-            <div className="confirm-summary-row">
-              <span>挂载负载</span>
-              <strong className="mono">{expandTarget.mountedWorkload}</strong>
-            </div>
-          </div>
 
-          <label className="form-field mb-3">
-            <span>目标扩容容量 (GiB，只增不减)</span>
-            <input
-              type="number"
-              min={expandTarget.capacityGi + 1}
-              value={targetCapacityGi}
-              onChange={(e) => setTargetCapacityGi(Number(e.target.value) || expandTarget.capacityGi)}
+            <div className="p-3 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] flex flex-col gap-2 text-body-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">当前容量</span>
+                <span className="tabular font-medium">
+                  {expandTarget.capacityGi} GiB (已用 {expandTarget.usedPct}%)
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">绑定持久卷</span>
+                <span className="mono">{expandTarget.pvName}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">挂载负载</span>
+                <span className="mono">{expandTarget.mountedWorkload}</span>
+              </div>
+            </div>
+
+            <Form layout="vertical">
+              <Form.Item label="目标扩容容量 (GiB，只增不减)" className="mb-0!">
+                <InputNumber
+                  className="w-full"
+                  min={expandTarget.capacityGi + 1}
+                  value={targetCapacityGi}
+                  onChange={(v) =>
+                    setTargetCapacityGi(Number(v) || expandTarget.capacityGi)
+                  }
+                />
+              </Form.Item>
+            </Form>
+
+            <div className="grid grid-cols-4 gap-2">
+              {[20, 50, 100, 200].map((delta) => (
+                <Button
+                  key={delta}
+                  size="small"
+                  onClick={() => setTargetCapacityGi(expandTarget.capacityGi + delta)}
+                >
+                  +{delta}Gi
+                </Button>
+              ))}
+            </div>
+
+            <Alert
+              type="info"
+              showIcon
+              content="当前 StorageClass 支持 CSI NodeExpandVolume 在线扩容，底层块设备与文件系统将在不中断容器进程的前提下自动完成扩展。"
             />
-          </label>
-
-          <div className="flex items-center gap-2 mb-3">
-            {[20, 50, 100, 200].map((delta) => (
-              <button
-                type="button"
-                key={delta}
-                className="btn btn-sm flex-1"
-                onClick={() => setTargetCapacityGi(expandTarget.capacityGi + delta)}
-              >
-                +{delta}Gi
-              </button>
-            ))}
           </div>
+        ) : null}
+      </AppModal>
 
-          <div className="insight-box info m-0">
-            <p>
-              当前 StorageClass 支持 CSI NodeExpandVolume 在线扩容，底层块设备与文件系统将在不中断容器进程的前提下自动完成扩展。
-            </p>
+      <AppModal
+        visible={Boolean(yamlPreview)}
+        size="lg"
+        title={
+          yamlPreview
+            ? `Manifest YAML · ${yamlPreview.kind}/${yamlPreview.row.name}`
+            : 'Manifest YAML'
+        }
+        onCancel={() => {
+          setYamlPreview(null);
+          setCopiedYaml(false);
+        }}
+        footer={
+          <Space>
+            <Button
+              icon={copiedYaml ? <IconCheck /> : <IconCopy />}
+              onClick={() => {
+                if (!yamlPreview) return;
+                const text = buildStorageYaml(
+                  activeCluster.name,
+                  activeCluster.endpoint,
+                  yamlPreview,
+                );
+                void navigator.clipboard?.writeText(text);
+                setCopiedYaml(true);
+                window.setTimeout(() => setCopiedYaml(false), 1800);
+                onToast(
+                  'YAML 已复制',
+                  `${yamlPreview.kind}/${yamlPreview.row.name} 清单已复制`,
+                );
+              }}
+            >
+              {copiedYaml ? '已复制' : '复制 YAML'}
+            </Button>
+            <Button
+              type="primary"
+              onClick={() => {
+                setYamlPreview(null);
+                setCopiedYaml(false);
+              }}
+            >
+              关闭
+            </Button>
+          </Space>
+        }
+      >
+        {yamlPreview ? (
+          <div className="flex flex-col gap-2">
+            <div className="text-caption text-[var(--text-secondary)]">
+              集群上下文：{activeCluster.name} ({activeCluster.version})
+            </div>
+            <pre className="p-4 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] text-[var(--text-primary)] mono text-caption leading-relaxed overflow-x-auto m-0">
+              {buildStorageYaml(activeCluster.name, activeCluster.endpoint, yamlPreview)}
+            </pre>
           </div>
-        </LegacyAppModal>
-      )}
+        ) : null}
+      </AppModal>
 
-      {yamlPreview && (
-        <LegacyAppModal
-          visible
-          size="lg"
-          title={`Manifest YAML · ${yamlPreview.kind}/${yamlPreview.row.name}`}
-          subtitle={`集群上下文：${activeCluster.name} (${activeCluster.version})`}
-          onCancel={() => {
-            setYamlPreview(null);
-            setCopiedYaml(false);
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  const text = buildStorageYaml(
-                    activeCluster.name,
-                    activeCluster.endpoint,
-                    yamlPreview,
-                  );
-                  void navigator.clipboard?.writeText(text);
-                  setCopiedYaml(true);
-                  window.setTimeout(() => setCopiedYaml(false), 1800);
-                  onToast('YAML 已复制', `${yamlPreview.kind}/${yamlPreview.row.name} 清单已复制`);
-                }}
-              >
-                {copiedYaml ? <Check size={13} /> : <Copy size={13} />}
-                <span>{copiedYaml ? '已复制' : '复制 YAML'}</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  setYamlPreview(null);
-                  setCopiedYaml(false);
-                }}
-              >
-                关闭
-              </button>
-            </>
-          }
-        >
-          <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0">
-            {buildStorageYaml(activeCluster.name, activeCluster.endpoint, yamlPreview)}
-          </pre>
-        </LegacyAppModal>
-      )}
-
-      {drawerTarget && (
+      {drawerTarget ? (
         <DetailAuditDrawer
           visible
           mode={drawerTarget.mode}
@@ -2095,9 +2238,9 @@ allowVolumeExpansion: true`);
           audits={pvcAudits(drawerTarget.pvc)}
           onClose={() => setDrawerTarget(null)}
         />
-      )}
+      ) : null}
 
-      {removeTarget && (
+      {removeTarget ? (
         <ConfirmActionModal
           visible
           tone="danger"
@@ -2147,7 +2290,7 @@ allowVolumeExpansion: true`);
             setRemoveTarget(null);
           }}
         />
-      )}
+      ) : null}
 
       <DataImportModal
         visible={importOpen}
@@ -2304,7 +2447,7 @@ allowVolumeExpansion: true`);
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 

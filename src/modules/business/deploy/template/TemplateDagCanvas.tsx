@@ -1,28 +1,46 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  ArrowLeft,
-  Check,
-  Edit3,
-  GitBranch,
-  GripVertical,
-  Layers,
-  Minus,
-  Play,
-  Plus,
-  Redo2,
-  ShieldAlert,
-  Terminal,
-  Trash2,
-  Undo2,
-  X,
-} from 'lucide-react';
+  Button,
+  Card,
+  Dropdown,
+  Form,
+  Input,
+  InputNumber,
+  Menu,
+  Radio,
+  Select,
+  Space,
+  Switch,
+  Tabs,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
+  IconArrowLeft,
+  IconBranch,
+  IconCheck,
+  IconClose,
+  IconCodeSquare,
+  IconDelete,
+  IconDown,
+  IconDragDotVertical,
+  IconEdit,
+  IconExclamationCircle,
+  IconMindMapping,
+  IconPlayArrow,
+  IconPlus,
+  IconRedo,
+  IconThunderbolt,
+  IconUndo,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
   ScaledDagStage,
-  LegacySearchToolbar,
+  SearchToolbar,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import { BusinessPageHeader, MetricCardGrid, ResourceFormModal, StatusBadge } from '../../shared';
@@ -172,6 +190,16 @@ const initialTemplateNodes: TemplateNodeItem[] = [
   },
 ];
 
+const PALETTE_TOKEN_CLASSES = [
+  'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]',
+  'bg-[var(--color-success-bg)] text-[var(--color-success)]',
+  'bg-[var(--color-info-bg)] text-[var(--color-info)]',
+  'bg-[var(--color-warning-bg)] text-[var(--color-warning)]',
+  'bg-[var(--color-error-bg)] text-[var(--color-error)]',
+  'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]',
+  'bg-[var(--color-warning-bg)] text-[var(--color-warning)]',
+];
+
 const TemplateDagCanvas: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
@@ -223,19 +251,151 @@ const TemplateDagCanvas: React.FC<{
     );
   };
 
-  const paletteColors = [
-    'bg-[#eaf2ff] text-[#155eef]',
-    'bg-[#ecfdf3] text-[#067647]',
-    'bg-[#f4edff] text-[#6941c6]',
-    'bg-[#fffaeb] text-[#b54708]',
-    'bg-[#fef3f2] text-[#d92d20]',
-    'bg-[var(--primary-soft)] text-[#3538cd]',
-    'bg-[#fff8db] text-[#a15c07]',
+  const templateColumns: ColumnProps<DeployTemplateRecord>[] = [
+    {
+      title: '模板名称 / 编码',
+      dataIndex: 'name',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, tpl: DeployTemplateRecord) => (
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="record-badge-icon shrink-0">
+            <IconBranch />
+          </span>
+          <div className="min-w-0 flex-1">
+            <Tooltip content={tpl.name}>
+              <span className="block font-medium text-[var(--text-primary)] truncate">
+                {tpl.name}
+              </span>
+            </Tooltip>
+            <Tooltip content={tpl.code}>
+              <span className="block mono text-caption text-[var(--text-tertiary)] truncate">
+                {tpl.code}
+              </span>
+            </Tooltip>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '适用作用域',
+      dataIndex: 'scope',
+      width: 190,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '当前版本 / 步骤数',
+      dataIndex: 'version',
+      width: 155,
+      render: (_: unknown, tpl: DeployTemplateRecord) => (
+        <span className="whitespace-nowrap">
+          <span className="mono">{tpl.version}</span>
+          <span className="text-[var(--text-tertiary)] mx-1">·</span>
+          <span className="tabular">{tpl.stepCount} 步</span>
+        </span>
+      ),
+    },
+    {
+      title: '质量门禁策略',
+      dataIndex: 'gatePolicy',
+      width: 240,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block text-[var(--text-secondary)] truncate">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '维护人 / 更新时间',
+      dataIndex: 'owner',
+      width: 155,
+      render: (_: unknown, tpl: DeployTemplateRecord) => (
+        <div className="min-w-0">
+          <span className="block whitespace-nowrap">{tpl.owner}</span>
+          <span className="block text-caption text-[var(--text-tertiary)] whitespace-nowrap">
+            {tpl.updatedAt}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 130,
+      render: (_: unknown, tpl: DeployTemplateRecord) => (
+        <StatusBadge tone={tpl.tone}>{tpl.status}</StatusBadge>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      fixed: 'right',
+      render: (_: unknown, tpl: DeployTemplateRecord) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconMindMapping />}
+            onClick={() => {
+              setActiveTemplateId(tpl.id);
+              setMode('canvas');
+            }}
+          >
+            编排画布
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconPlayArrow />}
+            onClick={() => onView('execution')}
+          >
+            执行
+          </Button>
+          <Dropdown
+            trigger="click"
+            position="br"
+            droplist={
+              <Menu
+                onClickMenuItem={(key) => {
+                  if (key === 'edit') {
+                    setEditTplTarget({ ...tpl });
+                  } else if (key === 'delete') {
+                    setDeleteTplTarget(tpl);
+                  }
+                }}
+              >
+                <Menu.Item key="edit">
+                  <IconEdit className="mr-1.5" />
+                  编辑
+                </Menu.Item>
+                <Menu.Item key="delete">
+                  <span className="text-[var(--color-error)]">
+                    <IconDelete className="mr-1.5" />
+                    删除
+                  </span>
+                </Menu.Item>
+              </Menu>
+            }
+          >
+            <Button type="text" size="mini">
+              更多 <IconDown />
+            </Button>
+          </Dropdown>
+        </Space>
+      ),
+    },
   ];
 
   if (mode === 'list') {
     return (
-      <LegacyPageContainer>
+      <PageContainer>
         <BusinessPageHeader
           eyebrow="部署与分发 / DAG 部署编排"
           title="部署任务编排模板台账"
@@ -263,105 +423,39 @@ const TemplateDagCanvas: React.FC<{
           ]}
         />
 
-        <div className="panel">
-          <LegacySearchToolbar
-            query={tplQuery}
-            onQueryChange={setTplQuery}
-            placeholder="搜索模板名称、模板编码、适用范围或维护人"
-            filterOptions={['全部状态', '已发布', '草稿待验证']}
-            filterValue={tplStatusFilter}
-            onFilterChange={setTplStatusFilter}
-            onReset={() => {
+        <div className="flex flex-col gap-3">
+          <SearchToolbar
+            keyword={tplQuery}
+            keywordPlaceholder="搜索模板名称、模板编码、适用范围或维护人"
+            onKeywordChange={setTplQuery}
+            inlineFilters={
+              <Select
+                style={{ width: 160 }}
+                value={tplStatusFilter}
+                onChange={(val) => setTplStatusFilter(val)}
+                options={['全部状态', '已发布', '草稿待验证'].map((opt) => ({
+                  label: opt,
+                  value: opt,
+                }))}
+              />
+            }
+            hasActiveFilters={Boolean(tplQuery || tplStatusFilter !== '全部状态')}
+            onClearAll={() => {
               setTplQuery('');
               setTplStatusFilter('全部状态');
             }}
           />
 
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>模板名称 / 编码</th>
-                <th>适用作用域</th>
-                <th>当前版本 / 步骤数</th>
-                <th>质量门禁策略</th>
-                <th>维护人 / 更新时间</th>
-                <th>状态</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredTemplates.map((tpl) => (
-                <tr key={tpl.id}>
-                  <td>
-                    <div className="cell-primary">
-                      <span className="record-badge-icon">
-                        <GitBranch size={14} />
-                      </span>
-                      <div>
-                        <strong className="block text-[14px]">{tpl.name}</strong>
-                        <small className="mono text-[12px] text-[var(--text-muted)]">
-                          {tpl.code}
-                        </small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>{tpl.scope}</td>
-                  <td className="mono text-[13px]">
-                    {tpl.version} · {tpl.stepCount} 步
-                  </td>
-                  <td className="text-[13px] text-[var(--text-secondary)]">{tpl.gatePolicy}</td>
-                  <td className="text-[13px]">
-                    {tpl.owner}
-                    <small className="block text-[12px] text-[var(--text-muted)]">
-                      {tpl.updatedAt}
-                    </small>
-                  </td>
-                  <td>
-                    <StatusBadge tone={tpl.tone}>{tpl.status}</StatusBadge>
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => {
-                          setActiveTemplateId(tpl.id);
-                          setMode('canvas');
-                        }}
-                      >
-                        <Layers size={12} />
-                        <span>编排画布</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => setEditTplTarget({ ...tpl })}
-                      >
-                        <Edit3 size={12} />
-                        <span>编辑</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => onView('execution')}
-                      >
-                        <Play size={12} />
-                        <span>执行</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-[var(--danger)]"
-                        onClick={() => setDeleteTplTarget(tpl)}
-                      >
-                        <Trash2 size={12} />
-                        <span>删除</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
+          <Card className="page-panel">
+            <AppTable<DeployTemplateRecord>
+              rowKey="id"
+              data={filteredTemplates}
+              columns={templateColumns}
+              scroll={{ x: 'max-content' }}
+              pagination={false}
+              emptyText="未找到匹配的编排模板"
+            />
+          </Card>
         </div>
 
         <ResourceFormModal
@@ -416,11 +510,22 @@ const TemplateDagCanvas: React.FC<{
               name: 'scope',
               label: '适用范围',
               type: 'select',
-              options: ['全平台共享模板', '订单中心（全部环境）', '商品中心（全部环境）', '中间件平台（生产环境）', '仅生产环境'],
+              options: [
+                '全平台共享模板',
+                '订单中心（全部环境）',
+                '商品中心（全部环境）',
+                '中间件平台（生产环境）',
+                '仅生产环境',
+              ],
               defaultValue: editTplTarget?.scope ?? '全平台共享模板',
               required: true,
             },
-            { name: 'gatePolicy', label: '质量门禁说明', required: true, defaultValue: editTplTarget?.gatePolicy ?? '' },
+            {
+              name: 'gatePolicy',
+              label: '质量门禁说明',
+              required: true,
+              defaultValue: editTplTarget?.gatePolicy ?? '',
+            },
             { name: 'owner', label: '维护人', required: true, defaultValue: editTplTarget?.owner ?? '' },
           ]}
           onCancel={() => setEditTplTarget(null)}
@@ -445,20 +550,17 @@ const TemplateDagCanvas: React.FC<{
           }}
         />
 
-        <LegacyAppModal
+        <AppModal
           visible={deleteTplTarget !== null}
           size="sm"
           title="确认删除部署编排模板"
-          subtitle={deleteTplTarget ? `即将删除模板「${deleteTplTarget.name} (${deleteTplTarget.code})」` : ''}
           onCancel={() => setDeleteTplTarget(null)}
           footer={
-            <>
-              <button type="button" className="btn" onClick={() => setDeleteTplTarget(null)}>
-                取消
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
+            <Space>
+              <Button onClick={() => setDeleteTplTarget(null)}>取消</Button>
+              <Button
+                type="primary"
+                status="danger"
                 onClick={() => {
                   if (!deleteTplTarget) return;
                   setTemplates((prev) => prev.filter((item) => item.id !== deleteTplTarget.id));
@@ -467,78 +569,65 @@ const TemplateDagCanvas: React.FC<{
                 }}
               >
                 确认删除
-              </button>
-            </>
+              </Button>
+            </Space>
           }
         >
-          <p className="text-[14px] text-[var(--text-secondary)] m-0">
-            删除模板后不再允许基于此模板新建部署任务，已完成的历史部署任务快照仍保留审计记录。
-          </p>
-        </LegacyAppModal>
-      </LegacyPageContainer>
+          <div className="flex flex-col gap-2">
+            {deleteTplTarget ? (
+              <p className="m-0 font-medium text-[var(--text-primary)]">
+                即将删除模板「{deleteTplTarget.name} ({deleteTplTarget.code})」
+              </p>
+            ) : null}
+            <p className="m-0 text-[var(--text-secondary)]">
+              删除模板后不再允许基于此模板新建部署任务，已完成的历史部署任务快照仍保留审计记录。
+            </p>
+          </div>
+        </AppModal>
+      </PageContainer>
     );
   }
 
   return (
-    <LegacyPageContainer>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">部署与分发 / DAG 部署编排 / 画布编辑器</div>
-          <h1>{activeTemplate?.name ?? '订单服务标准发布'}</h1>
-          <p>用可视化步骤定义部署顺序、并行分支、质量门禁与失败策略</p>
-        </div>
-        <div className="head-buttons">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setMode('list')}
-          >
-            <ArrowLeft size={14} />
-            <span>返回模板台账</span>
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onToast('模板草稿已保存', `版本 ${activeTemplate?.version ?? 'v4'} · 含 ${nodes.length} 个编排步骤`)}
-          >
-            保存草稿
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setValidateModalOpen(true)}
-          >
-            验证编排
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onView('execution')}
-          >
-            试运行
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setPublishModalOpen(true)}
-          >
-            发布模板
-          </button>
-        </div>
-      </div>
+    <PageContainer>
+      <BusinessPageHeader
+        eyebrow="部署与分发 / DAG 部署编排 / 画布编辑器"
+        title={activeTemplate?.name ?? '订单服务标准发布'}
+        description="用可视化步骤定义部署顺序、并行分支、质量门禁与失败策略"
+        extra={
+          <Space wrap>
+            <Button icon={<IconArrowLeft />} onClick={() => setMode('list')}>
+              返回模板台账
+            </Button>
+            <Button
+              onClick={() =>
+                onToast(
+                  '模板草稿已保存',
+                  `版本 ${activeTemplate?.version ?? 'v4'} · 含 ${nodes.length} 个编排步骤`,
+                )
+              }
+            >
+              保存草稿
+            </Button>
+            <Button onClick={() => setValidateModalOpen(true)}>验证编排</Button>
+            <Button onClick={() => onView('execution')}>试运行</Button>
+            <Button type="primary" onClick={() => setPublishModalOpen(true)}>
+              发布模板
+            </Button>
+          </Space>
+        }
+      />
 
       <div className="builder-layout">
         <aside className="palette">
           <div className="panel-heading">
             <span>步骤组件</span>
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="mini"
+              icon={<IconPlus />}
               onClick={() => setAddComponentOpen(true)}
               aria-label="添加自定义组件"
-            >
-              <Plus size={14} />
-            </button>
+            />
           </div>
 
           <span className="section-micro-label">基础步骤</span>
@@ -548,24 +637,34 @@ const TemplateDagCanvas: React.FC<{
             { name: '配置渲染', desc: '从变量生成配置', targetId: 'config' },
             { name: '健康检查', desc: '验证服务可用性', targetId: 'health' },
           ].map((item, idx) => (
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               key={item.name}
-              className="palette-item"
+              className="palette-item cursor-pointer"
               onClick={() => {
                 setSelectedId(item.targetId);
                 onToast(`已定位「${item.name}」`, '可在右侧属性面板修改执行参数');
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedId(item.targetId);
+                  onToast(`已定位「${item.name}」`, '可在右侧属性面板修改执行参数');
+                }
+              }}
             >
-              <span className={`palette-icon ${paletteColors[idx]}`}>
-                <Terminal size={15} />
+              <span className={`palette-icon ${PALETTE_TOKEN_CLASSES[idx]}`}>
+                <IconCodeSquare />
               </span>
               <span className="flex-1 min-w-0">
-                <strong>{item.name}</strong>
-                <small>{item.desc}</small>
+                <span className="block font-medium text-body-sm text-[var(--text-primary)]">
+                  {item.name}
+                </span>
+                <span className="block text-caption text-[var(--text-tertiary)]">{item.desc}</span>
               </span>
-              <GripVertical size={14} className="text-[var(--text-muted)]" />
-            </button>
+              <IconDragDotVertical className="text-[var(--text-tertiary)]" />
+            </div>
           ))}
 
           <span className="section-micro-label">控制节点</span>
@@ -574,29 +673,39 @@ const TemplateDagCanvas: React.FC<{
             { name: '并行组', desc: '同时执行多个步骤' },
             { name: '人工审批', desc: '等待授权人确认' },
           ].map((item, idx) => (
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               key={item.name}
-              className="palette-item"
+              className="palette-item cursor-pointer"
               onClick={() => {
                 setSelectedId('approve');
                 onToast(`已选中控制节点「${item.name}」`, '可在右侧查看审批门禁配置');
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedId('approve');
+                  onToast(`已选中控制节点「${item.name}」`, '可在右侧查看审批门禁配置');
+                }
+              }}
             >
-              <span className={`palette-icon ${paletteColors[idx + 4]}`}>
-                <ShieldAlert size={15} />
+              <span className={`palette-icon ${PALETTE_TOKEN_CLASSES[idx + 4]}`}>
+                <IconExclamationCircle />
               </span>
               <span className="flex-1 min-w-0">
-                <strong>{item.name}</strong>
-                <small>{item.desc}</small>
+                <span className="block font-medium text-body-sm text-[var(--text-primary)]">
+                  {item.name}
+                </span>
+                <span className="block text-caption text-[var(--text-tertiary)]">{item.desc}</span>
               </span>
-              <GripVertical size={14} className="text-[var(--text-muted)]" />
-            </button>
+              <IconDragDotVertical className="text-[var(--text-tertiary)]" />
+            </div>
           ))}
 
           <div className="palette-tip">
-            <strong>设计建议</strong>
-            <p>将质量检查放在流量切换前，失败时自动停止后续步骤。</p>
+            <span className="font-medium block mb-1">设计建议</span>
+            <p className="m-0 text-caption">将质量检查放在流量切换前，失败时自动停止后续步骤。</p>
           </div>
         </aside>
 
@@ -607,25 +716,27 @@ const TemplateDagCanvas: React.FC<{
             zoom={zoom}
             onZoomChange={setZoom}
             toolbarLeft={
-              <div className="canvas-tools-group">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNodes(initialTemplateNodes);
-                    onToast('已重置编排变更', '恢复到最近已验证的模板快照');
-                  }}
-                  aria-label="撤销"
-                >
-                  <Undo2 size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onToast('当前已是最新编排状态', '无待重做的操作')}
-                  aria-label="重做"
-                >
-                  <Redo2 size={14} />
-                </button>
-              </div>
+              <Space size={4}>
+                <Tooltip content="撤销">
+                  <Button
+                    size="mini"
+                    icon={<IconUndo />}
+                    onClick={() => {
+                      setNodes(initialTemplateNodes);
+                      onToast('已重置编排变更', '恢复到最近已验证的模板快照');
+                    }}
+                    aria-label="撤销"
+                  />
+                </Tooltip>
+                <Tooltip content="重做">
+                  <Button
+                    size="mini"
+                    icon={<IconRedo />}
+                    onClick={() => onToast('当前已是最新编排状态', '无待重做的操作')}
+                    aria-label="重做"
+                  />
+                </Tooltip>
+              </Space>
             }
           >
             <div className="lane-label" style={{ top: 68 }}>
@@ -648,7 +759,7 @@ const TemplateDagCanvas: React.FC<{
                   refY="4"
                   orient="auto"
                 >
-                  <path d="M0,1 L7,4 L0,7 Z" fill="#9aa8bc" />
+                  <path d="M0,1 L7,4 L0,7 Z" fill="var(--text-tertiary)" />
                 </marker>
               </defs>
               <path
@@ -675,12 +786,19 @@ const TemplateDagCanvas: React.FC<{
             </span>
 
             {nodes.map((node) => (
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 key={node.id}
-                className={`flow-node ${selected.id === node.id ? 'chosen' : ''}`}
+                className={`flow-node cursor-pointer ${selected.id === node.id ? 'chosen' : ''}`}
                 style={{ left: node.x, top: node.y }}
                 onClick={() => setSelectedId(node.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedId(node.id);
+                  }
+                }}
               >
                 <span
                   className={`node-dot ${
@@ -691,199 +809,154 @@ const TemplateDagCanvas: React.FC<{
                         : ''
                   }`}
                 />
-                <div className="flow-node-body">
-                  <strong>{node.title}</strong>
-                  <small>{node.sub}</small>
+                <div className="flow-node-body min-w-0">
+                  <span className="block font-medium text-body-sm text-[var(--text-primary)] truncate">
+                    {node.title}
+                  </span>
+                  <span className="block text-caption text-[var(--text-tertiary)] truncate">
+                    {node.sub}
+                  </span>
                 </div>
-              </button>
+              </div>
             ))}
           </ScaledDagStage>
 
           <div className="validation-bar">
             <span className="validation-icon">
-              <Check size={15} />
+              <IconCheck />
             </span>
             <div className="flex-1">
-              <strong>编排有效</strong>
-              <small>{nodes.length} 个步骤 · 2 条并行路径 · 1 个人工门禁</small>
+              <span className="font-medium block text-body-sm">编排有效</span>
+              <span className="text-caption text-[var(--text-secondary)]">
+                {nodes.length} 个步骤 · 2 条并行路径 · 1 个人工门禁
+              </span>
             </div>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => onView('execution')}
-            >
+            <Button type="text" size="small" onClick={() => onView('execution')}>
               查看执行计划
-            </button>
+            </Button>
           </div>
         </section>
 
         <aside className="inspector">
           <div className="panel-heading">
             <span>步骤配置</span>
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="mini"
+              icon={<IconClose />}
               onClick={() => setSelectedId('health')}
               aria-label="重置选中步骤"
-            >
-              <X size={14} />
-            </button>
+            />
           </div>
 
           <div className="selected-kind">
             <span className="selected-kind-icon">
-              <Activity size={17} />
+              <IconThunderbolt />
             </span>
-            <div>
-              <small>当前选中</small>
-              <strong>{selected.kind}</strong>
+            <div className="flex-1 min-w-0">
+              <span className="block text-caption text-[var(--text-tertiary)]">当前选中</span>
+              <span className="block font-medium text-body-sm">{selected.kind}</span>
             </div>
-            <span className="kind-tag">{selected.tag}</span>
+            <Tag size="small" color="arcoblue">
+              {selected.tag}
+            </Tag>
           </div>
 
-          <div className="tab-bar" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inspectorTab === 'base'}
-              className={inspectorTab === 'base' ? 'active' : ''}
-              onClick={() => setInspectorTab('base')}
-            >
-              基础配置
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inspectorTab === 'cond'}
-              className={inspectorTab === 'cond' ? 'active' : ''}
-              onClick={() => setInspectorTab('cond')}
-            >
-              执行条件
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inspectorTab === 'fail'}
-              className={inspectorTab === 'fail' ? 'active' : ''}
-              onClick={() => setInspectorTab('fail')}
-            >
-              失败策略
-            </button>
-          </div>
-
-          {inspectorTab === 'base' && (
-            <>
-              <label className="form-field">
-                <span>步骤名称</span>
-                <input
-                  value={selected.title}
-                  onChange={(e) => updateSelected({ title: e.target.value })}
-                />
-              </label>
-              <label className="form-field">
-                <span>执行目标 / 地址</span>
-                <input
-                  className="code"
-                  value={selected.target}
-                  onChange={(e) => updateSelected({ target: e.target.value })}
-                />
-              </label>
-              <div className="form-row-2">
-                <label className="form-field">
-                  <span>期望结果</span>
-                  <input
-                    value={selected.expect}
-                    onChange={(e) => updateSelected({ expect: e.target.value })}
+          <Tabs
+            size="small"
+            activeTab={inspectorTab}
+            onChange={(key) => setInspectorTab(key as 'base' | 'cond' | 'fail')}
+          >
+            <Tabs.TabPane key="base" title="基础配置">
+              <Form layout="vertical" className="pt-1">
+                <Form.Item label="步骤名称">
+                  <Input
+                    value={selected.title}
+                    onChange={(val) => updateSelected({ title: val })}
                   />
-                </label>
-                <label className="form-field">
-                  <span>超时时间</span>
-                  <input
-                    value={selected.timeout}
-                    onChange={(e) => updateSelected({ timeout: e.target.value })}
+                </Form.Item>
+                <Form.Item label="执行目标 / 地址">
+                  <Input
+                    className="mono"
+                    value={selected.target}
+                    onChange={(val) => updateSelected({ target: val })}
                   />
-                </label>
-              </div>
-            </>
-          )}
+                </Form.Item>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Form.Item className="!mb-1" label="期望结果">
+                    <Input
+                      value={selected.expect}
+                      onChange={(val) => updateSelected({ expect: val })}
+                    />
+                  </Form.Item>
+                  <Form.Item className="!mb-1" label="超时时间">
+                    <Input
+                      value={selected.timeout}
+                      onChange={(val) => updateSelected({ timeout: val })}
+                    />
+                  </Form.Item>
+                </div>
+              </Form>
+            </Tabs.TabPane>
 
-          {inspectorTab === 'cond' && (
-            <>
-              <label className="form-field">
-                <span>执行前置条件表达式</span>
-                <input
-                  className="code"
-                  value={conditionExpr}
-                  onChange={(e) => setConditionExpr(e.target.value)}
-                />
-              </label>
-              <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+            <Tabs.TabPane key="cond" title="执行条件">
+              <Form layout="vertical" className="pt-1">
+                <Form.Item label="执行前置条件表达式">
+                  <Input
+                    className="mono"
+                    value={conditionExpr}
+                    onChange={setConditionExpr}
+                  />
+                </Form.Item>
+              </Form>
+              <p className="text-caption text-[var(--text-secondary)] leading-relaxed m-0">
                 仅当表达式求值为 true 时触发当前节点；未命中时标记为已跳过并继续下游。
               </p>
-            </>
-          )}
+            </Tabs.TabPane>
 
-          {inspectorTab === 'fail' && (
-            <>
-              <button
-                type="button"
-                className="toggle-check"
-                onClick={() => setConsecutiveCheck((v) => !v)}
-              >
-                <span className={`toggle-check-box ${consecutiveCheck ? 'checked' : ''}`}>
-                  {consecutiveCheck && <Check size={12} />}
-                </span>
-                <span>
-                  <strong>连续成功后通过</strong>
-                  <small>避免服务短暂启动造成误判</small>
-                </span>
-              </button>
-
-              <span className="section-micro-label">连续探测次数</span>
-              <div className="flex items-center gap-3">
-                <div className="counter-group">
-                  <button
-                    type="button"
-                    onClick={() => setRetryCount((c) => Math.max(1, c - 1))}
-                    aria-label="减少次数"
-                  >
-                    <Minus size={13} />
-                  </button>
-                  <strong>{retryCount}</strong>
-                  <button
-                    type="button"
-                    onClick={() => setRetryCount((c) => Math.min(10, c + 1))}
-                    aria-label="增加次数"
-                  >
-                    <Plus size={13} />
-                  </button>
+            <Tabs.TabPane key="fail" title="失败策略">
+              <div className="flex flex-col gap-3 pt-1">
+                <div className="flex items-start justify-between gap-2 p-2.5 rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)]">
+                  <div>
+                    <span className="block font-medium text-body-sm">连续成功后通过</span>
+                    <span className="block text-caption text-[var(--text-tertiary)]">
+                      避免服务短暂启动造成误判
+                    </span>
+                  </div>
+                  <Switch checked={consecutiveCheck} onChange={setConsecutiveCheck} />
                 </div>
-                <span className="text-[13px] text-[var(--text-secondary)]">次</span>
+
+                <div>
+                  <span className="section-micro-label !mt-0">连续探测次数</span>
+                  <div className="flex items-center gap-2">
+                    <InputNumber
+                      min={1}
+                      max={10}
+                      value={retryCount}
+                      onChange={(val) => setRetryCount(Number(val) || 1)}
+                      style={{ width: 120 }}
+                    />
+                    <span className="text-body-sm text-[var(--text-secondary)]">次</span>
+                  </div>
+                </div>
               </div>
-            </>
-          )}
+            </Tabs.TabPane>
+          </Tabs>
 
           <span className="section-micro-label">失败处理策略</span>
-          <div className="segmented">
-            <button
-              type="button"
-              className={failPolicy === 'stop' ? 'on' : ''}
-              onClick={() => setFailPolicy('stop')}
-            >
-              停止流程
-            </button>
-            <button
-              type="button"
-              className={failPolicy === 'continue' ? 'on-blue' : ''}
-              onClick={() => setFailPolicy('continue')}
-            >
-              继续执行
-            </button>
-          </div>
+          <Radio.Group
+            type="button"
+            size="small"
+            value={failPolicy}
+            onChange={(val) => setFailPolicy(val as 'stop' | 'continue')}
+            options={[
+              { label: '停止流程', value: 'stop' },
+              { label: '继续执行', value: 'continue' },
+            ]}
+          />
 
-          <div className="impact-callout">
-            <strong>影响预览</strong>
-            <p>
+          <div className="impact-callout mt-3">
+            <span className="font-medium block mb-1">影响预览</span>
+            <p className="m-0 text-caption">
               {failPolicy === 'stop'
                 ? `「${selected.title}」失败时，后续“人工审批”和“流量切换”将自动阻断。`
                 : `「${selected.title}」失败时将记录告警，并允许人工决定是否继续执行后续步骤。`}
@@ -892,50 +965,55 @@ const TemplateDagCanvas: React.FC<{
         </aside>
       </div>
 
-      <LegacyAppModal
+      <AppModal
         visible={validateModalOpen}
         size="md"
         title="编排静态校验报告"
-        subtitle={`订单服务标准发布 · 共检查 ${nodes.length} 个 DAG 节点`}
         onCancel={() => setValidateModalOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setValidateModalOpen(false)}>
-              关闭
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+          <Space>
+            <Button onClick={() => setValidateModalOpen(false)}>关闭</Button>
+            <Button
+              type="primary"
               onClick={() => {
                 setValidateModalOpen(false);
                 setPublishModalOpen(true);
               }}
             >
               校验通过，立即发布
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
         <div className="flex flex-col gap-2.5">
+          <div className="text-caption text-[var(--text-secondary)]">
+            {activeTemplate?.name ?? '订单服务标准发布'} · 共检查 {nodes.length} 个 DAG 节点
+          </div>
           {[
             { item: '有向无环图 (DAG) 拓扑检测', detail: '未检测到环形依赖或孤立节点', status: '通过' },
             { item: '凭据与变量引用校验', detail: '全部 {{ target.ip }} 变量均可解析', status: '通过' },
             { item: '生产发布人工审批门禁', detail: '已配置授权人（王晨 / 张伟）', status: '通过' },
-            { item: '超时与失败熔断策略', detail: `当前策略：${failPolicy === 'stop' ? '失败阻断后续' : '记录告警继续'}`, status: '合规' },
+            {
+              item: '超时与失败熔断策略',
+              detail: `当前策略：${failPolicy === 'stop' ? '失败阻断后续' : '记录告警继续'}`,
+              status: '合规',
+            },
           ].map((chk) => (
             <div
               key={chk.item}
-              className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] flex items-center justify-between gap-3"
+              className="p-3 rounded-[var(--radius-lg)] border border-[var(--panel-border)] bg-[var(--panel-muted)] flex items-center justify-between gap-3"
             >
               <div>
-                <strong className="block text-[13px] text-[var(--text-primary)]">{chk.item}</strong>
-                <small className="text-[12px] text-[var(--text-secondary)]">{chk.detail}</small>
+                <span className="block font-medium text-body-sm text-[var(--text-primary)]">
+                  {chk.item}
+                </span>
+                <span className="block text-caption text-[var(--text-secondary)]">{chk.detail}</span>
               </div>
               <StatusBadge tone="ok">{chk.status}</StatusBadge>
             </div>
           ))}
         </div>
-      </LegacyAppModal>
+      </AppModal>
 
       <ResourceFormModal
         visible={publishModalOpen}
@@ -944,8 +1022,20 @@ const TemplateDagCanvas: React.FC<{
         submitLabel="确认发布"
         fields={[
           { name: 'version', label: '发布版本号', required: true, defaultValue: 'v4' },
-          { name: 'scope', label: '可用范围', type: 'select', options: ['订单中心（全部环境）', '仅生产环境', '全平台共享模板'], required: true },
-          { name: 'changelog', label: '版本变更说明', type: 'textarea', defaultValue: '新增连续 3 次健康检查与审批熔断策略', required: true },
+          {
+            name: 'scope',
+            label: '可用范围',
+            type: 'select',
+            options: ['订单中心（全部环境）', '仅生产环境', '全平台共享模板'],
+            required: true,
+          },
+          {
+            name: 'changelog',
+            label: '版本变更说明',
+            type: 'textarea',
+            defaultValue: '新增连续 3 次健康检查与审批熔断策略',
+            required: true,
+          },
         ]}
         onCancel={() => setPublishModalOpen(false)}
         onSubmit={(vals) => {
@@ -961,8 +1051,19 @@ const TemplateDagCanvas: React.FC<{
         submitLabel="添加到画布"
         fields={[
           { name: 'title', label: '步骤名称', required: true, placeholder: '例如：灰度切流验证' },
-          { name: 'kind', label: '步骤类型', type: 'select', options: ['Shell 脚本', '配置渲染', '健康检查', '人工审批'], required: true },
-          { name: 'target', label: '执行命令 / 目标地址', required: true, defaultValue: 'curl -fsS http://{{ target.ip }}:8080/metrics' },
+          {
+            name: 'kind',
+            label: '步骤类型',
+            type: 'select',
+            options: ['Shell 脚本', '配置渲染', '健康检查', '人工审批'],
+            required: true,
+          },
+          {
+            name: 'target',
+            label: '执行命令 / 目标地址',
+            required: true,
+            defaultValue: 'curl -fsS http://{{ target.ip }}:8080/metrics',
+          },
           { name: 'timeout', label: '超时时间', defaultValue: '30 秒', required: true },
         ]}
         onCancel={() => setAddComponentOpen(false)}
@@ -986,7 +1087,7 @@ const TemplateDagCanvas: React.FC<{
           onToast(`已添加步骤「${newNode.title}」`, '可在右侧配置面板进一步调整条件与失败策略');
         }}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 

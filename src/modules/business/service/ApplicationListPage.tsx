@@ -1,21 +1,34 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  Boxes,
-  Edit3,
-  GitBranch,
-  Layers,
-  Package,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+  Button,
+  Dropdown,
+  Menu,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconApps,
+  IconBranch,
+  IconDashboard,
+  IconDelete,
+  IconEdit,
+  IconMindMapping,
+  IconMore,
+  IconSend,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
 } from '../../../components';
 import type { Tone, View } from '../../../core/router/types';
 import {
@@ -105,6 +118,10 @@ const INITIAL_APPS: BusinessAppRecord[] = [
   },
 ];
 
+const DOMAIN_OPTIONS = ['全部业务域', '订单中心', '商品中心', '会员中心'];
+const SELECTED_ROW_CLASS =
+  '[&>td]:bg-[color-mix(in_srgb,var(--brand-primary)_10%,var(--panel-bg-solid))]!';
+
 const ApplicationListPage: React.FC<{
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
@@ -155,9 +172,123 @@ const ApplicationListPage: React.FC<{
   }, [apps, serviceInstances]);
 
   const activeInstances = active ? instancesByApp[active.name] ?? [] : [];
+  const activeRefs = active ? appInfraRefs.filter((r) => r.appName === active.name) : [];
+
+  const openObservability = (app: BusinessAppRecord) => {
+    setObservabilityFocus((prev) => ({
+      ...prev,
+      mode: 'service',
+      domain: app.domain,
+      serviceName: app.primaryService,
+    }));
+    onView('observability');
+  };
+
+  const columns: ColumnProps<BusinessAppRecord>[] = [
+    {
+      title: '应用名称 / 编码',
+      dataIndex: 'name',
+      width: TABLE_COLUMN_WIDTH.lg,
+      render: (_: unknown, app) => (
+        <div className="min-w-0">
+          <div className="font-medium truncate">{app.name}</div>
+          <Tooltip content={`${app.code} · ${app.owner}`}>
+            <div className="text-caption text-[var(--text-tertiary)] truncate">
+              <span className="mono">{app.code}</span> · {app.owner}
+            </div>
+          </Tooltip>
+        </div>
+      ),
+    },
+    { title: '所属业务域', dataIndex: 'domain', width: TABLE_COLUMN_WIDTH.sm },
+    {
+      title: '重要性等级 / SLO',
+      dataIndex: 'tier',
+      width: TABLE_COLUMN_WIDTH.md,
+      render: (_: unknown, app) => (
+        <div>
+          <div className="whitespace-nowrap">{app.tier}</div>
+          <div className="text-caption text-[var(--text-tertiary)] tabular">SLO {app.sloTarget}</div>
+        </div>
+      ),
+    },
+    {
+      title: '微服务 / 运行实例',
+      dataIndex: 'services',
+      width: TABLE_COLUMN_WIDTH.md,
+      render: (_: unknown, app) => (
+        <span className="tabular whitespace-nowrap">
+          {app.services.length} 服务 ·{' '}
+          <span className="text-[var(--brand-primary)] font-medium">
+            {(instancesByApp[app.name] ?? []).length} 实例
+          </span>
+        </span>
+      ),
+    },
+    {
+      title: '生产版本',
+      dataIndex: 'prodVersion',
+      width: TABLE_COLUMN_WIDTH.code,
+      render: (v: string) => <span className="mono whitespace-nowrap">{v}</span>,
+    },
+    {
+      title: '健康状态',
+      dataIndex: 'status',
+      width: TABLE_COLUMN_WIDTH.lg,
+      render: (_: unknown, app) => <StatusBadge tone={app.tone}>{app.status}</StatusBadge>,
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      render: (_: unknown, app) => (
+        <div className="inline-flex items-center" onClick={(e) => e.stopPropagation()}>
+          <Space size={0}>
+            <Button type="text" size="mini" onClick={() => onView('instances')}>
+              实例
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconEdit />}
+              onClick={() => setEditAppTarget({ ...app })}
+            >
+              编辑
+            </Button>
+            <Dropdown
+              trigger="click"
+              position="br"
+              droplist={
+                <Menu
+                  onClickMenuItem={(key) => {
+                    if (key === 'observe') openObservability(app);
+                    if (key === 'delete') setDeleteAppTarget(app);
+                  }}
+                >
+                  <Menu.Item key="observe">
+                    <IconDashboard className="mr-1" />
+                    观测
+                  </Menu.Item>
+                  <Menu.Item key="delete" className="text-[var(--color-error)]">
+                    <IconDelete className="mr-1" />
+                    删除
+                  </Menu.Item>
+                </Menu>
+              }
+            >
+              <Button type="text" size="mini" icon={<IconMore />}>
+                更多
+              </Button>
+            </Dropdown>
+          </Space>
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="应用管理 / 应用列表（应用层抽象）"
         title="业务应用台账"
@@ -192,86 +323,82 @@ const ApplicationListPage: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           active ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title="应用架构与交付联动"
               extra={<StatusBadge tone={active.tone}>{active.tier}</StatusBadge>}
             >
-              <h3 className="text-[16px] font-bold mb-0.5">{active.name}</h3>
-              <p className="mono text-[12px] text-[var(--text-muted)] mt-0 mb-3">
-                {active.code}
-              </p>
+              <div className="mb-3">
+                <Typography.Text className="block text-body-lg font-semibold">
+                  {active.name}
+                </Typography.Text>
+                <span className="mono text-caption text-[var(--text-tertiary)]">{active.code}</span>
+              </div>
 
-              <dl className="kv-dl">
-                <dt>归属业务域</dt>
-                <dd>{active.domain}</dd>
-                <dt>责任团队</dt>
-                <dd>{active.owner}</dd>
-                <dt>SLO 目标</dt>
-                <dd className="mono">{active.sloTarget}</dd>
-                <dt>生产基线版本</dt>
-                <dd className="mono">{active.prodVersion}</dd>
-                <dt>代码仓库</dt>
-                <dd className="mono text-[12px] break-all">
-                  <GitBranch size={11} className="inline mr-1" />
+              <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-2 text-body-sm m-0 mb-3">
+                <dt className="text-[var(--text-tertiary)]">归属业务域</dt>
+                <dd className="m-0 min-w-0">{active.domain}</dd>
+                <dt className="text-[var(--text-tertiary)]">责任团队</dt>
+                <dd className="m-0 min-w-0">{active.owner}</dd>
+                <dt className="text-[var(--text-tertiary)]">SLO 目标</dt>
+                <dd className="m-0 tabular min-w-0">{active.sloTarget}</dd>
+                <dt className="text-[var(--text-tertiary)]">生产基线版本</dt>
+                <dd className="m-0 mono min-w-0">{active.prodVersion}</dd>
+                <dt className="text-[var(--text-tertiary)]">代码仓库</dt>
+                <dd className="m-0 mono text-caption break-all min-w-0">
+                  <IconBranch className="mr-1" />
                   {active.repo}
                 </dd>
               </dl>
 
-              <span className="section-micro-label">
+              <div className="text-caption text-[var(--text-secondary)] mb-2">
                 应用业务进程单元 ({active.services.length}) · 实例 ({activeInstances.length})
-              </span>
-              <div className="flex flex-wrap gap-1.5 mb-2.5">
+              </div>
+              <div className="flex flex-wrap gap-1.5 mb-3">
                 {active.services.map((svc) => (
-                  <button
-                    key={svc}
-                    type="button"
-                    className="btn btn-sm mono"
-                    onClick={() => onView('instances')}
-                  >
+                  <Button key={svc} size="mini" className="mono" onClick={() => onView('instances')}>
                     {svc}
-                  </button>
+                  </Button>
                 ))}
               </div>
 
-              <span className="section-micro-label">
-                引用的独立数据库与中间件 ({appInfraRefs.filter((r) => r.appName === active.name).length})
-              </span>
+              <div className="text-caption text-[var(--text-secondary)] mb-2">
+                引用的独立数据库与中间件 ({activeRefs.length})
+              </div>
               <div className="flex flex-col gap-1.5 mb-3">
-                {appInfraRefs.filter((r) => r.appName === active.name).length === 0 ? (
-                  <div className="p-2 rounded border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
+                {activeRefs.length === 0 ? (
+                  <div className="p-2 rounded-[var(--radius-md)] border border-dashed border-[var(--panel-border)] text-caption text-[var(--text-tertiary)]">
                     暂未关联独立基础组件，可在「组件与实例」按需挂载引用。
                   </div>
                 ) : (
-                  appInfraRefs
-                    .filter((r) => r.appName === active.name)
-                    .map((ref) => (
-                      <button
-                        key={ref.id}
-                        type="button"
-                        onClick={() => onView(ref.targetView)}
-                        className="px-2.5 py-1.5 rounded border border-[var(--border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--primary)] flex items-center justify-between text-left text-[12px] transition-colors"
-                      >
-                        <div className="min-w-0">
-                          <span className="badge badge-neutral mr-1.5">{ref.category}</span>
-                          <strong className="mono text-[var(--text-primary)]">
-                            {ref.targetName}
-                          </strong>
-                        </div>
-                        <span className="mono text-[11px] text-[var(--primary)] shrink-0">
-                          独立控制台 ›
-                        </span>
-                      </button>
-                    ))
+                  activeRefs.map((ref) => (
+                    <Button
+                      key={ref.id}
+                      long
+                      onClick={() => onView(ref.targetView)}
+                      className="flex! items-center justify-between text-left"
+                    >
+                      <span className="min-w-0 truncate">
+                        <Tag size="small" className="mr-1.5">
+                          {ref.category}
+                        </Tag>
+                        <span className="mono">{ref.targetName}</span>
+                      </span>
+                      <span className="text-caption text-[var(--brand-primary)] shrink-0">
+                        独立控制台 ›
+                      </span>
+                    </Button>
+                  ))
                 )}
               </div>
 
               <div className="flex flex-col gap-2 mt-2">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
+                <Button
+                  type="primary"
+                  long
+                  icon={<IconSend />}
                   onClick={() => {
                     const domainIps = hosts
                       .filter((h) => h.domain === active.domain)
@@ -280,12 +407,11 @@ const ApplicationListPage: React.FC<{
                     onView('components');
                   }}
                 >
-                  <Package size={14} />
-                  <span>向该应用所属主机部署制品/组件</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-wide"
+                  向该应用所属主机部署制品/组件
+                </Button>
+                <Button
+                  long
+                  icon={<IconDashboard />}
                   onClick={() => {
                     const firstHost = hosts.find((h) => h.domain === active.domain);
                     setObservabilityFocus({
@@ -297,149 +423,50 @@ const ApplicationListPage: React.FC<{
                     onView('observability');
                   }}
                 >
-                  <Activity size={14} />
-                  <span>打开应用可观测黄金指标 (RED)</span>
-                </button>
+                  打开应用可观测黄金指标 (RED)
+                </Button>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => onView('instances')}
-                  >
-                    <Boxes size={13} />
-                    <span>实例列表</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => onView('topology')}
-                  >
-                    <Layers size={13} />
-                    <span>调用拓扑</span>
-                  </button>
+                  <Button size="small" icon={<IconApps />} onClick={() => onView('instances')}>
+                    实例列表
+                  </Button>
+                  <Button size="small" icon={<IconMindMapping />} onClick={() => onView('topology')}>
+                    调用拓扑
+                  </Button>
                 </div>
               </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder="搜索应用名称、应用编码或负责研发团队"
-            filterOptions={['全部业务域', '订单中心', '商品中心', '会员中心']}
-            filterValue={domainFilter}
-            onFilterChange={setDomainFilter}
-            onReset={() => {
-              setQuery('');
-              setDomainFilter('全部业务域');
-            }}
-          />
+        <SearchToolbar
+          keyword={query}
+          keywordPlaceholder="搜索应用名称、应用编码或负责研发团队"
+          onKeywordChange={setQuery}
+          inlineFilters={
+            <Select
+              className="w-36"
+              value={domainFilter}
+              onChange={setDomainFilter}
+              options={DOMAIN_OPTIONS}
+            />
+          }
+          hasActiveFilters={Boolean(query) || domainFilter !== '全部业务域'}
+          onClearAll={() => {
+            setQuery('');
+            setDomainFilter('全部业务域');
+          }}
+        />
 
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>应用名称 / 编码</th>
-                <th>所属业务域</th>
-                <th>重要性等级 / SLO</th>
-                <th>微服务 / 运行实例</th>
-                <th>生产版本</th>
-                <th>健康状态</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((app) => {
-                const instCount = (instancesByApp[app.name] ?? []).length;
-                return (
-                  <tr
-                    key={app.id}
-                    className={active?.id === app.id ? 'selected' : ''}
-                    onClick={() => setSelectedId(app.id)}
-                  >
-                    <td>
-                      <strong className="block text-[13px]">{app.name}</strong>
-                      <small className="mono text-[12px] text-[var(--text-muted)]">
-                        {app.code} · {app.owner}
-                      </small>
-                    </td>
-                    <td>{app.domain}</td>
-                    <td>
-                      <span className="block text-[13px] font-medium">{app.tier}</span>
-                      <small className="mono text-[12px] text-[var(--text-muted)]">
-                        SLO {app.sloTarget}
-                      </small>
-                    </td>
-                    <td className="tabular">
-                      {app.services.length} 服务 ·{' '}
-                      <span className="text-[var(--primary)] font-semibold">
-                        {instCount} 实例
-                      </span>
-                    </td>
-                    <td className="mono">{app.prodVersion}</td>
-                    <td>
-                      <StatusBadge tone={app.tone}>{app.status}</StatusBadge>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onView('instances');
-                          }}
-                        >
-                          实例
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditAppTarget({ ...app });
-                          }}
-                        >
-                          <Edit3 size={12} />
-                          <span>编辑</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setObservabilityFocus((prev) => ({
-                              ...prev,
-                              mode: 'service',
-                              domain: app.domain,
-                              serviceName: app.primaryService,
-                            }));
-                            onView('observability');
-                          }}
-                        >
-                          观测
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteAppTarget(app);
-                          }}
-                        >
-                          <Trash2 size={12} />
-                          <span>删除</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </LegacyAppTable>
-        </section>
-      </LegacyPageSplitLayout>
+        <AppTable<BusinessAppRecord>
+          rowKey="id"
+          columns={columns}
+          data={filtered}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          rowClassName={(app) => (active?.id === app.id ? SELECTED_ROW_CLASS : '')}
+          onRow={(app) => ({ onClick: () => setSelectedId(app.id) })}
+        />
+      </PageSplitLayout>
 
       <ResourceFormModal
         visible={createOpen}
@@ -537,20 +564,17 @@ const ApplicationListPage: React.FC<{
         }}
       />
 
-      <LegacyAppModal
+      <AppModal
         visible={deleteAppTarget !== null}
         size="sm"
         title="确认删除业务应用"
-        subtitle={deleteAppTarget ? `即将删除应用「${deleteAppTarget.name} (${deleteAppTarget.code})」` : ''}
         onCancel={() => setDeleteAppTarget(null)}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setDeleteAppTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
+            <Button onClick={() => setDeleteAppTarget(null)}>取消</Button>
+            <Button
+              type="primary"
+              status="danger"
               onClick={() => {
                 if (!deleteAppTarget) return;
                 setApps((prev) => prev.filter((item) => item.id !== deleteAppTarget.id));
@@ -559,15 +583,20 @@ const ApplicationListPage: React.FC<{
               }}
             >
               确认删除
-            </button>
+            </Button>
           </>
         }
       >
-        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+        {deleteAppTarget ? (
+          <p className="text-[var(--text-primary)] mt-0 mb-2">
+            即将删除应用「{deleteAppTarget.name} ({deleteAppTarget.code})」
+          </p>
+        ) : null}
+        <p className="text-[var(--text-secondary)] m-0">
           删除上层应用仅解除应用台账与依赖引用关系，不会影响已独立纳管的数据库、Redis 或 MQ 实例。
         </p>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+      </AppModal>
+    </PageContainer>
   );
 };
 

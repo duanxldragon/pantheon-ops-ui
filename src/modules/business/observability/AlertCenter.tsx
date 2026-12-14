@@ -1,22 +1,37 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Bell,
-  BellOff,
-  Download,
-  Edit3,
-  Play,
-  Plus,
-  Send,
-  ShieldAlert,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+  Button,
+  Card,
+  Dropdown,
+  Form,
+  Input,
+  Menu,
+  Radio,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacySideRailPanel,
+  IconDelete,
+  IconDown,
+  IconDownload,
+  IconEdit,
+  IconNotification,
+  IconNotificationClose,
+  IconPlayArrow,
+  IconPlus,
+  IconSend,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SideRailPanel,
 } from '../../../components';
 import type { Tone, View } from '../../../core/router/types';
 import {
@@ -203,7 +218,6 @@ const AlertCenter: React.FC<{
   const [ackAssignee, setAckAssignee] = useState('Administrator');
   const [ackNote, setAckNote] = useState('已介入排查连接池与最近发布变更，准备评估回滚。');
 
-  // Combine base alerts with live CMDB abnormal host alerts!
   const alerts = useMemo(() => {
     const cmdbHostAlerts: AlertItem[] = hosts
       .filter((h) => h.status === '异常')
@@ -222,7 +236,6 @@ const AlertCenter: React.FC<{
     );
   }, [hosts, baseAlerts, dismissedAlertNames]);
 
-  // Combine manual silences with CMDB hosts currently in '维护中' status!
   const allSilences = useMemo(() => {
     const cmdbMaintSilences: SilenceWindowRecord[] = hosts
       .filter((h) => h.status === '维护中')
@@ -241,7 +254,7 @@ const AlertCenter: React.FC<{
   const visibleAlerts = alerts.filter((a) => (onlyUnacked ? !ackedAlerts[a.name] : true));
   const activeAlert =
     visibleAlerts.find((a) => a.name === selectedAlert) ?? visibleAlerts[0] ?? alerts[0];
-  const isAcked = activeAlert ? !!ackedAlerts[activeAlert.name] : false;
+  const isAcked = activeAlert ? Boolean(ackedAlerts[activeAlert.name]) : false;
 
   const alertColumns = ['告警事件', '对象与持续时间', '等级', '状态'];
 
@@ -253,9 +266,7 @@ const AlertCenter: React.FC<{
   };
 
   const toggleRuleEnabled = (id: string) => {
-    setRules((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r)),
-    );
+    setRules((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r)));
     const target = rules.find((r) => r.id === id);
     if (target) {
       onToast(
@@ -265,6 +276,407 @@ const AlertCenter: React.FC<{
     }
   };
 
+  const eventColumns: ColumnProps<AlertItem>[] = [
+    {
+      title: '告警事件',
+      dataIndex: 'name',
+      width: 240,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate font-medium text-[var(--text-primary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '对象与持续时间',
+      dataIndex: 'meta',
+      width: 240,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate text-body-sm text-[var(--text-secondary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '等级',
+      dataIndex: 'state',
+      width: 100,
+      render: (_: unknown, row: AlertItem) => (
+        <StatusBadge tone={row.tone}>{row.state}</StatusBadge>
+      ),
+    },
+    {
+      title: '处置状态',
+      dataIndex: 'tone',
+      width: 112,
+      render: (_: unknown, row: AlertItem) => {
+        const ack = Boolean(ackedAlerts[row.name]);
+        return (
+          <StatusBadge tone={ack ? 'run' : 'warn'}>{ack ? '处理中' : '待确认'}</StatusBadge>
+        );
+      },
+    },
+    {
+      title: '操作',
+      width: 196,
+      fixed: 'right',
+      render: (_: unknown, row: AlertItem) => {
+        const ack = Boolean(ackedAlerts[row.name]);
+        return (
+          <div
+            className="whitespace-nowrap"
+            onClick={(e) => e.stopPropagation()}
+            role="presentation"
+          >
+            <Space size={4}>
+              <Button
+                type="text"
+                size="mini"
+                disabled={ack}
+                onClick={() => setAckTarget(row)}
+              >
+                {ack ? '已确认' : '认领'}
+              </Button>
+              <Button
+                type="text"
+                size="mini"
+                onClick={() => onView('observability')}
+              >
+                诊断
+              </Button>
+              <Dropdown
+                trigger="click"
+                position="br"
+                droplist={
+                  <Menu>
+                    <Menu.Item key="silence" onClick={() => setSilenceModalOpen(true)}>
+                      <Space size={6}>
+                        <IconNotificationClose />
+                        <span>静默屏蔽</span>
+                      </Space>
+                    </Menu.Item>
+                    <Menu.Item
+                      key="dismiss"
+                      onClick={() => {
+                        setDismissedAlertNames((prev) => [...prev, row.name]);
+                        onToast('已归档移除告警事件', row.name);
+                      }}
+                    >
+                      <Space size={6} style={{ color: 'var(--color-error)' }}>
+                        <IconDelete />
+                        <span>删除</span>
+                      </Space>
+                    </Menu.Item>
+                  </Menu>
+                }
+              >
+                <Button type="text" size="mini">
+                  更多 <IconDown />
+                </Button>
+              </Dropdown>
+            </Space>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const ruleColumns: ColumnProps<AlertRuleRecord>[] = [
+    {
+      title: '规则名称 / ID',
+      dataIndex: 'name',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, rule: AlertRuleRecord) => (
+        <div className="min-w-0">
+          <Tooltip content={rule.name}>
+            <span className="block truncate font-medium text-[var(--text-primary)]">
+              {rule.name}
+            </span>
+          </Tooltip>
+          <span className="block truncate mono text-caption text-[var(--text-tertiary)]">
+            {rule.id}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: '数据源类型',
+      dataIndex: 'category',
+      width: 148,
+      render: (val: string) => (
+        <Tag size="small" color="gray">
+          {val}
+        </Tag>
+      ),
+    },
+    {
+      title: '评估表达式与持续阈值',
+      dataIndex: 'expr',
+      width: 320,
+      ellipsis: true,
+      render: (_: unknown, rule: AlertRuleRecord) => (
+        <div className="min-w-0">
+          <Tooltip content={rule.expr}>
+            <code className="block truncate mono text-caption text-[var(--text-primary)]">
+              {rule.expr}
+            </code>
+          </Tooltip>
+          <span className="block truncate text-caption text-[var(--text-tertiary)]">
+            持续满足 for: {rule.forDuration} 触发
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: '级别',
+      dataIndex: 'severity',
+      width: 100,
+      render: (sev: AlertRuleRecord['severity']) => (
+        <StatusBadge tone={sev === '严重' ? 'danger' : 'warn'}>{sev}</StatusBadge>
+      ),
+    },
+    {
+      title: '分派通知渠道',
+      dataIndex: 'channel',
+      width: 200,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate text-body-sm text-[var(--text-primary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'enabled',
+      width: 112,
+      render: (enabled: boolean) => (
+        <StatusBadge tone={enabled ? 'ok' : 'warn'}>
+          {enabled ? '评估中' : '已停用'}
+        </StatusBadge>
+      ),
+    },
+    {
+      title: '操作',
+      width: 204,
+      fixed: 'right',
+      render: (_: unknown, rule: AlertRuleRecord) => (
+        <Space size={4} className="whitespace-nowrap">
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconEdit />}
+            onClick={() => setEditRuleTarget({ ...rule })}
+          >
+            编辑
+          </Button>
+          <Button type="text" size="mini" onClick={() => toggleRuleEnabled(rule.id)}>
+            {rule.enabled ? '停用' : '启用'}
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            icon={<IconDelete />}
+            onClick={() => {
+              setRules((prev) => prev.filter((item) => item.id !== rule.id));
+              onToast('已删除告警规则', `${rule.id} · ${rule.name}`);
+            }}
+          >
+            删除
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
+  const silenceColumns: ColumnProps<SilenceWindowRecord>[] = [
+    {
+      title: '静默对象 / 标签匹配',
+      dataIndex: 'scope',
+      width: 260,
+      ellipsis: true,
+      render: (_: unknown, s: SilenceWindowRecord) => (
+        <div className="min-w-0">
+          <Tooltip content={s.scope}>
+            <span className="block truncate font-medium text-[var(--text-primary)]">{s.scope}</span>
+          </Tooltip>
+          <Tooltip content={s.matcher}>
+            <span className="block truncate mono text-caption text-[var(--text-tertiary)]">
+              {s.matcher}
+            </span>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '生效窗口',
+      dataIndex: 'window',
+      width: 196,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate text-body-sm text-[var(--text-primary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '来源',
+      dataIndex: 'source',
+      width: 184,
+      render: (source: SilenceWindowRecord['source']) => (
+        <StatusBadge tone={source === 'CMDB 维护态自动联动' ? 'run' : 'warn'}>
+          {source}
+        </StatusBadge>
+      ),
+    },
+    {
+      title: '原因',
+      dataIndex: 'reason',
+      width: 280,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate text-caption text-[var(--text-secondary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '操作',
+      width: 176,
+      fixed: 'right',
+      render: (_: unknown, s: SilenceWindowRecord) =>
+        s.source === '手动变更静默' ? (
+          <Space size={4} className="whitespace-nowrap">
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconEdit />}
+              onClick={() => setEditSilenceTarget({ ...s })}
+            >
+              编辑
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              icon={<IconDelete />}
+              onClick={() => {
+                setManualSilences((prev) => prev.filter((item) => item.id !== s.id));
+                onToast('已解除并删除静默窗口', s.scope);
+              }}
+            >
+              删除
+            </Button>
+          </Space>
+        ) : (
+          <Button type="text" size="mini" onClick={() => onView('cmdb')}>
+            前往主机退出维护
+          </Button>
+        ),
+    },
+  ];
+
+  const channelColumns: ColumnProps<NotifyChannelRecord>[] = [
+    {
+      title: '渠道名称',
+      dataIndex: 'name',
+      width: 190,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate font-medium text-[var(--text-primary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '渠道类型',
+      dataIndex: 'kind',
+      width: 160,
+      render: (val: string) => <StatusBadge tone="ok">{val}</StatusBadge>,
+    },
+    {
+      title: '脱敏 Webhook 端点',
+      dataIndex: 'maskedEndpoint',
+      width: 320,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate mono text-caption text-[var(--text-secondary)]">
+            {val}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '订阅等级',
+      dataIndex: 'subscribedSeverity',
+      width: 148,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate text-body-sm text-[var(--text-primary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '最近投递状态',
+      dataIndex: 'lastSent',
+      width: 180,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate text-caption text-[var(--text-secondary)]">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '操作',
+      width: 228,
+      fixed: 'right',
+      render: (_: unknown, ch: NotifyChannelRecord) => (
+        <Space size={4} className="whitespace-nowrap">
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconSend />}
+            onClick={() =>
+              onToast(
+                `测试告警已送达「${ch.name}」`,
+                `${ch.kind} 返回 HTTP 200 OK（Webhook 密钥未回显）`,
+              )
+            }
+          >
+            测试发送
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconEdit />}
+            onClick={() => setEditChannelTarget({ ...ch })}
+          >
+            编辑
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            icon={<IconDelete />}
+            onClick={() => {
+              setChannels((prev) => prev.filter((item) => item.id !== ch.id));
+              onToast('已删除告警通知渠道', ch.name);
+            }}
+          >
+            删除
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
   const headerMeta =
     tab === 'rules'
       ? {
@@ -272,14 +684,13 @@ const AlertCenter: React.FC<{
           title: '告警规则治理',
           desc: '维护 PromQL 指标、主机探针、Kubernetes 事件与 LogQL 日志告警评估规则及热启停状态',
           btn: (
-            <button
-              type="button"
-              className="btn btn-primary"
+            <Button
+              type="primary"
+              icon={<IconPlus />}
               onClick={() => setRuleModalOpen(true)}
             >
-              <Plus size={14} />
-              <span>新建告警规则</span>
-            </button>
+              新建告警规则
+            </Button>
           ),
         }
       : tab === 'silences'
@@ -288,14 +699,13 @@ const AlertCenter: React.FC<{
             title: '维护窗口告警静默',
             desc: '管理计划内变更静默屏蔽规则；CMDB 切换维护态的主机自动同步抑制非致命告警',
             btn: (
-              <button
-                type="button"
-                className="btn btn-primary"
+              <Button
+                type="primary"
+                icon={<IconNotificationClose />}
                 onClick={() => setSilenceModalOpen(true)}
               >
-                <BellOff size={14} />
-                <span>新增静默窗口</span>
-              </button>
+                新增静默窗口
+              </Button>
             ),
           }
         : tab === 'channels'
@@ -304,14 +714,13 @@ const AlertCenter: React.FC<{
               title: '告警通知分派渠道',
               desc: '管理飞书、钉钉、企业微信 Webhook 与值班电话通知渠道；机器人 Token 全程只写脱敏保护',
               btn: (
-                <button
-                  type="button"
-                  className="btn btn-primary"
+                <Button
+                  type="primary"
+                  icon={<IconNotification />}
                   onClick={() => setChannelModalOpen(true)}
                 >
-                  <Bell size={14} />
-                  <span>接入通知渠道</span>
-                </button>
+                  接入通知渠道
+                </Button>
               ),
             }
           : {
@@ -319,24 +728,22 @@ const AlertCenter: React.FC<{
               title: '活跃与历史告警事件',
               desc: '实时汇聚主机、数据库、中间件、应用与多集群触发的活跃告警，支持一键认领与根因联动止损',
               btn: (
-                <button
-                  type="button"
-                  className="btn"
+                <Button
+                  icon={<IconNotificationClose />}
                   onClick={() => onView('alertSilences')}
                 >
-                  <BellOff size={14} />
-                  <span>配置维护静默</span>
-                </button>
+                  配置维护静默
+                </Button>
               ),
             };
 
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={headerMeta.eyebrow}
         title={headerMeta.title}
         description={headerMeta.desc}
-        extra={<div className="head-buttons">{headerMeta.btn}</div>}
+        extra={<Space size={8}>{headerMeta.btn}</Space>}
       />
 
       <MetricCardGrid
@@ -364,429 +771,221 @@ const AlertCenter: React.FC<{
         ]}
       />
 
-      {tab === 'events' && activeAlert && (
-        <LegacyPageSplitLayout
-          rightRail={
-            <LegacySideRailPanel
-              title="事件影响与联动止损"
-              extra={
-                <StatusBadge tone={isAcked ? 'run' : activeAlert.tone}>
-                  {isAcked ? '处理中' : activeAlert.state}
-                </StatusBadge>
-              }
-            >
-              <h3 className="text-[16px] font-bold mb-2">{activeAlert.name}</h3>
-              <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed mb-4">
-                {activeAlert.desc}
-              </p>
+      {tab === 'events' && (
+        <PageSplitLayout
+          rail={
+            activeAlert ? (
+              <SideRailPanel
+                title="事件影响与联动止损"
+                extra={
+                  <StatusBadge tone={isAcked ? 'run' : activeAlert.tone}>
+                    {isAcked ? '处理中' : activeAlert.state}
+                  </StatusBadge>
+                }
+              >
+                <h3 className="text-body-lg font-semibold text-[var(--text-primary)] m-0 mb-2">
+                  {activeAlert.name}
+                </h3>
+                <p className="text-body-sm text-[var(--text-secondary)] leading-relaxed m-0 mb-4">
+                  {activeAlert.desc}
+                </p>
 
-              <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] mb-4 text-center tabular">
-                <div>
-                  <strong className="block text-[15px] text-[var(--danger)]">3</strong>
-                  <small className="text-[11px] text-[var(--text-muted)]">受影响实例</small>
+                <div className="grid grid-cols-3 gap-2 p-3 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] mb-4 text-center tabular">
+                  <div>
+                    <span
+                      className="block text-body font-semibold"
+                      style={{ color: 'var(--color-error)' }}
+                    >
+                      3
+                    </span>
+                    <span className="block text-caption text-[var(--text-secondary)]">
+                      受影响实例
+                    </span>
+                  </div>
+                  <div>
+                    <span
+                      className="block text-body font-semibold"
+                      style={{ color: 'var(--color-error)' }}
+                    >
+                      18.4%
+                    </span>
+                    <span className="block text-caption text-[var(--text-secondary)]">
+                      错误请求
+                    </span>
+                  </div>
+                  <div>
+                    <span
+                      className="block text-body font-semibold"
+                      style={{ color: 'var(--color-error)' }}
+                    >
+                      2.8s
+                    </span>
+                    <span className="block text-caption text-[var(--text-secondary)]">
+                      P95 延迟
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <strong className="block text-[15px] text-[var(--danger)]">18.4%</strong>
-                  <small className="text-[11px] text-[var(--text-muted)]">错误请求</small>
-                </div>
-                <div>
-                  <strong className="block text-[15px] text-[var(--danger)]">2.8s</strong>
-                  <small className="text-[11px] text-[var(--text-muted)]">P95 延迟</small>
-                </div>
-              </div>
 
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
-                  disabled={isAcked}
-                  onClick={() => setAckTarget(activeAlert)}
-                >
-                  {isAcked ? '已在处置跟进中' : '确认认领并开始处置'}
-                </button>
-                {activeAlert.targetIp && (
-                  <button
-                    type="button"
-                    className="btn btn-wide"
-                    onClick={() => {
-                      setWorkflowTargetIps([activeAlert.targetIp!]);
-                      onView('adhoc');
-                    }}
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="primary"
+                    long
+                    disabled={isAcked}
+                    onClick={() => setAckTarget(activeAlert)}
                   >
-                    <Play size={14} />
-                    <span>带入故障主机跑快速诊断脚本</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-wide"
-                  onClick={() => onView('observability')}
-                >
-                  打开指标/日志/链路联合诊断
-                </button>
-              </div>
-            </LegacySideRailPanel>
+                    {isAcked ? '已在处置跟进中' : '确认认领并开始处置'}
+                  </Button>
+                  {activeAlert.targetIp && (
+                    <Button
+                      long
+                      icon={<IconPlayArrow />}
+                      onClick={() => {
+                        setWorkflowTargetIps([activeAlert.targetIp!]);
+                        onView('adhoc');
+                      }}
+                    >
+                      带入故障主机跑快速诊断脚本
+                    </Button>
+                  )}
+                  <Button long onClick={() => onView('observability')}>
+                    打开指标/日志/链路联合诊断
+                  </Button>
+                </div>
+              </SideRailPanel>
+            ) : undefined
           }
         >
-          <section className="col-main">
-            <div className="card-head">
-              <div className="card-head-title">
-                <strong>实时触发告警队列</strong>
-                <small>共 {visibleAlerts.length} 条触发事件（自动同步 CMDB 异常节点）</small>
+          <Card
+            className="page-panel"
+            title={
+              <div>
+                <span className="block font-medium text-[var(--text-primary)]">
+                  实时触发告警队列
+                </span>
+                <span className="block text-caption font-normal text-[var(--text-secondary)]">
+                  共 {visibleAlerts.length} 条触发事件（自动同步 CMDB 异常节点）
+                </span>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
-                  <Upload size={13} />
-                  <span>导入规则</span>
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-                  <Download size={13} />
-                  <span>导出告警</span>
-                </button>
-                <button
+            }
+            extra={
+              <Space size={8} wrap>
+                <Button size="small" icon={<IconUpload />} onClick={() => setImportOpen(true)}>
+                  导入规则
+                </Button>
+                <Button size="small" icon={<IconDownload />} onClick={() => setExportOpen(true)}>
+                  导出告警
+                </Button>
+                <Radio.Group
                   type="button"
-                  className={`btn btn-sm ${onlyUnacked ? 'btn-primary' : ''}`}
-                  onClick={() => setOnlyUnacked((v) => !v)}
-                >
-                  {onlyUnacked ? '显示全部' : '仅看未确认'}
-                </button>
-              </div>
-            </div>
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>告警事件</th>
-                  <th>对象与持续时间</th>
-                  <th>等级</th>
-                  <th>处置状态</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleAlerts.map((a) => {
-                  const ack = !!ackedAlerts[a.name];
-                  return (
-                    <tr
-                      key={a.name}
-                      onClick={() => setSelectedAlert(a.name)}
-                      className={`cursor-pointer ${
-                        activeAlert.name === a.name ? 'selected' : ''
-                      }`}
-                    >
-                      <td>
-                        <strong>{a.name}</strong>
-                      </td>
-                      <td className="text-[13px] text-[var(--text-secondary)]">{a.meta}</td>
-                      <td>
-                        <StatusBadge tone={a.tone}>{a.state}</StatusBadge>
-                      </td>
-                      <td>
-                        <StatusBadge tone={ack ? 'run' : 'warn'}>
-                          {ack ? '处理中' : '待确认'}
-                        </StatusBadge>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <div className="table-actions">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            disabled={ack}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setAckTarget(a);
-                            }}
-                          >
-                            {ack ? '已确认' : '认领'}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onView('observability');
-                            }}
-                          >
-                            诊断
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSilenceModalOpen(true);
-                            }}
-                          >
-                            静默
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-[var(--danger)]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDismissedAlertNames((prev) => [...prev, a.name]);
-                              onToast('已归档移除告警事件', a.name);
-                            }}
-                          >
-                            <Trash2 size={12} />
-                            <span>删除</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </LegacyAppTable>
-          </section>
-        </LegacyPageSplitLayout>
+                  size="small"
+                  value={onlyUnacked ? 'unacked' : 'all'}
+                  onChange={(val) => setOnlyUnacked(val === 'unacked')}
+                  options={[
+                    { label: '显示全部', value: 'all' },
+                    { label: '仅看未确认', value: 'unacked' },
+                  ]}
+                />
+              </Space>
+            }
+          >
+            <AppTable<AlertItem>
+              rowKey="name"
+              columns={eventColumns}
+              data={visibleAlerts}
+              pagination={false}
+              scroll={{ x: 'max-content' }}
+              onRow={(a) => ({
+                onClick: () => setSelectedAlert(a.name),
+                className:
+                  activeAlert?.name === a.name
+                    ? 'cursor-pointer bg-[var(--brand-primary-muted)]'
+                    : 'cursor-pointer',
+              })}
+            />
+          </Card>
+        </PageSplitLayout>
       )}
 
       {tab === 'rules' && (
-        <section className="panel">
-          <div className="card-head">
-            <div className="card-head-title">
-              <strong>多源告警评估规则库</strong>
-              <small>支持 PromQL / CMDB 主机水位 / Kubernetes 事件 / LogQL 统一治理与热启停</small>
+        <Card
+          className="page-panel"
+          title={
+            <div>
+              <span className="block font-medium text-[var(--text-primary)]">
+                多源告警评估规则库
+              </span>
+              <span className="block text-caption font-normal text-[var(--text-secondary)]">
+                支持 PromQL / CMDB 主机水位 / Kubernetes 事件 / LogQL 统一治理与热启停
+              </span>
             </div>
-            <div className="flex items-center gap-2">
-              <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
-                <Upload size={13} />
-                <span>导入规则</span>
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-                <Download size={13} />
-                <span>导出规则</span>
-              </button>
-            </div>
-          </div>
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>规则名称 / ID</th>
-                <th>数据源类型</th>
-                <th>评估表达式与持续阈值</th>
-                <th>级别</th>
-                <th>分派通知渠道</th>
-                <th>状态</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rules.map((rule) => (
-                <tr key={rule.id}>
-                  <td>
-                    <strong className="block text-[13px]">{rule.name}</strong>
-                    <small className="mono text-[12px] text-[var(--text-muted)]">
-                      {rule.id}
-                    </small>
-                  </td>
-                  <td>{rule.category}</td>
-                  <td>
-                    <code className="block mono text-[12px] text-[var(--text-primary)] max-w-[360px] truncate">
-                      {rule.expr}
-                    </code>
-                    <small className="text-[11px] text-[var(--text-muted)]">
-                      持续满足 for: {rule.forDuration} 触发
-                    </small>
-                  </td>
-                  <td>
-                    <StatusBadge tone={rule.severity === '严重' ? 'danger' : 'warn'}>
-                      {rule.severity}
-                    </StatusBadge>
-                  </td>
-                  <td className="text-[13px]">{rule.channel}</td>
-                  <td>
-                    <StatusBadge tone={rule.enabled ? 'ok' : 'warn'}>
-                      {rule.enabled ? '评估中' : '已停用'}
-                    </StatusBadge>
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => setEditRuleTarget({ ...rule })}
-                      >
-                        <Edit3 size={12} />
-                        <span>编辑</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => toggleRuleEnabled(rule.id)}
-                      >
-                        {rule.enabled ? '停用' : '启用'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-[var(--danger)]"
-                        onClick={() => {
-                          setRules((prev) => prev.filter((item) => item.id !== rule.id));
-                          onToast('已删除告警规则', `${rule.id} · ${rule.name}`);
-                        }}
-                      >
-                        <Trash2 size={12} />
-                        <span>删除</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
-        </section>
+          }
+          extra={
+            <Space size={8}>
+              <Button size="small" icon={<IconUpload />} onClick={() => setImportOpen(true)}>
+                导入规则
+              </Button>
+              <Button size="small" icon={<IconDownload />} onClick={() => setExportOpen(true)}>
+                导出规则
+              </Button>
+            </Space>
+          }
+        >
+          <AppTable<AlertRuleRecord>
+            rowKey="id"
+            columns={ruleColumns}
+            data={rules}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+          />
+        </Card>
       )}
 
       {tab === 'silences' && (
-        <section className="panel">
-          <div className="card-head">
-            <div className="card-head-title">
-              <strong>维护窗口告警静默列表 (Alert Silences)</strong>
-              <small>CMDB 切换为「维护中」的主机自动在此生成抑制规则，避免变更期误报风暴</small>
+        <Card
+          className="page-panel"
+          title={
+            <div>
+              <span className="block font-medium text-[var(--text-primary)]">
+                维护窗口告警静默列表 (Alert Silences)
+              </span>
+              <span className="block text-caption font-normal text-[var(--text-secondary)]">
+                CMDB 切换为「维护中」的主机自动在此生成抑制规则，避免变更期误报风暴
+              </span>
             </div>
-          </div>
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>静默对象 / 标签匹配</th>
-                <th>生效窗口</th>
-                <th>来源</th>
-                <th>原因</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {allSilences.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <strong className="block text-[13px]">{s.scope}</strong>
-                    <small className="mono text-[12px] text-[var(--text-muted)]">
-                      {s.matcher}
-                    </small>
-                  </td>
-                  <td className="text-[13px]">{s.window}</td>
-                  <td>
-                    <StatusBadge
-                      tone={s.source === 'CMDB 维护态自动联动' ? 'run' : 'warn'}
-                    >
-                      {s.source}
-                    </StatusBadge>
-                  </td>
-                  <td className="text-[12px] text-[var(--text-secondary)]">{s.reason}</td>
-                  <td className="whitespace-nowrap">
-                    <div className="table-actions">
-                      {s.source === '手动变更静默' ? (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => setEditSilenceTarget({ ...s })}
-                          >
-                            <Edit3 size={12} />
-                            <span>编辑</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-[var(--danger)]"
-                            onClick={() => {
-                              setManualSilences((prev) => prev.filter((item) => item.id !== s.id));
-                              onToast('已解除并删除静默窗口', s.scope);
-                            }}
-                          >
-                            <Trash2 size={12} />
-                            <span>删除</span>
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => onView('cmdb')}
-                        >
-                          前往主机退出维护
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
-        </section>
+          }
+        >
+          <AppTable<SilenceWindowRecord>
+            rowKey="id"
+            columns={silenceColumns}
+            data={allSilences}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+          />
+        </Card>
       )}
 
       {tab === 'channels' && (
-        <section className="panel">
-          <div className="card-head">
-            <div className="card-head-title">
-              <strong>通知分派渠道列表（Webhook Token 已脱敏）</strong>
-              <small>支持按告警等级路由至飞书、钉钉、企微或值班电话，并支持一键连通性测试</small>
+        <Card
+          className="page-panel"
+          title={
+            <div>
+              <span className="block font-medium text-[var(--text-primary)]">
+                通知分派渠道列表（Webhook Token 已脱敏）
+              </span>
+              <span className="block text-caption font-normal text-[var(--text-secondary)]">
+                支持按告警等级路由至飞书、钉钉、企微或值班电话，并支持一键连通性测试
+              </span>
             </div>
-          </div>
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>渠道名称</th>
-                <th>渠道类型</th>
-                <th>脱敏 Webhook 端点</th>
-                <th>订阅等级</th>
-                <th>最近投递状态</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {channels.map((ch) => (
-                <tr key={ch.id}>
-                  <td className="font-semibold text-[13px]">{ch.name}</td>
-                  <td>
-                    <StatusBadge tone="ok">{ch.kind}</StatusBadge>
-                  </td>
-                  <td className="mono text-[12px] text-[var(--text-muted)]">
-                    {ch.maskedEndpoint}
-                  </td>
-                  <td className="text-[13px]">{ch.subscribedSeverity}</td>
-                  <td className="text-[12px] text-[var(--text-secondary)]">{ch.lastSent}</td>
-                  <td className="whitespace-nowrap">
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() =>
-                          onToast(
-                            `测试告警已送达「${ch.name}」`,
-                            `${ch.kind} 返回 HTTP 200 OK（Webhook 密钥未回显）`,
-                          )
-                        }
-                      >
-                        <Send size={12} />
-                        <span>测试发送</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => setEditChannelTarget({ ...ch })}
-                      >
-                        <Edit3 size={12} />
-                        <span>编辑</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-[var(--danger)]"
-                        onClick={() => {
-                          setChannels((prev) => prev.filter((item) => item.id !== ch.id));
-                          onToast('已删除告警通知渠道', ch.name);
-                        }}
-                      >
-                        <Trash2 size={12} />
-                        <span>删除</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
-        </section>
+          }
+        >
+          <AppTable<NotifyChannelRecord>
+            rowKey="id"
+            columns={channelColumns}
+            data={channels}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+          />
+        </Card>
       )}
 
       <ResourceFormModal
@@ -950,44 +1149,45 @@ const AlertCenter: React.FC<{
         }}
       />
 
-      <LegacyAppModal
-        visible={!!ackTarget}
+      <AppModal
+        visible={Boolean(ackTarget)}
         size="sm"
         title={`告警认领与处置 · ${ackTarget?.name ?? ''}`}
-        subtitle={ackTarget?.meta}
         onCancel={() => setAckTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setAckTarget(null)}>
-              取消
-            </button>
-            <button type="button" className="btn btn-primary" onClick={submitAck}>
-              <ShieldAlert size={14} />
-              <span>确认认领并开始处置</span>
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setAckTarget(null)}
+            onSubmit={submitAck}
+            submitText="确认认领并开始处置"
+          />
         }
       >
-        <div className="flex flex-col gap-3">
-          <label className="form-field m-0">
-            <span>指派处置负责人</span>
-            <select value={ackAssignee} onChange={(e) => setAckAssignee(e.target.value)}>
-              <option value="Administrator">Administrator（当前值班）</option>
-              <option value="王晨">王晨（订单研发负责人）</option>
-              <option value="李明">李明（支付平台负责人）</option>
-              <option value="张伟">张伟（SRE 应急响应）</option>
-            </select>
-          </label>
-          <label className="form-field m-0">
-            <span>处置跟进备注</span>
-            <textarea
+        {ackTarget ? (
+          <p className="text-caption text-[var(--text-secondary)] m-0 mb-3">{ackTarget.meta}</p>
+        ) : null}
+        <Form layout="vertical">
+          <Form.Item label="指派处置负责人">
+            <Select
+              value={ackAssignee}
+              onChange={(val) => setAckAssignee(val)}
+              options={[
+                { label: 'Administrator（当前值班）', value: 'Administrator' },
+                { label: '王晨（订单研发负责人）', value: '王晨' },
+                { label: '李明（支付平台负责人）', value: '李明' },
+                { label: '张伟（SRE 应急响应）', value: '张伟' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item label="处置跟进备注" className="mb-0">
+            <Input.TextArea
+              rows={3}
               value={ackNote}
-              onChange={(e) => setAckNote(e.target.value)}
+              onChange={(val) => setAckNote(val)}
               placeholder="记录初步排查方向或升级通知计划"
             />
-          </label>
-        </div>
-      </LegacyAppModal>
+          </Form.Item>
+        </Form>
+      </AppModal>
 
       <DataImportModal
         visible={importOpen}
@@ -1043,13 +1243,19 @@ const AlertCenter: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
+
       <ResourceFormModal
         visible={editRuleTarget !== null}
         title={`编辑告警规则 · ${editRuleTarget?.id ?? ''}`}
         subtitle="调整规则触发阈值、等级或路由通知渠道"
         submitLabel="保存规则"
         fields={[
-          { name: 'name', label: '规则名称', required: true, defaultValue: editRuleTarget?.name ?? '' },
+          {
+            name: 'name',
+            label: '规则名称',
+            required: true,
+            defaultValue: editRuleTarget?.name ?? '',
+          },
           {
             name: 'severity',
             label: '告警等级',
@@ -1058,9 +1264,25 @@ const AlertCenter: React.FC<{
             defaultValue: editRuleTarget?.severity ?? '警告',
             required: true,
           },
-          { name: 'forDuration', label: '持续满足时长 (for)', required: true, defaultValue: editRuleTarget?.forDuration ?? '3m' },
-          { name: 'channel', label: '分派通知渠道', required: true, defaultValue: editRuleTarget?.channel ?? 'SRE 应急飞书群' },
-          { name: 'expr', label: '触发表达式', type: 'code', defaultValue: editRuleTarget?.expr ?? '', required: true },
+          {
+            name: 'forDuration',
+            label: '持续满足时长 (for)',
+            required: true,
+            defaultValue: editRuleTarget?.forDuration ?? '3m',
+          },
+          {
+            name: 'channel',
+            label: '分派通知渠道',
+            required: true,
+            defaultValue: editRuleTarget?.channel ?? 'SRE 应急飞书群',
+          },
+          {
+            name: 'expr',
+            label: '触发表达式',
+            type: 'code',
+            defaultValue: editRuleTarget?.expr ?? '',
+            required: true,
+          },
         ]}
         onCancel={() => setEditRuleTarget(null)}
         onSubmit={(vals) => {
@@ -1090,8 +1312,18 @@ const AlertCenter: React.FC<{
         subtitle="修改标签匹配器、持续窗口或静默原因"
         submitLabel="保存修改"
         fields={[
-          { name: 'scope', label: '静默范围名称', required: true, defaultValue: editSilenceTarget?.scope ?? '' },
-          { name: 'matcher', label: '标签匹配器 (Matcher)', required: true, defaultValue: editSilenceTarget?.matcher ?? '' },
+          {
+            name: 'scope',
+            label: '静默范围名称',
+            required: true,
+            defaultValue: editSilenceTarget?.scope ?? '',
+          },
+          {
+            name: 'matcher',
+            label: '标签匹配器 (Matcher)',
+            required: true,
+            defaultValue: editSilenceTarget?.matcher ?? '',
+          },
           {
             name: 'window',
             label: '持续时长',
@@ -1100,7 +1332,12 @@ const AlertCenter: React.FC<{
             defaultValue: editSilenceTarget?.window ?? '未来 2 小时',
             required: true,
           },
-          { name: 'reason', label: '静默原因', required: true, defaultValue: editSilenceTarget?.reason ?? '' },
+          {
+            name: 'reason',
+            label: '静默原因',
+            required: true,
+            defaultValue: editSilenceTarget?.reason ?? '',
+          },
         ]}
         onCancel={() => setEditSilenceTarget(null)}
         onSubmit={(vals) => {
@@ -1129,7 +1366,12 @@ const AlertCenter: React.FC<{
         subtitle="支持调整渠道名称与订阅等级（Webhook Token 保持只写脱敏保护）"
         submitLabel="保存修改"
         fields={[
-          { name: 'name', label: '渠道名称', required: true, defaultValue: editChannelTarget?.name ?? '' },
+          {
+            name: 'name',
+            label: '渠道名称',
+            required: true,
+            defaultValue: editChannelTarget?.name ?? '',
+          },
           {
             name: 'kind',
             label: '渠道类型',
@@ -1166,7 +1408,7 @@ const AlertCenter: React.FC<{
           setEditChannelTarget(null);
         }}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 

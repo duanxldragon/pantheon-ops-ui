@@ -1,36 +1,47 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  Download,
-  Edit3,
-  FolderUp,
-  KeyRound,
-  Layers,
-  Package,
-  Play,
-  Plus,
-  RefreshCw,
-  Server,
-  ShieldAlert,
-  ShieldCheck,
-  Terminal,
-  Trash2,
+  Alert,
+  Button,
+  Card,
+  Dropdown,
+  Form,
+  Input,
+  InputNumber,
+  Menu,
+  Radio,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
   Upload,
-} from 'lucide-react';
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppDrawer,
-  LegacyAppModal,
-  LegacyAppPagination,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
-} from '../../../../components';
+  IconArrowRight,
+  IconCheckCircle,
+  IconCodeSquare,
+  IconDashboard,
+  IconDownload,
+  IconEdit,
+  IconExclamationCircle,
+  IconMore,
+  IconPlus,
+  IconRefresh,
+  IconSafe,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppDrawer,
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  PasswordInput,
+  SearchToolbar,
+  SideRailPanel,
+  TableBatchActionBar,
+} from '@pantheon/base-ui';
 import type { Tone, View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -132,15 +143,11 @@ const CmdbHostList: React.FC<{
 }> = ({ onView, onToast }) => {
   const {
     hosts,
-    credentials,
     upsertHostsBatch,
     updateHost,
     removeHost,
     allocateHostsToDomain,
-    addCredential,
     setActiveHostId,
-    setWorkflowTargetIps,
-    setObservabilityFocus,
   } = useOpsWorkflow();
 
   const [poolFilter, setPoolFilter] = useState<'全部' | HostLifecycleStatus>('全部');
@@ -161,8 +168,6 @@ const CmdbHostList: React.FC<{
   const [defaultSshUser, setDefaultSshUser] = useState('root');
   const [authKind, setAuthKind] = useState<'SSH 密码' | 'SSH 私钥'>('SSH 密码');
   const [defaultSecretInput, setDefaultSecretInput] = useState('InitPass_Masked_Only');
-  const [autoSaveCred, setAutoSaveCred] = useState(false);
-  const [depositCredName, setDepositCredName] = useState('cmdb-batch-init-ssh');
   const [landingMode, setLandingMode] = useState<'idle' | 'assign'>('idle');
   const [landingDomain, setLandingDomain] = useState('订单中心');
   const [landingEnv, setLandingEnv] = useState('生产环境');
@@ -174,7 +179,6 @@ const CmdbHostList: React.FC<{
   const [editUserVal, setEditUserVal] = useState('root');
   const [editPassReplaced, setEditPassReplaced] = useState('');
   const [lastImportedIps, setLastImportedIps] = useState<string[]>([]);
-  const [lastDepositedCred, setLastDepositedCred] = useState<string>('');
 
   // Single host onboarding & dialogs
   const [singleOpen, setSingleOpen] = useState(false);
@@ -265,9 +269,7 @@ const CmdbHostList: React.FC<{
     onToast('已下载 CSV 批量导入模板', '支持仅填 IP 列或完整 IP/端口/账号/初始密码 清单');
   };
 
-  const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleCsvFileBeforeUpload = (file: File) => {
     setUploadedFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
@@ -276,6 +278,7 @@ const CmdbHostList: React.FC<{
       setBatchError(null);
     };
     reader.readAsText(file);
+    return false;
   };
 
   const parseAndProbeBatch = () => {
@@ -296,7 +299,6 @@ const CmdbHostList: React.FC<{
     const seenIps = new Set<string>();
 
     rawLines.forEach((line) => {
-      // Split by comma, tab, semicolon, or whitespace
       const parts = line
         .split(/[\t,;]+|\s{2,}/)
         .map((p) => p.trim())
@@ -318,8 +320,7 @@ const CmdbHostList: React.FC<{
 
         const lastOctet = Number(ip.split('.').pop() || 10);
         const profile = OS_PROFILES[lastOctet % OS_PROFILES.length];
-        const autoHostname =
-          remark || `node-${ip.replace(/\./g, '-')}`;
+        const autoHostname = remark || `node-${ip.replace(/\./g, '-')}`;
 
         const hasSecret = hasInlineSecret || hasFallbackSecret;
         const portValid = rowPort > 0 && rowPort <= 65535 && rowPort !== 2200;
@@ -422,7 +423,6 @@ const CmdbHostList: React.FC<{
     upsertHostsBatch(newAssets, importConflictMode);
     const importedIps = newAssets.map((h) => h.ip);
     setLastImportedIps(importedIps);
-    setLastDepositedCred('');
     setSelectedIp(importedIps[0]);
     setCheckedIps(importedIps);
     setDefaultSecretInput('');
@@ -431,25 +431,6 @@ const CmdbHostList: React.FC<{
       `已批量录入 ${newAssets.length} 台主机至 CMDB`,
       '一次性 SSH 硬件规格采集完成，探测口令已从内存销毁',
     );
-  };
-
-  const toggleCheckIp = (ip: string) => {
-    setCheckedIps((prev) =>
-      prev.includes(ip) ? prev.filter((x) => x !== ip) : [...prev, ip],
-    );
-  };
-
-  const allFilteredChecked =
-    filtered.length > 0 && filtered.every((h) => checkedIps.includes(h.ip));
-
-  const toggleCheckAllFiltered = () => {
-    if (allFilteredChecked) {
-      const filteredSet = new Set(filtered.map((h) => h.ip));
-      setCheckedIps((prev) => prev.filter((ip) => !filteredSet.has(ip)));
-    } else {
-      const merged = new Set([...checkedIps, ...filtered.map((h) => h.ip)]);
-      setCheckedIps(Array.from(merged));
-    }
   };
 
   const runSshProbe = (host: OpsHostAsset) => {
@@ -491,8 +472,7 @@ const CmdbHostList: React.FC<{
     setTerminalCmd('');
   };
 
-  const handleTerminalSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeTerminalCommand = () => {
     if (!terminalHost || !terminalCmd.trim()) return;
     const cmd = terminalCmd.trim();
     let output = `executed: ${cmd}`;
@@ -530,31 +510,349 @@ const CmdbHostList: React.FC<{
       h.owner,
     ]);
 
+  const hostColumns: ColumnProps<OpsHostAsset>[] = [
+    {
+      title: '主机名 / IP 地址',
+      dataIndex: 'name',
+      width: 204,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <Tooltip content={`${r.name} (${r.ip}:${r.sshPort})`}>
+          <div className="min-w-0">
+            <div
+              role="button"
+              tabIndex={0}
+              className="font-medium text-[var(--text-primary)] hover:text-[var(--brand-primary)] hover:underline truncate cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveHostId(r.id);
+                onView('cmdbHostDetail');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setActiveHostId(r.id);
+                  onView('cmdbHostDetail');
+                }
+              }}
+            >
+              {r.name}
+            </div>
+            <div className="mono text-caption text-[var(--text-tertiary)] truncate">
+              {r.ip}:{r.sshPort}
+            </div>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '硬件规格 / 系统',
+      dataIndex: 'cpuCores',
+      width: 172,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <Tooltip content={`${r.cpuCores}C / ${r.memGb}G / ${r.diskGb}G · ${r.os}`}>
+          <div className="min-w-0">
+            <div className="tabular font-medium text-[var(--text-primary)] truncate">
+              {r.cpuCores}C / {r.memGb}G / {r.diskGb}G
+            </div>
+            <div className="text-caption text-[var(--text-tertiary)] truncate">
+              {r.os}
+            </div>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '资源标签',
+      dataIndex: 'labels',
+      width: 176,
+      ellipsis: true,
+      render: (_: unknown, r) => {
+        const labelEntries = Object.entries(r.labels ?? {});
+        if (labelEntries.length === 0) {
+          return <span className="text-caption text-[var(--text-tertiary)]">—</span>;
+        }
+        return (
+          <Tooltip content={labelEntries.map(([k, v]) => `${k}=${v}`).join(', ')}>
+            <div className="inline-flex items-center gap-1 whitespace-nowrap">
+              {labelEntries.slice(0, 1).map(([k, v]) => (
+                <Tag key={k} size="small" className="mono">
+                  {k}={v}
+                </Tag>
+              ))}
+              {labelEntries.length > 1 && (
+                <Tag size="small" className="tabular">
+                  +{labelEntries.length - 1}
+                </Tag>
+              )}
+            </div>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: '业务域',
+      dataIndex: 'domain',
+      width: 144,
+      ellipsis: true,
+      render: (_: unknown, r) => {
+        if (!r.domain || r.domain === '未关联') {
+          return (
+            <span className="text-caption text-[var(--text-tertiary)] whitespace-nowrap">
+              未关联
+            </span>
+          );
+        }
+        return (
+          <Tooltip content={`${r.domain} · ${r.env}`}>
+            <div className="min-w-0">
+              <div className="font-medium text-[var(--text-primary)] truncate">
+                {r.domain}
+              </div>
+              <div className="text-caption text-[var(--text-tertiary)] truncate">
+                {r.env}
+              </div>
+            </div>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 104,
+      render: (_: unknown, r) => <StatusBadge tone={r.tone}>{r.status}</StatusBadge>,
+    },
+    {
+      title: '操作',
+      dataIndex: 'actions',
+      width: 196,
+      fixed: 'right',
+      render: (_: unknown, r) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              setActiveHostId(r.id);
+              onView('cmdbHostDetail');
+            }}
+          >
+            详情
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconEdit />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditHostTarget({ ...r });
+            }}
+          >
+            编辑
+          </Button>
+          <Dropdown
+            trigger="click"
+            position="br"
+            droplist={
+              <Menu
+                onClickMenuItem={(key, e) => {
+                  e.stopPropagation();
+                  if (key === 'terminal') {
+                    setSelectedIp(r.ip);
+                    openWebTerminal(r);
+                  } else if (key === 'probe') {
+                    setSelectedIp(r.ip);
+                    runSshProbe(r);
+                  } else if (key === 'maint') {
+                    setMaintConfirmTarget(r);
+                  } else if (key === 'delete') {
+                    setDeleteHostTarget(r);
+                  }
+                }}
+              >
+                <Menu.Item key="terminal">终端</Menu.Item>
+                <Menu.Item key="probe">采集</Menu.Item>
+                <Menu.Item key="maint">
+                  {r.status === '维护中' ? '恢复在线' : '切换维护'}
+                </Menu.Item>
+                <Menu.Item key="delete">
+                  <span className="text-[var(--color-error)]">删除</span>
+                </Menu.Item>
+              </Menu>
+            }
+          >
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconMore />}
+              aria-label="更多操作"
+              title="更多操作"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </Dropdown>
+        </Space>
+      ),
+    },
+  ];
+
+  const candidateColumns: ColumnProps<ParsedCandidateHost>[] = [
+    {
+      title: '目标 IP:端口',
+      dataIndex: 'ip',
+      width: 152,
+      ellipsis: true,
+      render: (_: unknown, c) => (
+        <span className="mono font-medium whitespace-nowrap">
+          {c.ip}:{c.sshPort}
+        </span>
+      ),
+    },
+    {
+      title: '账号 & 密文状态',
+      dataIndex: 'sshUser',
+      width: 168,
+      ellipsis: true,
+      render: (_: unknown, c) => (
+        <div className="min-w-0">
+          <div className="mono text-caption text-[var(--text-primary)] truncate">
+            {c.sshUser}
+          </div>
+          <div className="text-caption text-[var(--text-tertiary)] truncate">
+            •••••••• ({c.secretSource})
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'SSH 探活结果',
+      dataIndex: 'probeOk',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, c) => (
+        <Tooltip content={c.probeMessage}>
+          <div className="min-w-0">
+            <StatusBadge tone={c.probeOk ? 'ok' : 'danger'}>
+              {c.probeOk ? `连通 ${c.probeLatencyMs}ms` : '握手失败'}
+            </StatusBadge>
+            <div className="text-caption text-[var(--text-tertiary)] truncate mt-0.5">
+              {c.probeMessage}
+            </div>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '自动采集主机名',
+      dataIndex: 'discoveredName',
+      width: 152,
+      ellipsis: true,
+      render: (_: unknown, c) => (
+        <Tooltip content={c.discoveredName}>
+          <span className="block truncate font-medium text-body-sm">
+            {c.discoveredName}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '自动采集系统 & 规格',
+      dataIndex: 'os',
+      width: 168,
+      ellipsis: true,
+      render: (_: unknown, c) => (
+        <div className="min-w-0">
+          <div className="text-body-sm truncate">{c.os}</div>
+          <div className="tabular text-caption text-[var(--text-tertiary)] truncate">
+            {c.cpuCores}C / {c.memGb}G / {c.diskGb}G
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '入库动作',
+      dataIndex: 'existsInCmdb',
+      width: 112,
+      render: (_: unknown, c) => (
+        <StatusBadge tone={c.existsInCmdb ? 'warn' : 'run'}>
+          {c.existsInCmdb ? '更新存量' : '新机入库'}
+        </StatusBadge>
+      ),
+    },
+    {
+      title: '行内修正',
+      dataIndex: 'fix',
+      width: 280,
+      fixed: 'right',
+      render: (_: unknown, c) =>
+        editingCandidateIp === c.ip ? (
+          <Space size={4}>
+            <Input
+              size="mini"
+              style={{ width: 64 }}
+              className="mono"
+              value={editPortVal}
+              onChange={setEditPortVal}
+              placeholder="端口"
+            />
+            <Input
+              size="mini"
+              style={{ width: 72 }}
+              className="mono"
+              value={editUserVal}
+              onChange={setEditUserVal}
+              placeholder="账号"
+            />
+            <PasswordInput
+              size="mini"
+              style={{ width: 96 }}
+              value={editPassReplaced}
+              onChange={setEditPassReplaced}
+              placeholder="重设密码"
+            />
+            <Button
+              type="primary"
+              size="mini"
+              onClick={() => handleRetryCandidate(c.ip)}
+            >
+              重测
+            </Button>
+          </Space>
+        ) : (
+          <Button
+            type="text"
+            size="mini"
+            onClick={() => {
+              setEditingCandidateIp(c.ip);
+              setEditPortVal(String(c.sshPort));
+              setEditUserVal(c.sshUser);
+              setEditPassReplaced('');
+            }}
+          >
+            改端口/重测
+          </Button>
+        ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="CMDB / 主机资产台账"
         title="主机资源台账"
         description="维护物理机与虚拟机的客观硬件规格、系统信息及正交标签；与业务域及下游部署保持松耦合，主机可无业务域独立纳管"
         extra={
-          <div className="head-buttons">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setSingleOpen(true)}
-            >
-              <Plus size={14} />
-              <span>单机登记</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={openBatchWizard}
-            >
-              <Upload size={14} />
-              <span>批量录入 / SSH 采集规格</span>
-            </button>
-          </div>
+          <Space size={8} wrap>
+            <Button icon={<IconPlus />} onClick={() => setSingleOpen(true)}>
+              单机登记
+            </Button>
+            <Button type="primary" icon={<IconUpload />} onClick={openBatchWizard}>
+              批量录入 / SSH 采集规格
+            </Button>
+          </Space>
         }
       />
 
@@ -580,77 +878,27 @@ const CmdbHostList: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        variant="3-cmdb"
-        leftRail={
-          <aside className="col-left p-3">
-            <div className="panel-heading px-1">
-              <span>资产运行状态</span>
-            </div>
-            {[
-              { key: '全部' as const, label: '全部主机资产', count: counts.all },
-              { key: '在线' as const, label: '在线主机', count: counts.online },
-              { key: '异常' as const, label: '异常主机', count: counts.abnormal },
-              { key: '维护中' as const, label: '维护态主机', count: counts.maint },
-            ].map((item) => (
-              <button
-                type="button"
-                key={item.key}
-                className={`sidebar-list-btn ${poolFilter === item.key ? 'active' : ''}`}
-                onClick={() => {
-                  setPoolFilter(item.key);
-                  setPage(1);
-                }}
-              >
-                <Server size={14} />
-                <span className="truncate">{item.label}</span>
-                <b>{item.count}</b>
-              </button>
-            ))}
-
-            <span className="section-micro-label px-2 mt-2">业务域引用过滤 (可选)</span>
-            {domainOptions.map((dom) => {
-              const cnt =
-                dom === '全部主机'
-                  ? hosts.length
-                  : hosts.filter((h) => (h.domain || '未关联') === dom).length;
-              return (
-                <button
-                  type="button"
-                  key={dom}
-                  className={`sidebar-list-btn ${domainFilter === dom ? 'active' : ''}`}
-                  onClick={() => {
-                    setDomainFilter(dom);
-                    setPage(1);
-                  }}
-                >
-                  <span className="truncate">{dom}</span>
-                  <b>{cnt}</b>
-                </button>
-              );
-            })}
-          </aside>
-        }
-        rightRail={
+      <PageSplitLayout
+        rail={
           active ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title={active.name}
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
-              <dl className="kv-dl">
+              <dl className="kv-dl m-0">
                 <dt>IP : SSH 端口</dt>
                 <dd className="mono">
                   {active.ip}:{active.sshPort}
                 </dd>
                 <dt>系统与内核</dt>
                 <dd>
-                  {active.os}
-                  <small className="block mono text-[12px] text-[var(--text-muted)]">
+                  <span>{active.os}</span>
+                  <span className="block mono text-caption text-[var(--text-tertiary)]">
                     {active.kernel}
-                  </small>
+                  </span>
                 </dd>
                 <dt>硬件规格事实</dt>
-                <dd className="mono">
+                <dd className="tabular">
                   {active.cpuCores} vCPU / {active.memGb} GiB / {active.diskGb} GiB
                 </dd>
                 <dt>业务域快照 (可选)</dt>
@@ -663,398 +911,258 @@ const CmdbHostList: React.FC<{
                 <dd>{active.owner}</dd>
               </dl>
 
-              <span className="section-micro-label">资源标签 (Host Labels)</span>
-              <div className="flex flex-wrap gap-1.5">
-                {Object.entries(active.labels ?? {}).length === 0 ? (
-                  <span className="text-[12px] text-[var(--text-muted)]">暂无标签</span>
+              <div>
+                <span className="block text-caption font-medium text-[var(--text-tertiary)] mb-1.5">
+                  资源标签 (Host Labels)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.entries(active.labels ?? {}).length === 0 ? (
+                    <span className="text-caption text-[var(--text-tertiary)]">暂无标签</span>
+                  ) : (
+                    Object.entries(active.labels ?? {}).map(([k, v]) => (
+                      <Tag key={k} size="small" className="mono">
+                        {k}={v}
+                      </Tag>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-caption font-medium text-[var(--text-tertiary)] mb-1.5">
+                  外部服务实例引用 ({active.boundServices.length})
+                </span>
+                {active.boundServices.length === 0 ? (
+                  <div className="p-2.5 rounded-[var(--radius-md)] border border-dashed border-[var(--panel-border)] text-caption text-[var(--text-tertiary)]">
+                    当前无外部服务实例引用此主机。
+                  </div>
                 ) : (
-                  Object.entries(active.labels ?? {}).map(([k, v]) => (
-                    <span key={k} className="badge badge-neutral mono">
-                      {k}={v}
-                    </span>
-                  ))
+                  <div className="flex flex-wrap gap-1.5">
+                    {active.boundServices.map((svc) => (
+                      <Button
+                        key={svc}
+                        size="mini"
+                        className="mono"
+                        onClick={() => onView('instances')}
+                      >
+                        {svc}
+                      </Button>
+                    ))}
+                  </div>
                 )}
               </div>
 
-              <span className="section-micro-label">外部服务实例引用 ({active.boundServices.length})</span>
-              {active.boundServices.length === 0 ? (
-                <div className="p-2.5 rounded border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
-                  当前无外部服务实例引用此主机。
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {active.boundServices.map((svc) => (
-                    <button
-                      key={svc}
-                      type="button"
-                      className="btn btn-sm mono"
-                      onClick={() => onView('instances')}
-                    >
-                      {svc}
-                    </button>
-                  ))}
-                </div>
-              )}
-
               {active.alert && (
-                <div className="insight-box danger mt-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <AlertTriangle size={15} />
-                    <strong>硬件/磁盘备注</strong>
-                  </div>
-                  <p>{active.alert}</p>
-                </div>
+                <Alert
+                  type="error"
+                  showIcon
+                  title="硬件/磁盘备注"
+                  content={active.alert}
+                />
               )}
 
-              <div className="flex flex-col gap-2 mt-2">
+              <div className="flex flex-col gap-2">
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<IconArrowRight />}
                     onClick={() => {
                       setActiveHostId(active.id);
                       onView('cmdbHostDetail');
                     }}
                   >
-                    <ArrowRight size={14} />
-                    <span>主机详情</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
+                    主机详情
+                  </Button>
+                  <Button
+                    size="small"
+                    icon={<IconCodeSquare />}
                     onClick={() => openWebTerminal(active)}
                   >
-                    <Terminal size={14} />
-                    <span>SSH 终端</span>
-                  </button>
+                    SSH 终端
+                  </Button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button
+                    size="small"
+                    icon={<IconRefresh />}
                     onClick={() => runSshProbe(active)}
                   >
-                    <RefreshCw size={13} />
-                    <span>重采硬件事实</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                    重采硬件事实
+                  </Button>
+                  <Button
+                    size="small"
+                    icon={<IconExclamationCircle />}
                     onClick={() => setMaintConfirmTarget(active)}
                   >
-                    <ShieldAlert size={13} />
-                    <span>{active.status === '维护中' ? '恢复在线' : '切换维护'}</span>
-                  </button>
+                    {active.status === '维护中' ? '恢复在线' : '切换维护'}
+                  </Button>
                 </div>
               </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder="搜索主机名、IP、操作系统或标签键值 (如 env=prod)"
-            filterOptions={['全部', '在线', '异常', '维护中']}
-            filterValue={poolFilter}
-            onFilterChange={(v) => setPoolFilter(v as '全部' | HostLifecycleStatus)}
-            onReset={() => {
-              setQuery('');
-              setPoolFilter('全部');
-              setDomainFilter('全部主机');
-            }}
-            extra={
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setExportOpen(true)}
-              >
-                <Download size={13} />
-                <span>导出</span>
-              </button>
-            }
-          />
-
-          {checkedIps.length > 0 && (
-            <div className="mx-3 mb-2.5 px-3.5 py-2 rounded bg-[var(--primary-soft)] border border-[var(--primary)] flex items-center justify-between gap-3 flex-wrap">
-              <div className="text-[13px] font-medium text-[var(--text-primary)]">
-                已勾选 <strong className="text-[var(--primary)]">{checkedIps.length}</strong> 台主机
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button type="button" className="btn btn-sm btn-primary" onClick={runBatchProbe}>
-                  <RefreshCw size={13} />
-                  <span>批量重采硬件规格</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setExportOpen(true)}
-                >
-                  <Download size={13} />
-                  <span>导出选中台账</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setCheckedIps([])}
-                >
-                  取消选择
-                </button>
-              </div>
-            </div>
+        <SearchToolbar
+          keyword={query}
+          keywordPlaceholder="搜索主机名、IP、操作系统或标签键值 (如 env=prod)"
+          onKeywordChange={(val) => {
+            setQuery(val);
+            setPage(1);
+          }}
+          inlineFilters={
+            <>
+              <Select
+                style={{ width: 152 }}
+                value={poolFilter}
+                onChange={(val) => {
+                  setPoolFilter(val as '全部' | HostLifecycleStatus);
+                  setPage(1);
+                }}
+                options={[
+                  { label: `全部状态 (${counts.all})`, value: '全部' },
+                  { label: `在线 (${counts.online})`, value: '在线' },
+                  { label: `异常 (${counts.abnormal})`, value: '异常' },
+                  { label: `维护中 (${counts.maint})`, value: '维护中' },
+                ]}
+              />
+              <Select
+                style={{ width: 168 }}
+                value={domainFilter}
+                onChange={(val) => {
+                  setDomainFilter(val);
+                  setPage(1);
+                }}
+                options={domainOptions.map((dom) => ({
+                  label:
+                    dom === '全部主机'
+                      ? `全部归属 (${hosts.length})`
+                      : `${dom} (${hosts.filter((h) => (h.domain || '未关联') === dom).length})`,
+                  value: dom,
+                }))}
+              />
+            </>
+          }
+          hasActiveFilters={Boolean(
+            query.trim() || poolFilter !== '全部' || domainFilter !== '全部主机',
           )}
+          onClearAll={() => {
+            setQuery('');
+            setPoolFilter('全部');
+            setDomainFilter('全部主机');
+            setPage(1);
+          }}
+          extra={
+            <Button
+              size="small"
+              icon={<IconDownload />}
+              onClick={() => setExportOpen(true)}
+            >
+              导出
+            </Button>
+          }
+        />
 
-          {filtered.length === 0 ? (
-            <LegacyPageEmpty
-              title="未找到匹配的主机资产"
-              description="尝试重置筛选条件，或使用「批量导入 / SSH 自动纳管」录入新服务器清单"
-              action={
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setQuery('');
-                      setPoolFilter('全部');
-                      setDomainFilter('全部业务域');
-                    }}
+        <Card className="page-panel">
+          {checkedIps.length > 0 ? (
+            <TableBatchActionBar
+              selectedCount={checkedIps.length}
+              selectedText={`已勾选 ${checkedIps.length} 台主机`}
+              clearText="取消选择"
+              onClear={() => setCheckedIps([])}
+              actions={
+                <Space size={8} wrap>
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<IconRefresh />}
+                    onClick={runBatchProbe}
                   >
-                    重置筛选
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={openBatchWizard}
+                    批量重采硬件规格
+                  </Button>
+                  <Button size="small" onClick={() => setAllocateModalOpen(true)}>
+                    划转业务归属
+                  </Button>
+                  <Button
+                    size="small"
+                    icon={<IconDownload />}
+                    onClick={() => setExportOpen(true)}
                   >
-                    批量导入主机
-                  </button>
-                </div>
+                    导出选中台账
+                  </Button>
+                </Space>
               }
             />
-          ) : (
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th className="w-9">
-                    <input
-                      type="checkbox"
-                      aria-label="全选主机"
-                      checked={allFilteredChecked}
-                      onChange={toggleCheckAllFiltered}
-                      className="w-4 h-4 accent-[var(--primary)]"
-                    />
-                  </th>
-                  <th>主机名 / IP 地址</th>
-                  <th>硬件规格 / 系统</th>
-                  <th>资源标签</th>
-                  <th>业务域</th>
-                  <th>状态</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((r) => {
-                  const isChecked = checkedIps.includes(r.ip);
-                  const labelEntries = Object.entries(r.labels ?? {});
-                  return (
-                    <tr
-                      key={r.ip}
-                      className={active?.ip === r.ip ? 'selected' : ''}
-                      onClick={() => setSelectedIp(r.ip)}
-                    >
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          aria-label={`选择 ${r.name}`}
-                          checked={isChecked}
-                          onChange={() => toggleCheckIp(r.ip)}
-                          className="w-4 h-4 accent-[var(--primary)]"
-                        />
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <button
-                          type="button"
-                          className="block text-left text-[14px] font-semibold text-[var(--text-primary)] hover:text-[var(--primary)] hover:underline"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveHostId(r.id);
-                            onView('cmdbHostDetail');
-                          }}
-                        >
-                          {r.name}
-                        </button>
-                        <small className="mono text-[12px] text-[var(--text-secondary)]">
-                          {r.ip}:{r.sshPort}
-                        </small>
-                      </td>
-                      <td className="tabular whitespace-nowrap">
-                        <span className="block text-[13px] font-medium mono">
-                          {r.cpuCores}C / {r.memGb}G / {r.diskGb}G
-                        </span>
-                        <small className="text-[12px] text-[var(--text-muted)]">
-                          {r.os}
-                        </small>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          {labelEntries.slice(0, 1).map(([k, v]) => (
-                            <span key={k} className="badge badge-neutral mono">
-                              {k}={v}
-                            </span>
-                          ))}
-                          {labelEntries.length > 1 && (
-                            <span className="badge badge-neutral mono" title={labelEntries.map(([k, v]) => `${k}=${v}`).join(', ')}>
-                              +{labelEntries.length - 1}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        {!r.domain || r.domain === '未关联' ? (
-                          <span className="text-[12px] text-[var(--text-muted)]">
-                            未关联
-                          </span>
-                        ) : (
-                          <div>
-                            <span className="block text-[13px] font-medium">
-                              {r.domain}
-                            </span>
-                            <small className="text-[12px] text-[var(--text-muted)]">
-                              {r.env}
-                            </small>
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        <StatusBadge tone={r.tone}>{r.status}</StatusBadge>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <div className="table-actions">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveHostId(r.id);
-                              onView('cmdbHostDetail');
-                            }}
-                          >
-                            详情
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditHostTarget({ ...r });
-                            }}
-                          >
-                            <Edit3 size={12} />
-                            <span>编辑</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedIp(r.ip);
-                              openWebTerminal(r);
-                            }}
-                          >
-                            终端
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedIp(r.ip);
-                              runSshProbe(r);
-                            }}
-                          >
-                            采集
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-[var(--danger)]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteHostTarget(r);
-                            }}
-                          >
-                            <Trash2 size={12} />
-                            <span>删除</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </LegacyAppTable>
-          )}
+          ) : null}
 
-          <LegacyAppPagination
-            total={filtered.length}
-            page={page}
-            pageSize={20}
-            onPageChange={setPage}
+          <AppTable<OpsHostAsset>
+            rowKey="ip"
+            columns={hostColumns}
+            data={filtered}
+            emptyText="未找到匹配的主机资产，可清空筛选条件或使用批量录入纳管新服务器清单"
+            scroll={{ x: 'max-content' }}
+            rowSelection={{
+              type: 'checkbox',
+              selectedRowKeys: checkedIps,
+              onChange: (keys) => setCheckedIps(keys.map(String)),
+              fixed: true,
+            }}
+            pagination={{
+              current: page,
+              pageSize: 20,
+              total: filtered.length,
+              size: 'small',
+              showTotal: true,
+              onChange: (next) => setPage(next),
+            }}
+            rowClassName={(r) =>
+              active?.ip === r.ip ? 'arco-table-tr-hover' : ''
+            }
+            onRow={(r) => ({
+              onClick: () => setSelectedIp(r.ip),
+              style: { cursor: 'pointer' },
+            })}
           />
-        </section>
-      </LegacyPageSplitLayout>
+        </Card>
+      </PageSplitLayout>
 
       {/* Day-0 Batch SSH Onboarding 3-Step Wizard Modal */}
-      <LegacyAppModal
+      <AppModal
         visible={batchOpen}
         size="xl"
         title="批量录入主机与一次性 SSH 硬件采集"
-        subtitle="通过临时 SSH 握手即采即弃获取 CPU/内存/磁盘/OS 规格，不持久化存储 SSH 密码，也不强制绑定业务域"
         onCancel={() => setBatchOpen(false)}
         footer={
           batchStep === 1 ? (
-            <>
-              <button type="button" className="btn" onClick={() => setBatchOpen(false)}>
-                取消
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
+            <Space size={8}>
+              <Button onClick={() => setBatchOpen(false)}>取消</Button>
+              <Button
+                type="primary"
+                icon={<IconDashboard />}
                 onClick={parseAndProbeBatch}
               >
-                <Activity size={14} />
-                <span>下一步：并发 SSH 探活与采集配置</span>
-              </button>
-            </>
+                下一步：并发 SSH 探活与采集配置
+              </Button>
+            </Space>
           ) : batchStep === 2 ? (
-            <>
-              <button type="button" className="btn" onClick={() => setBatchStep(1)}>
-                返回修改清单
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
+            <Space size={8}>
+              <Button onClick={() => setBatchStep(1)}>返回修改清单</Button>
+              <Button
+                type="primary"
+                icon={<IconCheckCircle />}
                 onClick={commitBatchOnboarding}
               >
-                <CheckCircle2 size={14} />
-                <span>
-                  确认纳管入库 ({candidates.filter((c) => c.probeOk).length} 台通过)
-                </span>
-              </button>
-            </>
+                确认纳管入库 ({candidates.filter((c) => c.probeOk).length} 台通过)
+              </Button>
+            </Space>
           ) : (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setBatchOpen(false)}
-            >
+            <Button type="primary" onClick={() => setBatchOpen(false)}>
               完成并查看 CMDB 台账
-            </button>
+            </Button>
           )
         }
       >
-        {/* Wizard step bar */}
-        <div className="grid grid-cols-3 gap-2 mb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
           {[
             { step: 1 as const, title: '1. 录入主机清单与一次性探测口令' },
             { step: 2 as const, title: '2. 并发 SSH 采集硬件与系统规格' },
@@ -1062,12 +1170,12 @@ const CmdbHostList: React.FC<{
           ].map((s) => (
             <div
               key={s.step}
-              className={`px-3 py-2 rounded-lg border text-[13px] font-semibold flex items-center gap-2 ${
+              className={`px-3 py-2 rounded-[var(--radius-md)] border text-body-sm font-medium flex items-center gap-2 ${
                 batchStep === s.step
-                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                  ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-muted)] text-[var(--brand-primary)]'
                   : batchStep > s.step
-                    ? 'border-[#abefc6] bg-[#ecfdf3] text-[#067647]'
-                    : 'border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-muted)]'
+                    ? 'border-[var(--color-success)] bg-[var(--color-success-bg)] text-[var(--color-success)]'
+                    : 'border-[var(--panel-border)] bg-[var(--panel-muted)] text-[var(--text-tertiary)]'
               }`}
             >
               <span>{s.title}</span>
@@ -1076,89 +1184,88 @@ const CmdbHostList: React.FC<{
         </div>
 
         {batchError && (
-          <div className="insight-box danger mb-3">
-            <strong>校验提示</strong>
-            <p>{batchError}</p>
-          </div>
+          <Alert
+            className="mb-3"
+            type="error"
+            showIcon
+            title="校验提示"
+            content={batchError}
+          />
         )}
 
         {batchStep === 1 && (
-          <div className="flex flex-col gap-3.5">
-            <div className="segmented w-full">
-              <button
+          <Form layout="vertical">
+            <Form.Item label="录入方式">
+              <Radio.Group
                 type="button"
-                className={batchInputMode === 'paste' ? 'on-blue' : ''}
-                onClick={() => setBatchInputMode('paste')}
-              >
-                粘贴 IP / 账号密码清单（最常用）
-              </button>
-              <button
-                type="button"
-                className={batchInputMode === 'csv' ? 'on-blue' : ''}
-                onClick={() => setBatchInputMode('csv')}
-              >
-                上传 CSV / Excel 清单模板
-              </button>
-              <button
-                type="button"
-                className={batchInputMode === 'cidr' ? 'on-blue' : ''}
-                onClick={() => setBatchInputMode('cidr')}
-              >
-                CIDR 网段扫描发现
-              </button>
-            </div>
+                value={batchInputMode}
+                onChange={(val) => setBatchInputMode(val as BatchInputMode)}
+                options={[
+                  { label: '粘贴 IP / 账号密码清单（最常用）', value: 'paste' },
+                  { label: '上传 CSV / Excel 清单模板', value: 'csv' },
+                  { label: 'CIDR 网段扫描发现', value: 'cidr' },
+                ]}
+              />
+            </Form.Item>
 
             {batchInputMode === 'paste' && (
-              <label className="form-field m-0">
-                <div className="flex items-center justify-between mb-1">
-                  <span>
-                    主机清单 *（支持每行纯 IP、IP 段 `10.24.10.11-15`，或 Excel 复制的 `IP,端口,账号,密码,备注名`）
-                  </span>
-                  <button
-                    type="button"
-                    className="text-[12px] text-[var(--primary)] font-medium hover:underline"
-                    onClick={() => setRawPasteText(SAMPLE_PASTE_INVENTORY)}
-                  >
-                    填入示例清单
-                  </button>
-                </div>
-                <textarea
-                  rows={5}
-                  className="mono text-[13px]"
+              <Form.Item
+                label={
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span>
+                      主机清单（支持每行纯 IP、IP 段 10.24.10.11-15，或 IP,端口,账号,密码,备注名）
+                    </span>
+                    <Button
+                      type="text"
+                      size="mini"
+                      onClick={() => setRawPasteText(SAMPLE_PASTE_INVENTORY)}
+                    >
+                      填入示例清单
+                    </Button>
+                  </div>
+                }
+                required
+              >
+                <Input.TextArea
+                  autoSize={{ minRows: 5, maxRows: 8 }}
+                  className="mono"
                   value={rawPasteText}
-                  onChange={(e) => setRawPasteText(e.target.value)}
+                  onChange={setRawPasteText}
                   placeholder="10.24.10.11,22,root,初始密码,备注主机名&#10;10.24.10.12&#10;10.24.10.13-16"
                 />
-              </label>
+              </Form.Item>
             )}
 
             {batchInputMode === 'csv' && (
-              <div className="p-4 rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
+              <div className="p-4 rounded-[var(--radius-lg)] border border-dashed border-[var(--panel-border)] bg-[var(--panel-muted)] flex flex-col gap-3 mb-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div>
-                    <strong className="block text-[14px]">
+                    <div className="font-medium text-body text-[var(--text-primary)]">
                       上传服务器交付清单（.csv / .txt）
-                    </strong>
-                    <small className="text-[12px] text-[var(--text-muted)]">
+                    </div>
+                    <div className="text-caption text-[var(--text-tertiary)]">
                       支持逗号或制表符分隔；文件内包含的密码列在浏览器解析后即刻脱敏，不会明文回显
-                    </small>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button
+                    size="small"
+                    icon={<IconDownload />}
                     onClick={handleDownloadCsvTemplate}
                   >
-                    <Download size={13} />
-                    <span>下载标准 CSV 模板</span>
-                  </button>
+                    下载标准 CSV 模板
+                  </Button>
                 </div>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="file"
+                <div className="flex items-center gap-3 flex-wrap">
+                  <Upload
                     accept=".csv,.txt,.tsv"
-                    onChange={handleCsvFileUpload}
-                    className="text-[13px]"
-                  />
+                    autoUpload={false}
+                    showUploadList={false}
+                    beforeUpload={handleCsvFileBeforeUpload}
+                  >
+                    <Button size="small" icon={<IconUpload />}>
+                      选择 CSV / TXT 清单文件
+                    </Button>
+                  </Upload>
                   {uploadedFileName && (
                     <StatusBadge tone="ok">已载入：{uploadedFileName}</StatusBadge>
                   )}
@@ -1167,18 +1274,19 @@ const CmdbHostList: React.FC<{
             )}
 
             {batchInputMode === 'cidr' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="form-field m-0">
-                  <span>扫描目标 CIDR 网段 *</span>
-                  <input
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
+                <Form.Item label="扫描目标 CIDR 网段" required>
+                  <Input
                     className="mono"
                     value={cidrInput}
-                    onChange={(e) => setCidrInput(e.target.value)}
+                    onChange={setCidrInput}
                     placeholder="例如：10.24.11.16/29"
                   />
-                </label>
-                <div className="p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[12px] text-[var(--text-secondary)]">
-                  <strong>并发 TCP 端口探针</strong>
+                </Form.Item>
+                <div className="p-3 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] text-caption text-[var(--text-secondary)] self-center">
+                  <strong className="font-medium text-[var(--text-primary)]">
+                    并发 TCP 端口探针
+                  </strong>
                   <p className="m-0 mt-1">
                     自动探测网段内开放默认 SSH 端口的存活节点，并使用下方统一凭据采集系统信息。
                   </p>
@@ -1186,252 +1294,156 @@ const CmdbHostList: React.FC<{
               </div>
             )}
 
-            <div className="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <strong className="text-[13px]">
+            <div className="p-3.5 rounded-[var(--radius-lg)] border border-[var(--panel-border)] bg-[var(--panel-muted)] flex flex-col gap-3 mb-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <strong className="text-body-sm font-medium text-[var(--text-primary)]">
                   统一默认 SSH 认证（当某行仅填写 IP 时自动使用此账号密码）
                 </strong>
-                <span className="inline-flex items-center gap-1 text-[12px] text-[#067647]">
-                  <ShieldCheck size={13} />
+                <span className="inline-flex items-center gap-1 text-caption text-[var(--color-success)]">
+                  <IconSafe />
                   <span>遵循只写脱敏红线：密码绝不明文展示或写入日志</span>
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <label className="form-field m-0">
-                  <span>默认 SSH 端口</span>
-                  <input
+                <Form.Item label="默认 SSH 端口" className="mb-0">
+                  <Input
                     className="mono"
                     value={defaultSshPort}
-                    onChange={(e) => setDefaultSshPort(e.target.value)}
+                    onChange={setDefaultSshPort}
                   />
-                </label>
-                <label className="form-field m-0">
-                  <span>默认登录账号</span>
-                  <input
+                </Form.Item>
+                <Form.Item label="默认登录账号" className="mb-0">
+                  <Input
                     className="mono"
                     value={defaultSshUser}
-                    onChange={(e) => setDefaultSshUser(e.target.value)}
+                    onChange={setDefaultSshUser}
                   />
-                </label>
-                <label className="form-field m-0">
-                  <span>认证方式</span>
-                  <select
+                </Form.Item>
+                <Form.Item label="认证方式" className="mb-0">
+                  <Select
                     value={authKind}
-                    onChange={(e) =>
-                      setAuthKind(e.target.value as 'SSH 密码' | 'SSH 私钥')
-                    }
-                  >
-                    <option value="SSH 密码">SSH 初始密码</option>
-                    <option value="SSH 私钥">SSH 私钥免密</option>
-                  </select>
-                </label>
-                <label className="form-field m-0">
-                  <span>{authKind === 'SSH 密码' ? '默认初始密码' : '私钥口令/标识'}</span>
-                  <input
-                    type="password"
+                    onChange={(val) => setAuthKind(val as 'SSH 密码' | 'SSH 私钥')}
+                    options={[
+                      { label: 'SSH 初始密码', value: 'SSH 密码' },
+                      { label: 'SSH 私钥免密', value: 'SSH 私钥' },
+                    ]}
+                  />
+                </Form.Item>
+                <Form.Item
+                  label={authKind === 'SSH 密码' ? '默认初始密码' : '私钥口令/标识'}
+                  className="mb-0"
+                >
+                  <PasswordInput
                     autoComplete="new-password"
                     value={defaultSecretInput}
-                    onChange={(e) => setDefaultSecretInput(e.target.value)}
+                    onChange={setDefaultSecretInput}
                     placeholder="输入后全程掩码保护"
                   />
-                </label>
+                </Form.Item>
               </div>
 
-              <div className="pt-1 border-t border-[var(--border-subtle)] text-[12px] text-[var(--text-muted)]">
+              <div className="pt-2 border-t border-[var(--panel-border)] text-caption text-[var(--text-tertiary)]">
                 遵循低耦合契约：CMDB 仅执行即采即弃的一次性硬件探测，探测完成后口令即刻销毁；长期部署凭据请在「安装部署 → 部署凭据」独立维护。
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className="form-field m-0">
-                <span>入库初始归属策略</span>
-                <select
+              <Form.Item label="入库初始归属策略" className="mb-0">
+                <Select
                   value={landingMode}
-                  onChange={(e) => setLandingMode(e.target.value as 'idle' | 'assign')}
-                >
-                  <option value="idle">不绑定业务域（作为独立资源录入，推荐）</option>
-                  <option value="assign">可选关联指定业务域快照</option>
-                </select>
-              </label>
+                  onChange={(val) => setLandingMode(val as 'idle' | 'assign')}
+                  options={[
+                    { label: '不绑定业务域（独立资源录入，推荐）', value: 'idle' },
+                    { label: '可选关联指定业务域快照', value: 'assign' },
+                  ]}
+                />
+              </Form.Item>
               {landingMode === 'assign' ? (
                 <>
-                  <label className="form-field m-0">
-                    <span>目标业务域</span>
-                    <select
+                  <Form.Item label="目标业务域" className="mb-0">
+                    <Select
                       value={landingDomain}
-                      onChange={(e) => setLandingDomain(e.target.value)}
-                    >
-                      <option value="订单中心">订单中心</option>
-                      <option value="会员中心">会员中心</option>
-                      <option value="商品中心">商品中心</option>
-                    </select>
-                  </label>
-                  <label className="form-field m-0">
-                    <span>目标环境</span>
-                    <select
+                      onChange={setLandingDomain}
+                      options={[
+                        { label: '订单中心', value: '订单中心' },
+                        { label: '会员中心', value: '会员中心' },
+                        { label: '商品中心', value: '商品中心' },
+                      ]}
+                    />
+                  </Form.Item>
+                  <Form.Item label="目标环境" className="mb-0">
+                    <Select
                       value={landingEnv}
-                      onChange={(e) => setLandingEnv(e.target.value)}
-                    >
-                      <option value="生产环境">生产环境</option>
-                      <option value="预发环境">预发环境</option>
-                      <option value="测试环境">测试环境</option>
-                    </select>
-                  </label>
+                      onChange={setLandingEnv}
+                      options={[
+                        { label: '生产环境', value: '生产环境' },
+                        { label: '预发环境', value: '预发环境' },
+                        { label: '测试环境', value: '测试环境' },
+                      ]}
+                    />
+                  </Form.Item>
                 </>
               ) : (
-                <label className="form-field m-0 sm:col-span-2">
-                  <span>重复 IP 冲突处理</span>
-                  <select
+                <Form.Item label="重复 IP 冲突处理" className="mb-0 sm:col-span-2">
+                  <Select
                     value={importConflictMode}
-                    onChange={(e) =>
-                      setImportConflictMode(e.target.value as 'upsert' | 'append')
-                    }
-                  >
-                    <option value="upsert">同 IP 覆盖刷新硬件规格与凭据绑定 (Upsert)</option>
-                    <option value="append">仅导入新增 IP，跳过存量主机</option>
-                  </select>
-                </label>
+                    onChange={(val) => setImportConflictMode(val as 'upsert' | 'append')}
+                    options={[
+                      { label: '同 IP 覆盖刷新硬件规格与凭据绑定 (Upsert)', value: 'upsert' },
+                      { label: '仅导入新增 IP，跳过存量主机', value: 'append' },
+                    ]}
+                  />
+                </Form.Item>
               )}
             </div>
-          </div>
+          </Form>
         )}
 
         {batchStep === 2 && (
           <div className="flex flex-col gap-3">
-            <div className="p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-between flex-wrap gap-2">
-              <div className="text-[13px]">
-                共解析 <strong>{candidates.length}</strong> 台目标主机 · SSH 握手成功{' '}
-                <strong className="text-[#067647]">
+            <div className="p-3 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] flex items-center justify-between flex-wrap gap-2">
+              <div className="text-body-sm">
+                共解析 <strong className="tabular">{candidates.length}</strong> 台目标主机 · SSH 握手成功{' '}
+                <strong className="tabular text-[var(--color-success)]">
                   {candidates.filter((c) => c.probeOk).length}
                 </strong>{' '}
                 台 · 异常{' '}
-                <strong className="text-[#b42318]">
+                <strong className="tabular text-[var(--color-error)]">
                   {candidates.filter((c) => !c.probeOk).length}
                 </strong>{' '}
                 台
               </div>
-              <span className="text-[12px] text-[var(--text-muted)]">
+              <span className="text-caption text-[var(--text-tertiary)]">
                 所有密码均已脱敏为 `••••••••` 内存态，不会明文落盘
               </span>
             </div>
 
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>目标 IP:端口</th>
-                  <th>账号 & 密文状态</th>
-                  <th>SSH 探活结果</th>
-                  <th>自动采集主机名</th>
-                  <th>自动采集系统 & 规格</th>
-                  <th>入库动作</th>
-                  <th className="whitespace-nowrap">行内修正</th>
-                </tr>
-              </thead>
-              <tbody>
-                {candidates.map((c) => (
-                  <tr key={c.ip}>
-                    <td className="mono font-medium">
-                      {c.ip}:{c.sshPort}
-                    </td>
-                    <td>
-                      <span className="mono text-[12px]">{c.sshUser}</span>
-                      <small className="block text-[11px] text-[var(--text-muted)]">
-                        •••••••• ({c.secretSource})
-                      </small>
-                    </td>
-                    <td>
-                      <StatusBadge tone={c.probeOk ? 'ok' : 'danger'}>
-                        {c.probeOk ? `连通 ${c.probeLatencyMs}ms` : '握手失败'}
-                      </StatusBadge>
-                      <small className="block text-[11px] text-[var(--text-muted)] mt-0.5">
-                        {c.probeMessage}
-                      </small>
-                    </td>
-                    <td className="mono text-[13px]">{c.discoveredName}</td>
-                    <td>
-                      <span className="block text-[13px]">{c.os}</span>
-                      <small className="mono text-[12px] text-[var(--text-muted)]">
-                        {c.cpuCores}C / {c.memGb}G / {c.diskGb}G
-                      </small>
-                    </td>
-                    <td>
-                      <StatusBadge tone={c.existsInCmdb ? 'warn' : 'run'}>
-                        {c.existsInCmdb ? '更新存量' : '新机入库'}
-                      </StatusBadge>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      {editingCandidateIp === c.ip ? (
-                        <div className="flex items-center justify-end gap-1.5">
-                          <input
-                            className="w-16 px-2 py-1 text-[12px] mono border rounded"
-                            value={editPortVal}
-                            onChange={(e) => setEditPortVal(e.target.value)}
-                            placeholder="端口"
-                          />
-                          <input
-                            className="w-20 px-2 py-1 text-[12px] mono border rounded"
-                            value={editUserVal}
-                            onChange={(e) => setEditUserVal(e.target.value)}
-                            placeholder="账号"
-                          />
-                          <input
-                            type="password"
-                            className="w-24 px-2 py-1 text-[12px] border rounded"
-                            value={editPassReplaced}
-                            onChange={(e) => setEditPassReplaced(e.target.value)}
-                            placeholder="重设密码"
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => handleRetryCandidate(c.ip)}
-                          >
-                            重测
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => {
-                            setEditingCandidateIp(c.ip);
-                            setEditPortVal(String(c.sshPort));
-                            setEditUserVal(c.sshUser);
-                            setEditPassReplaced('');
-                          }}
-                        >
-                          改端口/重测
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </LegacyAppTable>
+            <AppTable<ParsedCandidateHost>
+              rowKey="ip"
+              columns={candidateColumns}
+              data={candidates}
+              scroll={{ x: 'max-content' }}
+              pagination={false}
+            />
           </div>
         )}
 
         {batchStep === 3 && (
-          <div className="flex flex-col gap-3 py-2">
-            <div className="p-4 rounded border border-[#abefc6] bg-[#ecfdf3]">
-              <div className="flex items-center gap-2 text-[#067647] mb-1">
-                <CheckCircle2 size={18} />
-                <strong className="text-[15px]">
-                  成功录入 {lastImportedIps.length} 台主机至 CMDB 资源台账
-                </strong>
-              </div>
-              <p className="m-0 text-[13px] text-[#067647]">
-                主机 IP：{lastImportedIps.join(', ')} · 业务域引用：
-                {landingMode === 'idle'
+          <div className="py-2">
+            <Alert
+              type="success"
+              showIcon
+              title={`成功录入 ${lastImportedIps.length} 台主机至 CMDB 资源台账`}
+              content={`主机 IP：${lastImportedIps.join(', ')} · 业务域引用：${
+                landingMode === 'idle'
                   ? '未关联（独立资源）'
-                  : `${landingDomain} / ${landingEnv}`}
-                · 一次性探测口令已从内存清除。
-              </p>
-            </div>
+                  : `${landingDomain} / ${landingEnv}`
+              } · 一次性探测口令已从内存清除。`}
+            />
           </div>
         )}
-      </LegacyAppModal>
+      </AppModal>
 
       {/* Single Host Quick Registration */}
       <ResourceFormModal
@@ -1498,80 +1510,79 @@ const CmdbHostList: React.FC<{
       />
 
       {/* Batch Domain Allocation Modal */}
-      <LegacyAppModal
+      <AppModal
         visible={allocateModalOpen}
         size="md"
         title={`划转主机业务归属 (${checkedIps.length} 台)`}
-        subtitle="将空闲池或存量主机正式划归目标业务域、环境与角色，同步生效 RBAC 授权边界"
         onCancel={() => setAllocateModalOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setAllocateModalOpen(false)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                allocateHostsToDomain(checkedIps, {
-                  domain: allocDomain,
-                  env: allocEnv,
-                  role: allocRole,
-                  owner: allocOwner,
-                });
-                setAllocateModalOpen(false);
-                onToast(
-                  `已将 ${checkedIps.length} 台主机划归「${allocDomain}」`,
-                  `${allocEnv} · 角色 ${allocRole} · 负责人 ${allocOwner}`,
-                );
-              }}
-            >
-              确认划转归属
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setAllocateModalOpen(false)}
+            onSubmit={() => {
+              allocateHostsToDomain(checkedIps, {
+                domain: allocDomain,
+                env: allocEnv,
+                role: allocRole,
+                owner: allocOwner,
+              });
+              setAllocateModalOpen(false);
+              onToast(
+                `已将 ${checkedIps.length} 台主机划归「${allocDomain}」`,
+                `${allocEnv} · 角色 ${allocRole} · 负责人 ${allocOwner}`,
+              );
+            }}
+            submitText="确认划转归属"
+          />
         }
       >
         <div className="flex flex-col gap-3">
-          <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[12px] mono">
+          <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] text-caption mono">
             目标 IP：{checkedIps.join(', ')}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>目标业务域 *</span>
-              <select value={allocDomain} onChange={(e) => setAllocDomain(e.target.value)}>
-                <option value="订单中心">订单中心</option>
-                <option value="会员中心">会员中心</option>
-                <option value="商品中心">商品中心</option>
-                <option value="基础设施">基础设施</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>目标运行环境 *</span>
-              <select value={allocEnv} onChange={(e) => setAllocEnv(e.target.value)}>
-                <option value="生产环境">生产环境</option>
-                <option value="预发环境">预发环境</option>
-                <option value="测试环境">测试环境</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>节点分层角色</span>
-              <select value={allocRole} onChange={(e) => setAllocRole(e.target.value)}>
-                <option value="api">api（应用接口节点）</option>
-                <option value="worker">worker（异步任务节点）</option>
-                <option value="web">web（网关接入节点）</option>
-                <option value="db">db（有状态存储节点）</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>责任团队</span>
-              <input
-                value={allocOwner}
-                onChange={(e) => setAllocOwner(e.target.value)}
-              />
-            </label>
-          </div>
+          <Form layout="vertical">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Form.Item label="目标业务域" required>
+                <Select
+                  value={allocDomain}
+                  onChange={setAllocDomain}
+                  options={[
+                    { label: '订单中心', value: '订单中心' },
+                    { label: '会员中心', value: '会员中心' },
+                    { label: '商品中心', value: '商品中心' },
+                    { label: '基础设施', value: '基础设施' },
+                  ]}
+                />
+              </Form.Item>
+              <Form.Item label="目标运行环境" required>
+                <Select
+                  value={allocEnv}
+                  onChange={setAllocEnv}
+                  options={[
+                    { label: '生产环境', value: '生产环境' },
+                    { label: '预发环境', value: '预发环境' },
+                    { label: '测试环境', value: '测试环境' },
+                  ]}
+                />
+              </Form.Item>
+              <Form.Item label="节点分层角色">
+                <Select
+                  value={allocRole}
+                  onChange={setAllocRole}
+                  options={[
+                    { label: 'api（应用接口节点）', value: 'api' },
+                    { label: 'worker（异步任务节点）', value: 'worker' },
+                    { label: 'web（网关接入节点）', value: 'web' },
+                    { label: 'db（有状态存储节点）', value: 'db' },
+                  ]}
+                />
+              </Form.Item>
+              <Form.Item label="责任团队">
+                <Input value={allocOwner} onChange={setAllocOwner} />
+              </Form.Item>
+            </div>
+          </Form>
         </div>
-      </LegacyAppModal>
+      </AppModal>
 
       <DataExportModal
         visible={exportOpen}
@@ -1628,144 +1639,137 @@ const CmdbHostList: React.FC<{
       />
 
       {/* Edit Host Modal */}
-      <LegacyAppModal
+      <AppModal
         visible={editHostTarget !== null}
         size="md"
         title={`编辑主机资产 · ${editHostTarget?.name ?? ''}`}
-        subtitle={editHostTarget ? `资产编号 ${editHostTarget.id} · IP ${editHostTarget.ip}` : ''}
         onCancel={() => setEditHostTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setEditHostTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                if (!editHostTarget) return;
-                const nextStatus = editHostTarget.status;
-                const nextTone: Tone =
-                  nextStatus === '在线'
-                    ? 'ok'
-                    : nextStatus === '异常'
-                      ? 'danger'
-                      : nextStatus === '维护中'
-                        ? 'warn'
-                        : 'idle';
-                updateHost(editHostTarget.ip, {
-                  name: editHostTarget.name.trim() || editHostTarget.ip,
-                  sshPort: Number(editHostTarget.sshPort) || 22,
-                  sshUser: editHostTarget.sshUser.trim() || 'root',
-                  os: editHostTarget.os.trim() || 'Rocky Linux 9.4',
-                  cpuCores: Number(editHostTarget.cpuCores) || 4,
-                  memGb: Number(editHostTarget.memGb) || 8,
-                  diskGb: Number(editHostTarget.diskGb) || 100,
-                  owner: editHostTarget.owner.trim() || '基础设施组',
-                  status: nextStatus,
-                  tone: nextTone,
-                });
-                onToast('主机资产已更新', `已保存 ${editHostTarget.name} (${editHostTarget.ip}) 的配置`);
-                setEditHostTarget(null);
-              }}
-            >
-              保存修改
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setEditHostTarget(null)}
+            onSubmit={() => {
+              if (!editHostTarget) return;
+              const nextStatus = editHostTarget.status;
+              const nextTone: Tone =
+                nextStatus === '在线'
+                  ? 'ok'
+                  : nextStatus === '异常'
+                    ? 'danger'
+                    : nextStatus === '维护中'
+                      ? 'warn'
+                      : 'idle';
+              updateHost(editHostTarget.ip, {
+                name: editHostTarget.name.trim() || editHostTarget.ip,
+                sshPort: Number(editHostTarget.sshPort) || 22,
+                sshUser: editHostTarget.sshUser.trim() || 'root',
+                os: editHostTarget.os.trim() || 'Rocky Linux 9.4',
+                cpuCores: Number(editHostTarget.cpuCores) || 4,
+                memGb: Number(editHostTarget.memGb) || 8,
+                diskGb: Number(editHostTarget.diskGb) || 100,
+                owner: editHostTarget.owner.trim() || '基础设施组',
+                status: nextStatus,
+                tone: nextTone,
+              });
+              onToast('主机资产已更新', `已保存 ${editHostTarget.name} (${editHostTarget.ip}) 的配置`);
+              setEditHostTarget(null);
+            }}
+            submitText="保存修改"
+          />
         }
       >
         {editHostTarget && (
-          <div className="flex flex-col gap-3">
+          <Form layout="vertical">
+            <div className="mb-3 text-caption text-[var(--text-tertiary)]">
+              资产编号 <span className="mono">{editHostTarget.id}</span> · IP{' '}
+              <span className="mono">{editHostTarget.ip}</span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="form-field m-0">
-                <span>主机名 *</span>
-                <input
+              <Form.Item label="主机名" required>
+                <Input
                   value={editHostTarget.name}
-                  onChange={(e) => setEditHostTarget({ ...editHostTarget, name: e.target.value })}
+                  onChange={(val) => setEditHostTarget({ ...editHostTarget, name: val })}
                 />
-              </label>
-              <label className="form-field m-0">
-                <span>操作系统</span>
-                <input
+              </Form.Item>
+              <Form.Item label="操作系统">
+                <Input
                   value={editHostTarget.os}
-                  onChange={(e) => setEditHostTarget({ ...editHostTarget, os: e.target.value })}
+                  onChange={(val) => setEditHostTarget({ ...editHostTarget, os: val })}
                 />
-              </label>
-              <label className="form-field m-0">
-                <span>SSH 端口</span>
-                <input
-                  type="number"
+              </Form.Item>
+              <Form.Item label="SSH 端口">
+                <InputNumber
+                  min={1}
+                  max={65535}
+                  style={{ width: '100%' }}
                   value={editHostTarget.sshPort}
-                  onChange={(e) =>
-                    setEditHostTarget({ ...editHostTarget, sshPort: Number(e.target.value) || 22 })
+                  onChange={(val) =>
+                    setEditHostTarget({ ...editHostTarget, sshPort: Number(val) || 22 })
                   }
                 />
-              </label>
-              <label className="form-field m-0">
-                <span>SSH 默认用户</span>
-                <input
+              </Form.Item>
+              <Form.Item label="SSH 默认用户">
+                <Input
                   value={editHostTarget.sshUser}
-                  onChange={(e) => setEditHostTarget({ ...editHostTarget, sshUser: e.target.value })}
+                  onChange={(val) => setEditHostTarget({ ...editHostTarget, sshUser: val })}
                 />
-              </label>
-              <label className="form-field m-0">
-                <span>CPU 核数 (vCPU)</span>
-                <input
-                  type="number"
+              </Form.Item>
+              <Form.Item label="CPU 核数 (vCPU)">
+                <InputNumber
+                  min={1}
+                  style={{ width: '100%' }}
                   value={editHostTarget.cpuCores}
-                  onChange={(e) =>
-                    setEditHostTarget({ ...editHostTarget, cpuCores: Number(e.target.value) || 1 })
+                  onChange={(val) =>
+                    setEditHostTarget({ ...editHostTarget, cpuCores: Number(val) || 1 })
                   }
                 />
-              </label>
-              <label className="form-field m-0">
-                <span>内存容量 (GiB)</span>
-                <input
-                  type="number"
+              </Form.Item>
+              <Form.Item label="内存容量 (GiB)">
+                <InputNumber
+                  min={1}
+                  style={{ width: '100%' }}
                   value={editHostTarget.memGb}
-                  onChange={(e) =>
-                    setEditHostTarget({ ...editHostTarget, memGb: Number(e.target.value) || 1 })
+                  onChange={(val) =>
+                    setEditHostTarget({ ...editHostTarget, memGb: Number(val) || 1 })
                   }
                 />
-              </label>
-              <label className="form-field m-0">
-                <span>数据盘容量 (GiB)</span>
-                <input
-                  type="number"
+              </Form.Item>
+              <Form.Item label="数据盘容量 (GiB)">
+                <InputNumber
+                  min={20}
+                  style={{ width: '100%' }}
                   value={editHostTarget.diskGb}
-                  onChange={(e) =>
-                    setEditHostTarget({ ...editHostTarget, diskGb: Number(e.target.value) || 20 })
+                  onChange={(val) =>
+                    setEditHostTarget({ ...editHostTarget, diskGb: Number(val) || 20 })
                   }
                 />
-              </label>
-              <label className="form-field m-0">
-                <span>生命周期状态</span>
-                <select
+              </Form.Item>
+              <Form.Item label="生命周期状态">
+                <Select
                   value={editHostTarget.status}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setEditHostTarget({
                       ...editHostTarget,
-                      status: e.target.value as HostLifecycleStatus,
+                      status: val as HostLifecycleStatus,
                     })
                   }
-                >
-                  <option value="在线">在线</option>
-                  <option value="待分配">待分配</option>
-                  <option value="维护中">维护中</option>
-                  <option value="异常">异常</option>
-                </select>
-              </label>
+                  options={[
+                    { label: '在线', value: '在线' },
+                    { label: '待分配', value: '待分配' },
+                    { label: '维护中', value: '维护中' },
+                    { label: '异常', value: '异常' },
+                  ]}
+                />
+              </Form.Item>
             </div>
-            <label className="form-field m-0">
-              <span>资产责任团队</span>
-              <input
+            <Form.Item label="资产责任团队" className="mb-0">
+              <Input
                 value={editHostTarget.owner}
-                onChange={(e) => setEditHostTarget({ ...editHostTarget, owner: e.target.value })}
+                onChange={(val) => setEditHostTarget({ ...editHostTarget, owner: val })}
               />
-            </label>
-          </div>
+            </Form.Item>
+          </Form>
         )}
-      </LegacyAppModal>
+      </AppModal>
 
       {/* Delete Host Confirmation Modal */}
       <ConfirmActionModal
@@ -1800,54 +1804,59 @@ const CmdbHostList: React.FC<{
       />
 
       {/* Web SSH Bastion Drawer */}
-      <LegacyAppDrawer
+      <AppDrawer
         visible={!!terminalHost}
-        width="lg"
+        size="lg"
         title={`Web SSH 免密终端 · ${terminalHost?.name ?? ''}`}
-        subtitle={
-          terminalHost
-            ? `${terminalHost.sshUser}@${terminalHost.ip}:${terminalHost.sshPort} · 托管凭据 ${terminalHost.credentialName}（全程免明文密码注入）`
-            : ''
-        }
-        onClose={() => setTerminalHost(null)}
+        onCancel={() => setTerminalHost(null)}
+        footer={null}
       >
         {terminalHost && (
-          <div className="p-4 flex flex-col gap-3">
+          <div className="flex flex-col gap-3">
+            <div className="text-caption text-[var(--text-secondary)]">
+              <span className="mono">
+                {terminalHost.sshUser}@{terminalHost.ip}:{terminalHost.sshPort}
+              </span>{' '}
+              · 托管凭据 <span className="mono">{terminalHost.credentialName}</span>
+              （全程免明文密码注入）
+            </div>
+
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <Space size={6} wrap>
                 {['uptime', 'df -h', 'free -m', 'uname -a', 'whoami'].map((quick) => (
-                  <button
+                  <Button
                     key={quick}
-                    type="button"
-                    className="btn btn-sm mono"
+                    size="mini"
+                    className="mono"
                     onClick={() => setTerminalCmd(quick)}
                   >
                     {quick}
-                  </button>
+                  </Button>
                 ))}
-              </div>
+              </Space>
               <StatusBadge tone="ok">SSH 会话审计录制中</StatusBadge>
             </div>
 
-            <pre className="p-4 rounded-lg bg-[#0b1220] text-[#d6e0ee] mono text-[13px] leading-relaxed min-h-[340px] max-h-[460px] overflow-y-auto m-0">
+            <pre className="p-4 rounded-[var(--radius-md)] bg-[var(--shell-sider-bg)] text-[var(--shell-sider-text)] mono text-body-sm leading-relaxed min-h-[340px] max-h-[460px] overflow-y-auto m-0">
               {terminalLines.join('\n')}
             </pre>
 
-            <form onSubmit={handleTerminalSubmit} className="flex items-center gap-2">
-              <input
-                className="flex-1 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] mono text-[13px]"
+            <div className="flex items-center gap-2">
+              <Input
+                className="flex-1 mono"
                 value={terminalCmd}
-                onChange={(e) => setTerminalCmd(e.target.value)}
+                onChange={setTerminalCmd}
+                onPressEnter={executeTerminalCommand}
                 placeholder="输入诊断命令（如 uptime / df -h / free -m / uname -a）按回车执行..."
               />
-              <button type="submit" className="btn btn-primary">
+              <Button type="primary" onClick={executeTerminalCommand}>
                 发送命令
-              </button>
-            </form>
+              </Button>
+            </div>
           </div>
         )}
-      </LegacyAppDrawer>
-    </LegacyPageContainer>
+      </AppDrawer>
+    </PageContainer>
   );
 };
 

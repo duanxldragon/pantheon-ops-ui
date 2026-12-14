@@ -1,17 +1,16 @@
 import React from 'react';
 import {
-  Activity,
-  Box,
-  Boxes,
-  Cpu,
-  Database,
-  GitBranch,
-  Layers,
-  Network,
-  Rocket,
-  Server,
-  Terminal,
-} from 'lucide-react';
+  IconApps,
+  IconBranch,
+  IconCodeSandbox,
+  IconCommand,
+  IconCompass,
+  IconDriveFile,
+  IconMindMapping,
+  IconSend,
+  IconStorage,
+  IconThunderbolt,
+} from '@arco-design/web-react/icon';
 import {
   baseNavItems,
   baseViewPaths,
@@ -31,15 +30,15 @@ import {
 import type { NavItem, ShellRouterContract, View } from './types';
 
 export const opsSectionIcons: Record<string, React.ReactNode> = {
-  cmdb: <Server size={15} />,
-  bizscope: <Layers size={15} />,
-  database: <Database size={15} />,
-  middleware: <Cpu size={15} />,
-  services: <Network size={15} />,
-  deploy: <Rocket size={15} />,
-  k8s: <Boxes size={15} />,
-  argocd: <GitBranch size={15} />,
-  observability: <Activity size={15} />,
+  cmdb: <IconStorage />,
+  bizscope: <IconApps />,
+  database: <IconDriveFile />,
+  middleware: <IconThunderbolt />,
+  services: <IconMindMapping />,
+  deploy: <IconSend />,
+  k8s: <IconCodeSandbox />,
+  argocd: <IconBranch />,
+  observability: <IconCompass />,
 };
 
 export const opsOnlyNavItems: NavItem[] = [
@@ -64,25 +63,25 @@ const sharedQuickActions: ShellRouterContract['quickActions'] = [
   {
     title: '批量录入 CMDB 主机',
     desc: '支持手工清单或一次性 SSH 硬件规格探测',
-    icon: <Server size={15} />,
+    icon: <IconStorage />,
     targetView: 'cmdb',
   },
   {
     title: '快速命令执行 (Ad-hoc)',
     desc: '复用托管凭据批量执行巡检脚本',
-    icon: <Terminal size={15} />,
+    icon: <IconCommand />,
     targetView: 'adhoc',
   },
   {
     title: '发起主机部署任务',
     desc: '面向虚拟机下发软件包、组件或进程升级',
-    icon: <Rocket size={15} />,
+    icon: <IconSend />,
     openOverlay: 'deployConfirm',
   },
   {
     title: '查看 K8s 工作负载',
     desc: '多集群 Deployment / Pod 实时状态',
-    icon: <Box size={15} />,
+    icon: <IconCodeSandbox />,
     targetView: 'k8s',
   },
 ];

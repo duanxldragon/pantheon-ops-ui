@@ -1,5 +1,26 @@
 import React, { useMemo, useState } from 'react';
-import { LegacyAppDrawer, LegacyPageContainer } from '../../../components';
+import {
+  Button,
+  Card,
+  Descriptions,
+  Input,
+  Radio,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import { IconLink, IconSearch } from '@arco-design/web-react/icon';
+import {
+  AppDrawer,
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SideRailNote,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
+} from '../../../components';
 import type { View } from '../../../core/router/types';
 import { BusinessPageHeader, ResourceFormModal, StatusBadge, useOpsWorkflow } from '../shared';
 
@@ -11,6 +32,8 @@ interface LogLine {
   traceId: string;
   logger: string;
 }
+
+const HISTOGRAM_BUCKETS = [12, 18, 14, 22, 19, 28, 35, 31, 44, 62, 88, 76, 58, 71, 48, 32];
 
 const LogExplorer: React.FC<{
   onView: (v: View) => void;
@@ -36,9 +59,30 @@ const LogExplorer: React.FC<{
         logger: 'pantheon.otel.hostagent',
       }));
     const appLogs: LogLine[] = [
-      { time: '14:32:19.102', level: 'ERROR', pod: 'payment-7d9f', msg: 'failed to acquire db connection after 2400ms', traceId: 'a84f…291c', logger: 'com.pantheon.pay.PoolManager' },
-      { time: '14:32:18.731', level: 'WARN', pod: 'ops-prod-02', msg: '/data disk usage reached 93% watermark', traceId: 'disk-warn-02', logger: 'node_exporter.filesystem' },
-      { time: '14:32:17.408', level: 'ERROR', pod: 'payment-a81c', msg: 'payment transaction timeout order=92841', traceId: 'b19e…8a72', logger: 'com.pantheon.pay.PayService' },
+      {
+        time: '14:32:19.102',
+        level: 'ERROR',
+        pod: 'payment-7d9f',
+        msg: 'failed to acquire db connection after 2400ms',
+        traceId: 'a84f…291c',
+        logger: 'com.pantheon.pay.PoolManager',
+      },
+      {
+        time: '14:32:18.731',
+        level: 'WARN',
+        pod: 'ops-prod-02',
+        msg: '/data disk usage reached 93% watermark',
+        traceId: 'disk-warn-02',
+        logger: 'node_exporter.filesystem',
+      },
+      {
+        time: '14:32:17.408',
+        level: 'ERROR',
+        pod: 'payment-a81c',
+        msg: 'payment transaction timeout order=92841',
+        traceId: 'b19e…8a72',
+        logger: 'com.pantheon.pay.PayService',
+      },
     ];
     return [...dynamicHostLogs, ...appLogs];
   }, [hosts]);
@@ -49,8 +93,91 @@ const LogExplorer: React.FC<{
     return levelOk && hostOk;
   });
 
+  const hostSelectOptions = useMemo(
+    () => [
+      { label: '全部已采集主机/Pod', value: '全部节点' },
+      ...hosts
+        .filter((h) => h.monitoringStatus === '采集中')
+        .map((h) => ({
+          label: `${h.name} (${h.ip})`,
+          value: h.name,
+        })),
+    ],
+    [hosts],
+  );
+
+  const columns: ColumnProps<LogLine>[] = [
+    {
+      title: '时间',
+      dataIndex: 'time',
+      width: 124,
+      render: (val: string) => (
+        <span className="mono text-caption text-[var(--text-secondary)] whitespace-nowrap">
+          {val}
+        </span>
+      ),
+    },
+    {
+      title: '级别',
+      dataIndex: 'level',
+      width: 92,
+      render: (level: string) => (
+        <Tag
+          size="small"
+          color={level === 'ERROR' ? 'red' : level === 'WARN' ? 'orange' : 'arcoblue'}
+        >
+          {level}
+        </Tag>
+      ),
+    },
+    {
+      title: '节点 / Pod',
+      dataIndex: 'pod',
+      width: 148,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate mono text-caption text-[var(--text-secondary)]">
+            {val}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '日志消息',
+      dataIndex: 'msg',
+      width: 440,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <code className="block truncate mono text-caption text-[var(--text-primary)]">{val}</code>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '操作',
+      width: TABLE_ACTION_COLUMN_WIDTH.single,
+      fixed: 'right',
+      render: (_: unknown, row: LogLine) => (
+        <Button
+          type="text"
+          size="mini"
+          onClick={(e) => {
+            e.stopPropagation();
+            setActiveLog(row);
+          }}
+        >
+          上下文
+        </Button>
+      ),
+    },
+  ];
+
+  const errorCount = allLogLines.filter((l) => l.level === 'ERROR').length;
+  const warnCount = allLogLines.filter((l) => l.level === 'WARN').length;
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="可观测中心 / 日志"
         title="日志检索与模式分析"
@@ -60,125 +187,151 @@ const LogExplorer: React.FC<{
         onSecondaryAction={(msg) => onToast(msg, '日志检索')}
       />
 
-      <div className="query-bar dark-query">
-        <span className="query-bar-tag text-[#94a3b8]">LogQL</span>
-        <select
-          className="bg-[#1e293b] text-[#e2e8f0] text-[12px] px-2 py-1 rounded border border-[#334155] mono"
-          value={selectedHostFilter}
-          onChange={(e) => {
-            const v = e.target.value;
-            setSelectedHostFilter(v);
-            setLogQuery(
-              v === '全部节点'
-                ? `{domain="${observabilityFocus.domain}"}`
-                : `{host="${v}"}`,
-            );
-          }}
-          aria-label="筛选 CMDB 主机日志"
-        >
-          <option value="全部节点">全部已采集主机/Pod</option>
-          {hosts
-            .filter((h) => h.monitoringStatus === '采集中')
-            .map((h) => (
-              <option key={h.ip} value={h.name}>
-                {h.name} ({h.ip})
-              </option>
-            ))}
-        </select>
-        <input value={logQuery} onChange={(e) => setLogQuery(e.target.value)} aria-label="LogQL 查询语句" />
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() => onToast('日志检索完成', `共命中 ${logLines.length} 条示例错误日志`)}
-        >
-          执行查询
-        </button>
-      </div>
-
-      <div className="logs-layout">
-        <aside className="log-fields">
-          <div className="card-head">
-            <strong className="text-[14px]">日志级别筛选</strong>
-          </div>
-          {(
-            [
-              { id: 'ALL', label: '全部日志', count: '4' },
-              { id: 'ERROR', label: 'ERROR', count: '2' },
-              { id: 'WARN', label: 'WARN', count: '1' },
-            ] as const
-          ).map((f) => (
-            <button
-              type="button"
-              key={f.id}
-              className={`log-field-row ${logLevelFilter === f.id ? 'active' : ''}`}
-              onClick={() => setLogLevelFilter(f.id)}
-            >
-              <strong>{f.label}</strong>
-              <span className="tabular">{f.count}</span>
-            </button>
-          ))}
-          <div className="card-head mt-2">
-            <strong className="text-[14px]">高频字段</strong>
-          </div>
-          {[
-            ['pod', '3 values'],
-            ['trace_id', '246 values'],
-            ['host', '2 values'],
-            ['logger', '8 values'],
-          ].map(([k, v]) => (
-            <div key={k} className="log-field-row">
-              <strong>{k}</strong>
-              <span>{v}</span>
-            </div>
-          ))}
-        </aside>
-
-        <section className="min-w-0">
-          <div className="log-histogram">
-            {[12, 18, 14, 22, 19, 28, 35, 31, 44, 62, 88, 76, 58, 71, 48, 32].map((h, i) => (
-              <span key={i} style={{ height: h }} className={i > 8 && i < 13 ? 'hot' : ''} />
-            ))}
-          </div>
-          {logLines.map((l) => (
-            <div
-              key={l.time}
-              className={`log-line cursor-pointer ${l.level === 'ERROR' ? 'error' : ''}`}
-              onClick={() => setActiveLog(l)}
-            >
-              <time>{l.time}</time>
-              <b>{l.level}</b>
-              <span className="text-[#94a3b8]">{l.pod}</span>
-              <code>{l.msg}</code>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveLog(l);
-                }}
-              >
-                上下文
-              </button>
-            </div>
-          ))}
-        </section>
-
-        <aside className="p-4 border-l border-[#243247]">
-          <div className="panel-heading text-white">异常模式</div>
-          <strong className="block text-[32px] text-[#ff858d] tabular leading-tight">284</strong>
-          <p className="mono text-[13px] text-[#e2e8f0] my-1">connection timeout</p>
-          <small className="block text-[12px] text-[#94a3b8] mb-4">
-            集中出现在发布 v2.7.1 之后
-          </small>
-          <button
-            type="button"
-            className="btn btn-primary btn-wide"
-            onClick={() => onView('traces')}
+      <Card className="page-panel">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Tag color="arcoblue" className="mono">
+            LogQL
+          </Tag>
+          <Select
+            style={{ width: 224 }}
+            value={selectedHostFilter}
+            options={hostSelectOptions}
+            aria-label="筛选 CMDB 主机日志"
+            onChange={(v) => {
+              setSelectedHostFilter(v);
+              setLogQuery(
+                v === '全部节点' ? `{domain="${observabilityFocus.domain}"}` : `{host="${v}"}`,
+              );
+            }}
+          />
+          <Input
+            className="flex-1 min-w-[240px] mono"
+            value={logQuery}
+            onChange={(val) => setLogQuery(val)}
+            aria-label="LogQL 查询语句"
+            onPressEnter={() =>
+              onToast('日志检索完成', `共命中 ${logLines.length} 条示例错误日志`)
+            }
+          />
+          <Button
+            type="primary"
+            icon={<IconSearch />}
+            onClick={() => onToast('日志检索完成', `共命中 ${logLines.length} 条示例错误日志`)}
           >
-            关联 Trace 链路
-          </button>
-        </aside>
-      </div>
+            执行查询
+          </Button>
+        </div>
+      </Card>
+
+      <PageSplitLayout
+        rail={
+          <div className="flex flex-col gap-3">
+            <SideRailPanel title="异常模式">
+              <div className="mb-3">
+                <span
+                  className="block text-display font-semibold tabular leading-tight"
+                  style={{ color: 'var(--color-error)' }}
+                >
+                  284
+                </span>
+                <p className="mono text-body-sm font-medium text-[var(--text-primary)] my-1">
+                  connection timeout
+                </p>
+                <span className="block text-caption text-[var(--text-secondary)]">
+                  集中出现在发布 v2.7.1 之后
+                </span>
+              </div>
+              <div className="mb-3">
+                <SideRailNote
+                  tone="danger"
+                  title="根因下钻建议"
+                  description="异常堆栈指向支付库连接池获取超时，可一键跳转关联 Trace 瀑布图核对慢 Span。"
+                />
+              </div>
+              <Button
+                type="primary"
+                long
+                icon={<IconLink />}
+                onClick={() => onView('traces')}
+              >
+                关联 Trace 链路
+              </Button>
+            </SideRailPanel>
+
+            <SideRailPanel title="高频字段">
+              <div className="flex flex-col divide-y divide-[var(--panel-border)]">
+                {[
+                  ['pod', '3 values'],
+                  ['trace_id', '246 values'],
+                  ['host', '2 values'],
+                  ['logger', '8 values'],
+                ].map(([k, v]) => (
+                  <div
+                    key={k}
+                    className="py-2 flex items-center justify-between text-body-sm"
+                  >
+                    <span className="mono font-medium text-[var(--text-primary)]">{k}</span>
+                    <span className="text-caption text-[var(--text-secondary)] tabular">{v}</span>
+                  </div>
+                ))}
+              </div>
+            </SideRailPanel>
+          </div>
+        }
+      >
+        <Card className="page-panel">
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+            <Radio.Group
+              type="button"
+              value={logLevelFilter}
+              onChange={(val) => setLogLevelFilter(val as 'ALL' | 'ERROR' | 'WARN')}
+              options={[
+                { label: `全部日志 (${allLogLines.length})`, value: 'ALL' },
+                { label: `ERROR (${errorCount})`, value: 'ERROR' },
+                { label: `WARN (${warnCount})`, value: 'WARN' },
+              ]}
+            />
+            <span className="text-caption text-[var(--text-secondary)] tabular">
+              当前命中 {logLines.length} 条日志记录
+            </span>
+          </div>
+
+          <div
+            className="h-20 flex items-end gap-1.5 px-3 py-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] mb-3"
+            aria-label="日志吞吐与错误突增直方图"
+          >
+            {HISTOGRAM_BUCKETS.map((h, i) => {
+              const isHot = i > 8 && i < 13;
+              return (
+                <span
+                  key={`${i}-${h}`}
+                  className="flex-1 rounded-t-[2px]"
+                  style={{
+                    height: `${Math.round((h / 92) * 100)}%`,
+                    backgroundColor: isHot ? 'var(--color-error)' : 'var(--brand-primary)',
+                    opacity: isHot ? 0.9 : 0.65,
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          <AppTable<LogLine>
+            rowKey={(r) => `${r.time}-${r.pod}`}
+            columns={columns}
+            data={logLines}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            onRow={(row) => ({
+              onClick: () => setActiveLog(row),
+              className:
+                row.level === 'ERROR'
+                  ? 'cursor-pointer bg-[var(--color-error-bg)]'
+                  : 'cursor-pointer',
+            })}
+          />
+        </Card>
+      </PageSplitLayout>
 
       <ResourceFormModal
         visible={saveModalOpen}
@@ -186,9 +339,26 @@ const LogExplorer: React.FC<{
         subtitle="将常用错误关键字过滤与正则提取保存为快捷视图"
         submitLabel="保存日志视图"
         fields={[
-          { name: 'name', label: '视图名称', required: true, placeholder: '例如：支付连接池超时专项排查' },
-          { name: 'query', label: 'LogQL 查询表达式', type: 'code', defaultValue: logQuery, required: true },
-          { name: 'retention', label: '检索归档标签', type: 'select', options: ['生产故障排查', '安全审计追踪', '常规性能分析'], required: true },
+          {
+            name: 'name',
+            label: '视图名称',
+            required: true,
+            placeholder: '例如：支付连接池超时专项排查',
+          },
+          {
+            name: 'query',
+            label: 'LogQL 查询表达式',
+            type: 'code',
+            defaultValue: logQuery,
+            required: true,
+          },
+          {
+            name: 'retention',
+            label: '检索归档标签',
+            type: 'select',
+            options: ['生产故障排查', '安全审计追踪', '常规性能分析'],
+            required: true,
+          },
         ]}
         onCancel={() => setSaveModalOpen(false)}
         onSubmit={(vals) => {
@@ -198,74 +368,90 @@ const LogExplorer: React.FC<{
         }}
       />
 
-      <LegacyAppDrawer
-        visible={!!activeLog}
+      <AppDrawer
+        visible={Boolean(activeLog)}
+        size="md"
         title="结构化日志上下文"
-        subtitle={activeLog ? `${activeLog.time} · ${activeLog.pod}` : ''}
-        onClose={() => setActiveLog(null)}
+        onCancel={() => setActiveLog(null)}
         footer={
-          <>
-            <button type="button" className="btn btn-sm" onClick={() => setActiveLog(null)}>
-              关闭
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
+          <Space size={8}>
+            <Button onClick={() => setActiveLog(null)}>关闭</Button>
+            <Button
+              type="primary"
               onClick={() => {
                 setActiveLog(null);
                 onView('traces');
               }}
             >
               跳转 Trace 瀑布图
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
         {activeLog && (
-          <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <StatusBadge tone={activeLog.level === 'ERROR' ? 'danger' : 'warn'}>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <StatusBadge
+                tone={
+                  activeLog.level === 'ERROR'
+                    ? 'danger'
+                    : activeLog.level === 'WARN'
+                      ? 'warn'
+                      : 'ok'
+                }
+              >
                 {activeLog.level}
               </StatusBadge>
-              <span className="mono text-[12px] text-[var(--text-secondary)]">trace_id: {activeLog.traceId}</span>
+              <span className="mono text-caption text-[var(--text-secondary)]">
+                {activeLog.time} · trace_id: {activeLog.traceId}
+              </span>
             </div>
-            <div className="panel p-3.5">
-              <strong className="block text-[13px] mb-2">结构化标签字段</strong>
-              <dl className="kv-dl m-0">
-                <dt>service</dt>
-                <dd>payment-service</dd>
-                <dt>env</dt>
-                <dd>prod</dd>
-                <dt>pod</dt>
-                <dd className="mono">{activeLog.pod}</dd>
-                <dt>logger</dt>
-                <dd className="mono text-[12px]">{activeLog.logger}</dd>
-                <dt>trace_id</dt>
-                <dd className="mono">{activeLog.traceId}</dd>
-              </dl>
+
+            <div>
+              <span className="block text-body-sm font-medium text-[var(--text-primary)] mb-2">
+                结构化标签字段
+              </span>
+              <Descriptions
+                column={1}
+                border
+                size="small"
+                data={[
+                  { label: 'service', value: 'payment-service' },
+                  { label: 'env', value: 'prod' },
+                  { label: 'pod', value: <span className="mono">{activeLog.pod}</span> },
+                  {
+                    label: 'logger',
+                    value: <span className="mono text-caption">{activeLog.logger}</span>,
+                  },
+                  { label: 'trace_id', value: <span className="mono">{activeLog.traceId}</span> },
+                ]}
+              />
             </div>
-            <div className="panel p-3.5">
-              <strong className="block text-[13px] mb-2">完整原始日志载荷</strong>
-              <pre className="p-3 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] whitespace-pre-wrap m-0">
-{JSON.stringify(
-  {
-    ts: activeLog.time,
-    level: activeLog.level,
-    service: 'payment-service',
-    pod: activeLog.pod,
-    trace_id: activeLog.traceId,
-    logger: activeLog.logger,
-    message: activeLog.msg,
-  },
-  null,
-  2,
-)}
+
+            <div>
+              <span className="block text-body-sm font-medium text-[var(--text-primary)] mb-2">
+                完整原始日志载荷
+              </span>
+              <pre className="p-3 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] text-[var(--text-primary)] mono text-caption whitespace-pre-wrap m-0">
+                {JSON.stringify(
+                  {
+                    ts: activeLog.time,
+                    level: activeLog.level,
+                    service: 'payment-service',
+                    pod: activeLog.pod,
+                    trace_id: activeLog.traceId,
+                    logger: activeLog.logger,
+                    message: activeLog.msg,
+                  },
+                  null,
+                  2,
+                )}
               </pre>
             </div>
           </div>
         )}
-      </LegacyAppDrawer>
-    </LegacyPageContainer>
+      </AppDrawer>
+    </PageContainer>
   );
 };
 

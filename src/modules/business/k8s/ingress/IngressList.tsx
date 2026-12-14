@@ -1,26 +1,48 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  Download,
-  Globe,
-  Lock,
-  Network,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Unlock,
-  Upload,
-} from 'lucide-react';
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Dropdown,
+  Form,
+  Grid,
+  Input,
+  InputNumber,
+  Menu,
+  Select,
+  Space,
+  Tabs,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconCheck,
+  IconCode,
+  IconCopy,
+  IconDelete,
+  IconDownload,
+  IconEdit,
+  IconEye,
+  IconLaunch,
+  IconLock,
+  IconMindMapping,
+  IconMore,
+  IconPlus,
+  IconRefresh,
+  IconUnlock,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -31,10 +53,13 @@ import {
   DataImportModal,
   DetailAuditDrawer,
   MetricCardGrid,
-  StatusBadge,
 } from '../../shared';
 import { ClusterContextBar } from '../shared/ClusterContextBar';
 import { useK8sClusters } from '../shared/K8sClusterContext';
+
+const Row = Grid.Row;
+const Col = Grid.Col;
+const FormItem = Form.Item;
 
 export type IngressPathType = 'Prefix' | 'Exact';
 
@@ -66,6 +91,16 @@ export interface IngressRouteRow {
   state: string;
   tone: Tone;
   diagnosis: string;
+}
+
+const SELECTED_ROW_CLASS = '[&>td]:bg-[var(--brand-primary-muted)]!';
+
+function toneToTagColor(tone: Tone): 'green' | 'orange' | 'red' | 'arcoblue' | 'gray' {
+  if (tone === 'ok') return 'green';
+  if (tone === 'warn') return 'orange';
+  if (tone === 'danger') return 'red';
+  if (tone === 'run') return 'arcoblue';
+  return 'gray';
 }
 
 const INITIAL_INGRESSES: IngressRouteRow[] = [
@@ -573,8 +608,7 @@ spec:
     setModalOpen(true);
   };
 
-  const handleSaveIngress = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveIngress = () => {
     const resolvedName =
       editorTab === 'form'
         ? formName.trim()
@@ -721,8 +755,184 @@ spec:
   const formatPathsInline = (paths: IngressPathRule[]) =>
     paths.map((p) => `${p.path} (${p.pathType}) -> ${p.serviceName}:${p.servicePort}`).join(' ; ');
 
+  const columns: ColumnProps<IngressRouteRow>[] = [
+    {
+      title: '路由名称 / 命名空间',
+      dataIndex: 'name',
+      width: 164,
+      ellipsis: true,
+      render: (_: unknown, ing) => {
+        const sub = `${ing.ns} · ${ing.ingressClass}${ing.canaryWeight ? ` · 灰度 ${ing.canaryWeight}%` : ''}`;
+        return (
+          <div className="min-w-0" style={{ maxWidth: 146 }}>
+            <Tooltip content={ing.name}>
+              <div className="font-medium mono truncate text-[var(--text-primary)]">{ing.name}</div>
+            </Tooltip>
+            <Tooltip content={sub}>
+              <div className="text-caption mono text-[var(--text-tertiary)] truncate">{sub}</div>
+            </Tooltip>
+          </div>
+        );
+      },
+    },
+    {
+      title: '域名 (Host) / VIP',
+      dataIndex: 'host',
+      width: 152,
+      ellipsis: true,
+      render: (_: unknown, ing) => (
+        <div className="min-w-0" style={{ maxWidth: 136 }}>
+          <Tooltip content={`${ing.host} · VIP ${ing.loadBalancerIp}`}>
+            <div className="font-medium mono text-body-sm truncate text-[var(--text-primary)]">
+              {ing.host}
+            </div>
+          </Tooltip>
+          <div className="text-caption mono text-[var(--text-tertiary)] truncate">
+            VIP {ing.loadBalancerIp}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '路径转发规则',
+      dataIndex: 'paths',
+      width: 164,
+      ellipsis: true,
+      render: (_: unknown, ing) => {
+        const firstPath = ing.paths[0];
+        const summary = firstPath
+          ? `${firstPath.path} → ${firstPath.serviceName}:${firstPath.servicePort}`
+          : '-';
+        return (
+          <Tooltip content={formatPathsInline(ing.paths)}>
+            <div className="flex items-center gap-1 min-w-0" style={{ maxWidth: 148 }}>
+              <span className="mono text-caption text-[var(--text-primary)] truncate">
+                {summary}
+              </span>
+              {ing.paths.length > 1 && (
+                <Tag size="small" color="arcoblue" className="shrink-0">
+                  +{ing.paths.length - 1}
+                </Tag>
+              )}
+            </div>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: 'TLS 证书',
+      dataIndex: 'tlsEnabled',
+      width: 126,
+      ellipsis: true,
+      render: (_: unknown, ing) => {
+        if (!ing.tlsEnabled) {
+          return (
+            <span className="inline-flex items-center gap-1 text-caption text-[var(--text-tertiary)] whitespace-nowrap">
+              <IconUnlock />
+              <span>HTTP 明文</span>
+            </span>
+          );
+        }
+        const expiring = (ing.certDaysLeft ?? 99) <= 14;
+        return (
+          <div className="flex items-center gap-1.5 min-w-0" style={{ maxWidth: 110 }}>
+            <IconLock
+              className={
+                expiring
+                  ? 'text-[var(--color-warning)] shrink-0'
+                  : 'text-[var(--color-success)] shrink-0'
+              }
+            />
+            <div className="min-w-0">
+              <div
+                className={`tabular text-caption whitespace-nowrap ${
+                  expiring
+                    ? 'text-[var(--color-warning)] font-semibold'
+                    : 'text-[var(--text-primary)] font-medium'
+                }`}
+              >
+                剩余 {ing.certDaysLeft} 天
+              </div>
+              <Tooltip content={ing.tlsSecretName}>
+                <div className="mono text-caption text-[var(--text-tertiary)] truncate">
+                  {ing.tlsSecretName}
+                </div>
+              </Tooltip>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      title: '状态',
+      dataIndex: 'state',
+      width: 118,
+      render: (_: unknown, ing) => (
+        <Tag size="small" color={toneToTagColor(ing.tone)}>
+          {ing.state}
+        </Tag>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.compact,
+      render: (_: unknown, ing) => (
+        <div
+          className="inline-flex items-center gap-0.5 whitespace-nowrap"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button
+            type="text"
+            size="mini"
+            className="px-1.5!"
+            onClick={() => openEditModal(ing)}
+          >
+            编辑
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            className="px-1.5!"
+            onClick={() => setYamlPreviewTarget(ing)}
+          >
+            YAML
+          </Button>
+          <Dropdown
+            trigger="click"
+            position="br"
+            droplist={
+              <Menu
+                onClickMenuItem={(key) => {
+                  if (key === 'detail') setDrawerState({ row: ing, mode: 'detail' });
+                  if (key === 'remove') setRemoveTarget(ing);
+                }}
+              >
+                <Menu.Item key="detail">
+                  <IconEye className="mr-1.5" />
+                  详情
+                </Menu.Item>
+                <Menu.Item key="remove" className="text-[var(--color-error)]">
+                  <IconDelete className="mr-1.5" />
+                  移除
+                </Menu.Item>
+              </Menu>
+            }
+          >
+            <Button type="text" size="mini" className="px-1.5!" icon={<IconMore />}>
+              更多
+            </Button>
+          </Dropdown>
+        </div>
+      ),
+    },
+  ];
+
+  const hasFilters = Boolean(query.trim()) || statusFilter !== '全部' || selectedNs !== '全部';
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 应用路由`}
         title="七层应用路由与证书治理"
@@ -737,18 +947,12 @@ spec:
         onToast={onToast}
         extra={
           <>
-            <button type="button" className="btn btn-sm" onClick={handleSyncSnapshots}>
-              <RefreshCw size={13} />
-              <span>同步路由快照</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onView('k8sService')}
-            >
-              <Network size={13} />
-              <span>查看后端服务</span>
-            </button>
+            <Button icon={<IconRefresh />} onClick={handleSyncSnapshots}>
+              同步路由快照
+            </Button>
+            <Button icon={<IconMindMapping />} onClick={() => onView('k8sService')}>
+              查看后端服务
+            </Button>
           </>
         }
       />
@@ -787,387 +991,264 @@ spec:
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           activeIng ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title="七层转发规则与证书链路"
-              extra={<StatusBadge tone={activeIng.tone}>{activeIng.state}</StatusBadge>}
+              extra={
+                <Tag size="small" color={toneToTagColor(activeIng.tone)}>
+                  {activeIng.state}
+                </Tag>
+              }
             >
-              <div className="mb-3">
-                <strong className="block text-[15px] text-[var(--text-primary)] mono">
-                  {activeIng.name}
-                </strong>
-                <small className="text-[12px] text-[var(--text-muted)]">
-                  {activeCluster.name} / {activeIng.ns} · 最近同步 {activeIng.syncedAt}
-                </small>
+              <div>
+                <Tooltip content={activeIng.name}>
+                  <div className="font-semibold text-body-lg text-[var(--text-primary)] mono truncate">
+                    {activeIng.name}
+                  </div>
+                </Tooltip>
+                <div className="text-caption text-[var(--text-tertiary)] mt-0.5 truncate">
+                  {activeCluster.name} / <span className="mono">{activeIng.ns}</span> · 最近同步{' '}
+                  {activeIng.syncedAt}
+                </div>
               </div>
 
-              <div className="flex flex-col gap-1.5 text-[13px] mb-3">
-                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
+              <div className="flex flex-col gap-1.5 text-body-sm">
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] text-[var(--text-muted)]">外部访问入口</span>
-                    <StatusBadge
-                      tone={
+                    <span className="text-caption text-[var(--text-tertiary)]">外部访问入口</span>
+                    <Tag
+                      size="small"
+                      color={
                         !activeIng.tlsEnabled
-                          ? 'idle'
+                          ? 'gray'
                           : (activeIng.certDaysLeft ?? 99) <= 14
-                            ? 'warn'
-                            : 'ok'
+                            ? 'orange'
+                            : 'green'
                       }
                     >
                       {activeIng.tlsEnabled
                         ? `TLS · 余 ${activeIng.certDaysLeft} 天`
                         : 'HTTP 明文'}
-                    </StatusBadge>
+                    </Tag>
                   </div>
-                  <strong className="block mono text-[13px] mt-1 break-all">
+                  <div className="font-medium mono text-body-sm text-[var(--text-primary)] mt-1 break-all">
                     {activeIng.tlsEnabled ? 'https' : 'http'}://{activeIng.host}
-                  </strong>
-                  <small className="block mono text-[12px] text-[var(--text-muted)] mt-0.5">
-                    VIP {activeIng.loadBalancerIp}
-                    {activeIng.tlsSecretName ? ` · Secret/${activeIng.tlsSecretName}` : ''}
-                  </small>
+                  </div>
+                  <Tooltip
+                    content={`VIP ${activeIng.loadBalancerIp}${
+                      activeIng.tlsSecretName ? ` · Secret/${activeIng.tlsSecretName}` : ''
+                    }`}
+                  >
+                    <div className="mono text-caption text-[var(--text-tertiary)] mt-0.5 truncate">
+                      VIP {activeIng.loadBalancerIp}
+                      {activeIng.tlsSecretName ? ` · Secret/${activeIng.tlsSecretName}` : ''}
+                    </div>
+                  </Tooltip>
                 </div>
 
-                <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
+                <div
+                  className="text-center text-caption text-[var(--text-tertiary)] leading-none"
+                  aria-hidden="true"
+                >
+                  ↓
+                </div>
 
-                <div className="p-2.5 rounded-lg bg-[var(--primary-soft)] border border-[#c7d9ff]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[12px] text-[var(--primary)] font-semibold">
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] border border-[var(--panel-border-strong)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-caption text-[var(--brand-primary)] font-semibold truncate">
                       IngressClass: {activeIng.ingressClass}
                     </span>
-                    <span className="mono text-[12px] text-[var(--text-secondary)]">
+                    <span className="mono text-caption text-[var(--text-secondary)] shrink-0">
                       RV {activeIng.resourceVersion}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5 mt-1.5">
                     {activeIng.policyTags.length > 0 ? (
                       activeIng.policyTags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-2 py-0.5 rounded bg-[var(--surface)] border border-[#c7d9ff] text-[12px] text-[var(--text-secondary)]"
-                        >
+                        <Tag key={tag} size="small" color="arcoblue">
                           {tag}
-                        </span>
+                        </Tag>
                       ))
                     ) : (
-                      <small className="text-[12px] text-[var(--text-muted)]">默认转发策略</small>
+                      <span className="text-caption text-[var(--text-tertiary)]">默认转发策略</span>
                     )}
                   </div>
                 </div>
 
-                <div className="text-center text-[var(--text-muted)] leading-none">↓</div>
+                <div
+                  className="text-center text-caption text-[var(--text-tertiary)] leading-none"
+                  aria-hidden="true"
+                >
+                  ↓
+                </div>
 
-                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[12px] text-[var(--text-muted)]">
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)]">
+                  <div className="flex items-center justify-between mb-1.5 gap-2">
+                    <span className="text-caption text-[var(--text-tertiary)]">
                       Path 后端服务转发 ({activeIng.paths.length})
                     </span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm text-[var(--primary)]"
+                    <Button
+                      type="text"
+                      size="mini"
+                      icon={<IconLaunch />}
                       onClick={() => onView('k8sService')}
                     >
-                      <span>查看服务</span>
-                      <ArrowUpRight size={13} />
-                    </button>
+                      查看服务
+                    </Button>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
                     {activeIng.paths.map((rule) => (
                       <div
                         key={`${rule.path}-${rule.serviceName}`}
-                        className={`px-2.5 py-2 rounded border text-[12px] ${
+                        className={`px-2.5 py-2 rounded-[var(--radius-md)] border text-caption ${
                           rule.backendHealthy
-                            ? 'bg-[var(--surface)] border-[var(--border-subtle)]'
-                            : 'bg-[var(--danger-bg)] border-[var(--danger-border)]'
+                            ? 'bg-[var(--panel-bg-solid)] border-[var(--panel-border)]'
+                            : 'bg-[var(--color-error-bg)] border-[var(--danger-border)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <strong className="mono text-[12px]">
-                            {rule.path}{' '}
-                            <span className="font-normal text-[var(--text-muted)]">
-                              ({rule.pathType})
+                          <Tooltip content={`${rule.path} (${rule.pathType})`}>
+                            <span className="font-medium mono text-caption text-[var(--text-primary)] truncate">
+                              {rule.path}{' '}
+                              <span className="font-normal text-[var(--text-tertiary)]">
+                                ({rule.pathType})
+                              </span>
                             </span>
-                          </strong>
-                          <StatusBadge tone={rule.backendHealthy ? 'ok' : 'danger'}>
+                          </Tooltip>
+                          <Tag
+                            size="small"
+                            color={rule.backendHealthy ? 'green' : 'red'}
+                            className="shrink-0"
+                          >
                             {rule.backendHealthy ? '后端正常' : '后端失联'}
-                          </StatusBadge>
+                          </Tag>
                         </div>
-                        <small className="block mono text-[12px] text-[var(--text-secondary)] mt-1">
-                          → {rule.serviceName}:{rule.servicePort}
-                          {rule.backendNote ? ` · ${rule.backendNote}` : ''}
-                        </small>
+                        <Tooltip
+                          content={`→ ${rule.serviceName}:${rule.servicePort}${
+                            rule.backendNote ? ` · ${rule.backendNote}` : ''
+                          }`}
+                        >
+                          <div className="mono text-caption text-[var(--text-secondary)] mt-1 truncate">
+                            → {rule.serviceName}:{rule.servicePort}
+                            {rule.backendNote ? ` · ${rule.backendNote}` : ''}
+                          </div>
+                        </Tooltip>
                       </div>
                     ))}
                   </div>
                 </div>
               </div>
 
-              <div
-                className={`insight-box ${
+              <Alert
+                type={
                   activeIng.tone === 'danger'
-                    ? 'danger'
+                    ? 'error'
                     : activeIng.tone === 'warn'
-                      ? ''
+                      ? 'warning'
                       : 'info'
-                }`}
-              >
-                <strong>七层路由健康评估</strong>
-                <p>{activeIng.diagnosis}</p>
-              </div>
+                }
+                title="七层路由健康评估"
+                content={activeIng.diagnosis}
+              />
 
-              <div className="grid grid-cols-2 gap-2 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => openEditModal(activeIng)}
-                >
+              <div className="grid grid-cols-2 gap-2">
+                <Button size="small" icon={<IconEdit />} onClick={() => openEditModal(activeIng)}>
                   编辑转发规则
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                </Button>
+                <Button
+                  size="small"
+                  icon={<IconCode />}
                   onClick={() => setYamlPreviewTarget(activeIng)}
                 >
                   查看 YAML
-                </button>
+                </Button>
               </div>
 
-              <div className="flex flex-col gap-2 mt-2">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
-                  onClick={() => onView('k8sService')}
-                >
+              <div className="flex flex-col gap-2">
+                <Button type="primary" long onClick={() => onView('k8sService')}>
                   跳转后端 Service 端点核验
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-wide"
-                  onClick={() => setDrawerState({ row: activeIng, mode: 'audit' })}
-                >
+                </Button>
+                <Button long onClick={() => setDrawerState({ row: activeIng, mode: 'audit' })}>
                   查看变更审计记录
-                </button>
+                </Button>
               </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder="搜索路由名称、域名 Host、路径前缀或后端 Service"
-            filterOptions={[
-              '全部',
-              'HTTPS 正常',
-              '证书即将到期',
-              '后端异常',
-              '灰度分流',
-              'HTTP 明文',
-            ]}
-            filterValue={statusFilter}
-            onFilterChange={setStatusFilter}
-            onReset={() => {
-              setQuery('');
-              setStatusFilter('全部');
-              setSelectedNs('全部');
-            }}
-            extra={
-              <div className="flex items-center gap-2 flex-wrap">
-                <select
-                  className="filter-select"
-                  value={selectedNs}
-                  onChange={(e) => setSelectedNs(e.target.value)}
-                  aria-label="按命名空间筛选应用路由"
-                >
-                  {namespaceOptions.map((ns) => (
-                    <option key={ns} value={ns}>
-                      {ns === '全部' ? '命名空间：全部' : `NS: ${ns}`}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
-                  <Upload size={13} />
-                  <span>导入</span>
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-                  <Download size={13} />
-                  <span>导出</span>
-                </button>
-              </div>
+        <SearchToolbar
+          keyword={query}
+          keywordPlaceholder="搜索路由名称、域名 Host、路径前缀或后端 Service"
+          onKeywordChange={setQuery}
+          inlineFilters={
+            <>
+              <Select
+                style={{ width: 124 }}
+                value={selectedNs}
+                onChange={(val: string) => setSelectedNs(val)}
+                aria-label="按命名空间筛选应用路由"
+                options={namespaceOptions.map((ns) => ({
+                  label: ns === '全部' ? 'NS：全部' : `NS: ${ns}`,
+                  value: ns,
+                }))}
+              />
+              <Select
+                style={{ width: 124 }}
+                value={statusFilter}
+                onChange={(val: string) => setStatusFilter(val)}
+                aria-label="按路由状态筛选"
+                options={[
+                  { label: '状态：全部', value: '全部' },
+                  { label: 'HTTPS 正常', value: 'HTTPS 正常' },
+                  { label: '证书即将到期', value: '证书即将到期' },
+                  { label: '后端异常', value: '后端异常' },
+                  { label: '灰度分流', value: '灰度分流' },
+                  { label: 'HTTP 明文', value: 'HTTP 明文' },
+                ]}
+              />
+            </>
+          }
+          hasActiveFilters={hasFilters}
+          onClearAll={() => {
+            setQuery('');
+            setStatusFilter('全部');
+            setSelectedNs('全部');
+          }}
+          extra={
+            <Space size={6}>
+              <Button size="small" icon={<IconUpload />} onClick={() => setImportOpen(true)}>
+                导入
+              </Button>
+              <Button size="small" icon={<IconDownload />} onClick={() => setExportOpen(true)}>
+                导出
+              </Button>
+            </Space>
+          }
+        />
+
+        <Card className="page-panel overflow-hidden" bodyStyle={{ padding: 0 }}>
+          <AppTable<IngressRouteRow>
+            rowKey={(ing) => `${ing.ns}-${ing.name}`}
+            columns={columns}
+            data={visibleIngresses}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            emptyText="没有匹配的 Ingress 应用路由，请尝试调整筛选条件或新建七层转发规则"
+            rowClassName={(ing) =>
+              activeIng?.name === ing.name && activeIng?.ns === ing.ns ? SELECTED_ROW_CLASS : ''
             }
+            onRow={(ing) => ({
+              onClick: () => setSelectedName(ing.name),
+              className: 'cursor-pointer',
+            })}
           />
+        </Card>
+      </PageSplitLayout>
 
-          {visibleIngresses.length === 0 ? (
-            <LegacyPageEmpty
-              title="没有匹配的 Ingress 应用路由"
-              description="当前筛选条件下未找到对应的七层转发规则，可重置筛选或新建路由。"
-              action={
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setQuery('');
-                    setStatusFilter('全部');
-                    setSelectedNs('全部');
-                  }}
-                >
-                  重置筛选条件
-                </button>
-              }
-            />
-          ) : (
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>路由名称 / 命名空间</th>
-                  <th>域名 (Host) / VIP</th>
-                  <th>路径转发规则</th>
-                  <th>TLS 证书</th>
-                  <th>状态</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleIngresses.map((ing) => {
-                  const isSelected = activeIng?.name === ing.name && activeIng?.ns === ing.ns;
-                  const firstPath = ing.paths[0];
-                  return (
-                    <tr
-                      key={`${ing.ns}-${ing.name}`}
-                      onClick={() => setSelectedName(ing.name)}
-                      className={`cursor-pointer ${isSelected ? 'bg-[var(--surface-selected)]' : ''}`}
-                    >
-                      <td>
-                        <div className="flex items-center gap-2.5">
-                          <span className="record-badge-icon">
-                            <Globe size={14} />
-                          </span>
-                          <div className="min-w-0">
-                            <strong className="block mono whitespace-nowrap">{ing.name}</strong>
-                            <small className="block mono text-[12px] text-[var(--text-muted)] whitespace-nowrap">
-                              {ing.ns} · {ing.ingressClass}
-                              {ing.canaryWeight ? ` · ${ing.canaryWeight}%` : ''}
-                            </small>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <strong className="block mono text-[13px] whitespace-nowrap">
-                          {ing.host}
-                        </strong>
-                        <small className="block mono text-[12px] text-[var(--text-muted)] whitespace-nowrap">
-                          VIP {ing.loadBalancerIp}
-                        </small>
-                      </td>
-                      <td>
-                        {firstPath && (
-                          <span className="block mono text-[12px] whitespace-nowrap">
-                            {firstPath.path} → {firstPath.serviceName}:{firstPath.servicePort}
-                          </span>
-                        )}
-                        {ing.paths.length > 1 && (
-                          <small className="block text-[12px] text-[var(--primary)]">
-                            +{ing.paths.length - 1} 条附加路径规则
-                          </small>
-                        )}
-                      </td>
-                      <td>
-                        {ing.tlsEnabled ? (
-                          <div className="flex items-center gap-1.5">
-                            <Lock
-                              size={13}
-                              className={
-                                (ing.certDaysLeft ?? 99) <= 14
-                                  ? 'text-[var(--warning)] shrink-0'
-                                  : 'text-[var(--success)] shrink-0'
-                              }
-                            />
-                            <div className="min-w-0">
-                              <span
-                                className={`block tabular text-[12px] whitespace-nowrap ${
-                                  (ing.certDaysLeft ?? 99) <= 14
-                                    ? 'text-[var(--warning)] font-semibold'
-                                    : 'text-[var(--text-primary)] font-medium'
-                                }`}
-                              >
-                                剩余 {ing.certDaysLeft} 天
-                              </span>
-                              <small
-                                className="block mono text-[11px] text-[var(--text-muted)] truncate max-w-[132px]"
-                                title={ing.tlsSecretName}
-                              >
-                                {ing.tlsSecretName}
-                              </small>
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[12px] text-[var(--text-muted)] whitespace-nowrap">
-                            <Unlock size={13} />
-                            <span>HTTP 明文</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <StatusBadge tone={ing.tone}>{ing.state}</StatusBadge>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <div className="table-actions">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditModal(ing);
-                            }}
-                          >
-                            编辑
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setYamlPreviewTarget(ing);
-                            }}
-                          >
-                            YAML
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDrawerState({ row: ing, mode: 'detail' });
-                            }}
-                          >
-                            详情
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-[var(--danger)]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setRemoveTarget(ing);
-                            }}
-                          >
-                            移除
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </LegacyAppTable>
-          )}
-        </section>
-      </LegacyPageSplitLayout>
-
-      <LegacyAppModal
+      <AppModal
         visible={modalOpen}
         size="lg"
         title={
@@ -1175,144 +1256,145 @@ spec:
             ? `编辑应用路由 · ${editingRow.ns}/${editingRow.name}`
             : `创建应用路由 (Ingress) · ${activeCluster.name}`
         }
-        subtitle={`目标集群：${activeCluster.name} (${activeCluster.version})${
-          editingRow ? ` · RV ${editingRow.resourceVersion}` : ''
-        }`}
         onCancel={() => setModalOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setModalOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="k8s-ingress-editor-form" className="btn btn-primary">
-              {editingRow ? '保存路由变更' : '创建并发布路由'}
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setModalOpen(false)}
+            onSubmit={handleSaveIngress}
+            submitText={editingRow ? '保存路由变更' : '创建并发布路由'}
+          />
         }
       >
-        <div className="segmented w-full mb-4">
-          <button
-            type="button"
-            className={`flex-1 ${editorTab === 'form' ? 'on-blue' : ''}`}
-            onClick={() => setEditorTab('form')}
-          >
-            结构化路由规则
-          </button>
-          <button
-            type="button"
-            className={`flex-1 ${editorTab === 'yaml' ? 'on-blue' : ''}`}
-            onClick={() => setEditorTab('yaml')}
-          >
-            YAML 清单编辑
-          </button>
+        <div className="text-caption text-[var(--text-secondary)] mb-2">
+          目标集群：{activeCluster.name} ({activeCluster.version})
+          {editingRow ? ` · RV ${editingRow.resourceVersion}` : ''}
         </div>
 
-        <form id="k8s-ingress-editor-form" onSubmit={handleSaveIngress} className="flex flex-col gap-3">
-          {formError && (
-            <div className="insight-box danger m-0">
-              <p className="text-[var(--danger)]">{formError}</p>
-            </div>
-          )}
+        <Tabs
+          activeTab={editorTab}
+          onChange={(key) => setEditorTab(key as 'form' | 'yaml')}
+          type="line"
+        >
+          <Tabs.TabPane key="form" title="结构化路由规则" />
+          <Tabs.TabPane key="yaml" title="YAML 清单编辑" />
+        </Tabs>
 
+        {formError && <Alert type="error" content={formError} className="mb-3" />}
+
+        <Form
+          layout="vertical"
+          onSubmit={() => {
+            handleSaveIngress();
+          }}
+        >
           {editorTab === 'form' ? (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="form-field m-0">
-                  <span>路由名称</span>
-                  <input
-                    value={formName}
-                    disabled={Boolean(editingRow)}
-                    onChange={(e) => setFormName(e.target.value)}
-                    placeholder="例如：checkout-gateway-ing"
-                  />
-                </label>
-                <label className="form-field m-0">
-                  <span>所属命名空间</span>
-                  <select
-                    value={formNs}
-                    disabled={Boolean(editingRow)}
-                    onChange={(e) => setFormNs(e.target.value)}
-                  >
-                    {(activeCluster.namespaces.length > 0
-                      ? activeCluster.namespaces.map((n) => n.name)
-                      : ['default']
-                    ).map((ns) => (
-                      <option key={ns} value={ns}>
-                        {ns}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="form-field m-0">
-                  <span>网关控制器 (IngressClass)</span>
-                  <select value={formClass} onChange={(e) => setFormClass(e.target.value)}>
-                    <option value="nginx-external">nginx-external（公网入口）</option>
-                    <option value="nginx-internal">nginx-internal（内网入口）</option>
-                    <option value="traefik-edge">traefik-edge（边缘网关）</option>
-                    <option value="apisix-gateway">apisix-gateway（API 网关）</option>
-                  </select>
-                </label>
-              </div>
+              <Row gutter={12}>
+                <Col xs={24} sm={8}>
+                  <FormItem label="路由名称" required>
+                    <Input
+                      value={formName}
+                      disabled={Boolean(editingRow)}
+                      onChange={setFormName}
+                      placeholder="例如：checkout-gateway-ing"
+                    />
+                  </FormItem>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <FormItem label="所属命名空间" required>
+                    <Select
+                      value={formNs}
+                      disabled={Boolean(editingRow)}
+                      onChange={(val: string) => setFormNs(val)}
+                      options={(activeCluster.namespaces.length > 0
+                        ? activeCluster.namespaces.map((n) => n.name)
+                        : ['default']
+                      ).map((ns) => ({ label: ns, value: ns }))}
+                    />
+                  </FormItem>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <FormItem label="网关控制器 (IngressClass)">
+                    <Select
+                      value={formClass}
+                      onChange={(val: string) => setFormClass(val)}
+                      options={[
+                        { label: 'nginx-external（公网入口）', value: 'nginx-external' },
+                        { label: 'nginx-internal（内网入口）', value: 'nginx-internal' },
+                        { label: 'traefik-edge（边缘网关）', value: 'traefik-edge' },
+                        { label: 'apisix-gateway（API 网关）', value: 'apisix-gateway' },
+                      ]}
+                    />
+                  </FormItem>
+                </Col>
+              </Row>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="form-field m-0">
-                  <span>访问域名 (Host)</span>
-                  <input
-                    className="mono"
-                    value={formHost}
-                    onChange={(e) => setFormHost(e.target.value)}
-                    placeholder="例如：checkout.pantheon.io"
-                  />
-                </label>
-                <label className="form-field m-0">
-                  <span>HTTPS / TLS 模式</span>
-                  <select
-                    value={formTlsEnabled ? 'tls' : 'http'}
-                    onChange={(e) => setFormTlsEnabled(e.target.value === 'tls')}
-                  >
-                    <option value="tls">启用 HTTPS (绑定 TLS Secret)</option>
-                    <option value="http">仅 HTTP 明文（内网联调）</option>
-                  </select>
-                </label>
-                <label className="form-field m-0">
-                  <span>TLS 证书 Secret</span>
-                  <input
-                    className="mono"
-                    disabled={!formTlsEnabled}
-                    value={formTlsSecret}
-                    onChange={(e) => setFormTlsSecret(e.target.value)}
-                    placeholder="tls-pantheon-wildcard"
-                  />
-                </label>
-              </div>
+              <Row gutter={12}>
+                <Col xs={24} sm={8}>
+                  <FormItem label="访问域名 (Host)" required>
+                    <Input
+                      className="mono"
+                      value={formHost}
+                      onChange={setFormHost}
+                      placeholder="例如：checkout.pantheon.io"
+                    />
+                  </FormItem>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <FormItem label="HTTPS / TLS 模式">
+                    <Select
+                      value={formTlsEnabled ? 'tls' : 'http'}
+                      onChange={(val: string) => setFormTlsEnabled(val === 'tls')}
+                      options={[
+                        { label: '启用 HTTPS (绑定 TLS Secret)', value: 'tls' },
+                        { label: '仅 HTTP 明文（内网联调）', value: 'http' },
+                      ]}
+                    />
+                  </FormItem>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <FormItem label="TLS 证书 Secret">
+                    <Input
+                      className="mono"
+                      disabled={!formTlsEnabled}
+                      value={formTlsSecret}
+                      onChange={setFormTlsSecret}
+                      placeholder="tls-pantheon-wildcard"
+                    />
+                  </FormItem>
+                </Col>
+              </Row>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="form-field m-0">
-                  <span>单实例限流阈值 (RPS 注解)</span>
-                  <input
-                    className="mono"
-                    value={formRateLimit}
-                    onChange={(e) => setFormRateLimit(e.target.value)}
-                    placeholder="留空代表不限流，例如 2000"
-                  />
-                </label>
-                <label className="flex items-center gap-2.5 text-[13px] pt-6 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={formSslRedirect}
-                    onChange={(e) => setFormSslRedirect(e.target.checked)}
-                    className="w-4 h-4 accent-[var(--primary)]"
-                  />
-                  <span>自动将 80/HTTP 重定向至 443/HTTPS (ssl-redirect)</span>
-                </label>
-              </div>
+              <Row gutter={12}>
+                <Col xs={24} sm={12}>
+                  <FormItem label="单实例限流阈值 (RPS 注解)">
+                    <Input
+                      className="mono"
+                      value={formRateLimit}
+                      onChange={setFormRateLimit}
+                      placeholder="留空代表不限流，例如 2000"
+                    />
+                  </FormItem>
+                </Col>
+                <Col xs={24} sm={12}>
+                  <FormItem label="安全重定向策略">
+                    <div className="pt-1">
+                      <Checkbox checked={formSslRedirect} onChange={setFormSslRedirect}>
+                        自动将 80/HTTP 重定向至 443/HTTPS (ssl-redirect)
+                      </Checkbox>
+                    </div>
+                  </FormItem>
+                </Col>
+              </Row>
 
-              <div className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]">
+              <div className="p-3 rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-bg-solid)]">
                 <div className="flex items-center justify-between mb-2">
-                  <strong className="text-[13px]">HTTP Path 转发规则</strong>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <span className="font-medium text-body-sm text-[var(--text-primary)]">
+                    HTTP Path 转发规则
+                  </span>
+                  <Button
+                    size="small"
+                    icon={<IconPlus />}
                     onClick={() =>
                       setFormPaths((prev) => [
                         ...prev,
@@ -1326,151 +1408,157 @@ spec:
                       ])
                     }
                   >
-                    <Plus size={13} />
-                    <span>添加路径</span>
-                  </button>
+                    添加路径
+                  </Button>
                 </div>
 
                 <div className="flex flex-col gap-2">
                   {formPaths.map((rule, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-12 gap-2 items-center bg-[var(--surface)] p-2 rounded border border-[var(--border-subtle)]"
+                      className="grid grid-cols-12 gap-2 items-center bg-[var(--panel-muted)] p-2 rounded-[var(--radius-md)] border border-[var(--panel-border)]"
                     >
-                      <input
-                        className="col-span-4 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                        value={rule.path}
-                        placeholder="/api"
-                        aria-label="URL 路径"
-                        onChange={(e) =>
-                          setFormPaths((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, path: e.target.value } : r)),
-                          )
-                        }
-                      />
-                      <select
-                        className="col-span-2 text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                        value={rule.pathType}
-                        aria-label="匹配方式"
-                        onChange={(e) =>
-                          setFormPaths((prev) =>
-                            prev.map((r, i) =>
-                              i === idx
-                                ? { ...r, pathType: e.target.value as IngressPathType }
-                                : r,
-                            ),
-                          )
-                        }
-                      >
-                        <option value="Prefix">Prefix</option>
-                        <option value="Exact">Exact</option>
-                      </select>
-                      <input
-                        className="col-span-3 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                        value={rule.serviceName}
-                        placeholder="后端 Service"
-                        aria-label="后端 Service 名称"
-                        onChange={(e) =>
-                          setFormPaths((prev) =>
-                            prev.map((r, i) =>
-                              i === idx ? { ...r, serviceName: e.target.value } : r,
-                            ),
-                          )
-                        }
-                      />
-                      <input
-                        type="number"
-                        className="col-span-2 mono text-[13px] px-2 py-1.5 border border-[var(--border)] rounded"
-                        value={rule.servicePort}
-                        placeholder="端口"
-                        aria-label="后端 Service 端口"
-                        onChange={(e) =>
-                          setFormPaths((prev) =>
-                            prev.map((r, i) =>
-                              i === idx
-                                ? { ...r, servicePort: Number(e.target.value) || 80 }
-                                : r,
-                            ),
-                          )
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="col-span-1 btn btn-ghost btn-sm text-[var(--danger)] justify-center"
-                        disabled={formPaths.length <= 1}
-                        aria-label="删除路径规则"
-                        onClick={() =>
-                          setFormPaths((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      <div className="col-span-4">
+                        <Input
+                          className="mono"
+                          value={rule.path}
+                          placeholder="/api"
+                          aria-label="URL 路径"
+                          onChange={(val) =>
+                            setFormPaths((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, path: val } : r)),
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <Select
+                          value={rule.pathType}
+                          aria-label="匹配方式"
+                          options={[
+                            { label: 'Prefix', value: 'Prefix' },
+                            { label: 'Exact', value: 'Exact' },
+                          ]}
+                          onChange={(val: string) =>
+                            setFormPaths((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, pathType: val as IngressPathType } : r,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <Input
+                          className="mono"
+                          value={rule.serviceName}
+                          placeholder="后端 Service"
+                          aria-label="后端 Service 名称"
+                          onChange={(val) =>
+                            setFormPaths((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, serviceName: val } : r)),
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <InputNumber
+                          className="mono w-full"
+                          min={1}
+                          max={65535}
+                          value={rule.servicePort}
+                          placeholder="端口"
+                          aria-label="后端 Service 端口"
+                          onChange={(val) =>
+                            setFormPaths((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, servicePort: Number(val) || 80 } : r,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-span-1 flex justify-center">
+                        <Button
+                          type="text"
+                          status="danger"
+                          size="small"
+                          icon={<IconDelete />}
+                          disabled={formPaths.length <= 1}
+                          aria-label="删除路径规则"
+                          onClick={() =>
+                            setFormPaths((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
             </>
           ) : (
-            <label className="form-field m-0">
-              <span>Ingress Manifest YAML (networking.k8s.io/v1)</span>
-              <textarea
-                className="code min-h-[240px]"
+            <FormItem label="Ingress Manifest YAML (networking.k8s.io/v1)">
+              <Input.TextArea
+                className="mono"
+                autoSize={{ minRows: 10, maxRows: 18 }}
                 value={yamlDraft}
-                onChange={(e) => setYamlDraft(e.target.value)}
+                onChange={setYamlDraft}
               />
-            </label>
+            </FormItem>
           )}
-        </form>
-      </LegacyAppModal>
+        </Form>
+      </AppModal>
 
-      {yamlPreviewTarget && (
-        <LegacyAppModal
-          visible
-          size="lg"
-          title={`Manifest YAML · Ingress/${yamlPreviewTarget.name}`}
-          subtitle={`${activeCluster.name} / ${yamlPreviewTarget.ns} · ${yamlPreviewTarget.host}`}
-          onCancel={() => {
-            setYamlPreviewTarget(null);
-            setCopiedYaml(false);
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  const text = buildIngressYaml(
-                    activeCluster.name,
-                    activeCluster.endpoint,
-                    yamlPreviewTarget,
-                  );
-                  void navigator.clipboard?.writeText(text);
-                  setCopiedYaml(true);
-                  window.setTimeout(() => setCopiedYaml(false), 1800);
-                  onToast('YAML 已复制', `Ingress/${yamlPreviewTarget.name} 清单已复制到剪贴板`);
-                }}
-              >
-                {copiedYaml ? <Check size={13} /> : <Copy size={13} />}
-                <span>{copiedYaml ? '已复制' : '复制 YAML'}</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  setYamlPreviewTarget(null);
-                  setCopiedYaml(false);
-                }}
-              >
-                关闭
-              </button>
-            </>
-          }
-        >
-          <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0">
-            {buildIngressYaml(activeCluster.name, activeCluster.endpoint, yamlPreviewTarget)}
-          </pre>
-        </LegacyAppModal>
-      )}
+      <AppModal
+        visible={yamlPreviewTarget !== null}
+        size="lg"
+        title={yamlPreviewTarget ? `Manifest YAML · Ingress/${yamlPreviewTarget.name}` : ''}
+        onCancel={() => {
+          setYamlPreviewTarget(null);
+          setCopiedYaml(false);
+        }}
+        footer={
+          <Space>
+            <Button
+              icon={copiedYaml ? <IconCheck /> : <IconCopy />}
+              onClick={() => {
+                if (!yamlPreviewTarget) return;
+                const text = buildIngressYaml(
+                  activeCluster.name,
+                  activeCluster.endpoint,
+                  yamlPreviewTarget,
+                );
+                void navigator.clipboard?.writeText(text);
+                setCopiedYaml(true);
+                window.setTimeout(() => setCopiedYaml(false), 1800);
+                onToast('YAML 已复制', `Ingress/${yamlPreviewTarget.name} 清单已复制到剪贴板`);
+              }}
+            >
+              {copiedYaml ? '已复制' : '复制 YAML'}
+            </Button>
+            <Button
+              type="primary"
+              onClick={() => {
+                setYamlPreviewTarget(null);
+                setCopiedYaml(false);
+              }}
+            >
+              关闭
+            </Button>
+          </Space>
+        }
+      >
+        {yamlPreviewTarget && (
+          <>
+            <div className="text-caption text-[var(--text-secondary)] mb-2">
+              {activeCluster.name} / {yamlPreviewTarget.ns} · {yamlPreviewTarget.host}
+            </div>
+            <pre className="p-4 rounded-[var(--radius-md)] bg-[var(--panel-bg-solid)] border border-[var(--panel-border)] text-[var(--text-primary)] mono text-caption leading-relaxed overflow-x-auto m-0">
+              {buildIngressYaml(activeCluster.name, activeCluster.endpoint, yamlPreviewTarget)}
+            </pre>
+          </>
+        )}
+      </AppModal>
 
       {drawerState && (
         <DetailAuditDrawer
@@ -1665,7 +1753,7 @@ spec:
         onCancel={() => setExportOpen(false)}
         onExportDone={(summary) => onToast('导出成功', summary)}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 

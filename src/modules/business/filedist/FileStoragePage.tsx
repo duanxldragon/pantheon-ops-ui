@@ -1,11 +1,19 @@
 import React, { useState } from 'react';
-import { Activity, Database, Edit3, HardDrive, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Button, Card, Space, Tooltip } from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacySideRailPanel,
+  IconDelete,
+  IconEdit,
+  IconStorage,
+  IconThunderbolt,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../components';
 import type { Tone } from '../../../core/router/types';
 import {
@@ -78,8 +86,116 @@ const FileStoragePage: React.FC<{
 
   const active = storages.find((s) => s.id === selectedId) ?? storages[0];
 
+  const columns: ColumnProps<StorageBackendRecord>[] = [
+    {
+      title: '存储标识 / Bucket',
+      dataIndex: 'name',
+      width: 220,
+      ellipsis: true,
+      render: (_: unknown, s: StorageBackendRecord) => (
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="record-badge-icon shrink-0">
+            <IconStorage />
+          </span>
+          <div className="min-w-0 flex-1">
+            <Tooltip content={s.name}>
+              <span className="block font-medium mono truncate text-[var(--text-primary)]">
+                {s.name}
+              </span>
+            </Tooltip>
+            <Tooltip content={s.bucket}>
+              <span className="block mono text-caption text-[var(--text-tertiary)] truncate">
+                {s.bucket}
+              </span>
+            </Tooltip>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '驱动类型',
+      dataIndex: 'driver',
+      width: 140,
+      render: (val: string) => <span className="whitespace-nowrap">{val}</span>,
+    },
+    {
+      title: '连接端点',
+      dataIndex: 'endpoint',
+      width: 260,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block mono text-caption truncate">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '容量使用',
+      dataIndex: 'usage',
+      width: 190,
+      render: (val: string) => <span className="tabular whitespace-nowrap">{val}</span>,
+    },
+    {
+      title: '保留周期',
+      dataIndex: 'retentionDays',
+      width: 110,
+      render: (val: number) => <span className="tabular whitespace-nowrap">{val} 天</span>,
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 120,
+      render: (_: unknown, s: StorageBackendRecord) => (
+        <StatusBadge tone={s.tone}>{s.status}</StatusBadge>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      fixed: 'right',
+      render: (_: unknown, s: StorageBackendRecord) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToast(`存储端点 ${s.name} 探活正常`, 'S3 签名握手 7ms');
+            }}
+          >
+            测活
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconEdit />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditStorageTarget({ ...s });
+            }}
+          >
+            编辑
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            icon={<IconDelete />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeleteStorageTarget(s);
+            }}
+          >
+            删除
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 存储配置"
         title="制品存储后端与生命周期"
@@ -99,136 +215,76 @@ const FileStoragePage: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
-          <LegacySideRailPanel
-            title="存储桶详情与探活"
-            extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
-          >
-            <div className="flex items-center gap-2 mb-2">
-              <Database size={15} className="text-[var(--primary)]" />
-              <strong className="mono text-[14px]">{active.name}</strong>
-            </div>
-            <dl className="kv-dl">
-              <dt>存储驱动</dt>
-              <dd>{active.driver}</dd>
-              <dt>服务端点</dt>
-              <dd className="mono text-[12px] break-all">{active.endpoint}</dd>
-              <dt>Bucket 名称</dt>
-              <dd className="mono">{active.bucket}</dd>
-              <dt>访问凭证</dt>
-              <dd className="mono text-[#067647]">{active.maskedAk}</dd>
-              <dt>容量水位</dt>
-              <dd className="mono">{active.usage}</dd>
-              <dt>生命周期保留</dt>
-              <dd>{active.retentionDays} 天自动归档</dd>
-            </dl>
-
-            <button
-              type="button"
-              className="btn btn-primary btn-wide mt-3"
-              onClick={() =>
-                onToast(
-                  `存储桶「${active.name}」读写校验通过`,
-                  `HEAD Bucket 耗时 8ms · 多分片上传与签名下载正常`,
-                )
-              }
+      <PageSplitLayout
+        rail={
+          active ? (
+            <SideRailPanel
+              title="存储桶详情与探活"
+              extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
-              <Activity size={14} />
-              <span>执行读写连通性探测</span>
-            </button>
-          </LegacySideRailPanel>
+              <div className="flex items-center gap-2 mb-2">
+                <IconStorage className="text-[var(--brand-primary)]" />
+                <span className="font-medium mono">{active.name}</span>
+              </div>
+              <dl className="kv-dl">
+                <dt>存储驱动</dt>
+                <dd>{active.driver}</dd>
+                <dt>服务端点</dt>
+                <dd className="mono text-caption break-all">{active.endpoint}</dd>
+                <dt>Bucket 名称</dt>
+                <dd className="mono">{active.bucket}</dd>
+                <dt>访问凭证</dt>
+                <dd className="mono text-[var(--color-success)]">{active.maskedAk}</dd>
+                <dt>容量水位</dt>
+                <dd className="tabular">{active.usage}</dd>
+                <dt>生命周期保留</dt>
+                <dd className="tabular">{active.retentionDays} 天自动归档</dd>
+              </dl>
+
+              <Button
+                type="primary"
+                long
+                icon={<IconThunderbolt />}
+                className="mt-3"
+                onClick={() =>
+                  onToast(
+                    `存储桶「${active.name}」读写校验通过`,
+                    'HEAD Bucket 耗时 8ms · 多分片上传与签名下载正常',
+                  )
+                }
+              >
+                执行读写连通性探测
+              </Button>
+            </SideRailPanel>
+          ) : undefined
         }
       >
-        <section className="col-main">
-          <div className="card-head">
-            <div className="card-head-title">
-              <strong>制品与分发存储端点</strong>
-              <small>支撑受控文件库与组件安装离线包高速并发拉取</small>
-            </div>
-          </div>
-
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>存储标识 / Bucket</th>
-                <th>驱动类型</th>
-                <th>连接端点</th>
-                <th>容量使用</th>
-                <th>保留周期</th>
-                <th>状态</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {storages.map((s) => (
-                <tr
-                  key={s.id}
-                  className={active.id === s.id ? 'selected' : ''}
-                  onClick={() => setSelectedId(s.id)}
-                >
-                  <td>
-                    <div className="cell-primary">
-                      <span className="record-badge-icon">
-                        <HardDrive size={14} />
-                      </span>
-                      <div>
-                        <strong className="block mono text-[13px]">{s.name}</strong>
-                        <small className="mono text-[12px] text-[var(--text-muted)]">
-                          {s.bucket}
-                        </small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>{s.driver}</td>
-                  <td className="mono text-[12px]">{s.endpoint}</td>
-                  <td className="mono text-[12px]">{s.usage}</td>
-                  <td>{s.retentionDays} 天</td>
-                  <td>
-                    <StatusBadge tone={s.tone}>{s.status}</StatusBadge>
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToast(`存储端点 ${s.name} 探活正常`, 'S3 签名握手 7ms');
-                        }}
-                      >
-                        测活
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditStorageTarget({ ...s });
-                        }}
-                      >
-                        <Edit3 size={12} />
-                        <span>编辑</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-[var(--danger)]"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteStorageTarget(s);
-                        }}
-                      >
-                        <Trash2 size={12} />
-                        <span>删除</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
-        </section>
-      </LegacyPageSplitLayout>
+        <Card
+          className="page-panel"
+          title="制品与分发存储端点"
+          extra={
+            <span className="text-caption text-[var(--text-tertiary)]">
+              支撑受控文件库与组件安装离线包高速并发拉取
+            </span>
+          }
+        >
+          <AppTable<StorageBackendRecord>
+            rowKey="id"
+            data={storages}
+            columns={columns}
+            scroll={{ x: 'max-content' }}
+            pagination={false}
+            emptyText="暂无存储后端配置"
+            onRow={(record) => ({
+              onClick: () => setSelectedId(record.id),
+              className:
+                active?.id === record.id
+                  ? 'cursor-pointer bg-[var(--brand-primary-muted)]'
+                  : 'cursor-pointer',
+            })}
+          />
+        </Card>
+      </PageSplitLayout>
 
       <ResourceFormModal
         visible={createOpen}
@@ -251,7 +307,12 @@ const FileStoragePage: React.FC<{
             defaultValue: 'https://s3-dr.pantheon.internal:9000',
           },
           { name: 'bucket', label: 'Bucket 名称', required: true, defaultValue: 'pantheon-dr-files' },
-          { name: 'secret', label: 'AccessKey / SecretKey（自动掩码保护）', required: true, placeholder: '输入密钥后自动脱敏...' },
+          {
+            name: 'secret',
+            label: 'AccessKey / SecretKey（自动掩码保护）',
+            required: true,
+            placeholder: '输入密钥后自动脱敏...',
+          },
         ]}
         onCancel={() => setCreateOpen(false)}
         onSubmit={(vals) => {
@@ -273,6 +334,7 @@ const FileStoragePage: React.FC<{
           onToast(`已接入存储后端「${created.name}」`, `${created.endpoint} · 密钥已脱敏`);
         }}
       />
+
       <ResourceFormModal
         visible={editStorageTarget !== null}
         title={`编辑存储后端 · ${editStorageTarget?.name ?? ''}`}
@@ -287,8 +349,18 @@ const FileStoragePage: React.FC<{
             defaultValue: editStorageTarget?.driver ?? 'S3 / MinIO',
             required: true,
           },
-          { name: 'endpoint', label: 'Endpoint 地址', required: true, defaultValue: editStorageTarget?.endpoint ?? '' },
-          { name: 'bucket', label: 'Bucket 名称', required: true, defaultValue: editStorageTarget?.bucket ?? '' },
+          {
+            name: 'endpoint',
+            label: 'Endpoint 地址',
+            required: true,
+            defaultValue: editStorageTarget?.endpoint ?? '',
+          },
+          {
+            name: 'bucket',
+            label: 'Bucket 名称',
+            required: true,
+            defaultValue: editStorageTarget?.bucket ?? '',
+          },
           {
             name: 'retentionDays',
             label: '历史保留天数',
@@ -317,20 +389,17 @@ const FileStoragePage: React.FC<{
         }}
       />
 
-      <LegacyAppModal
+      <AppModal
         visible={deleteStorageTarget !== null}
         size="sm"
         title="确认解绑并删除存储后端"
-        subtitle={deleteStorageTarget ? `即将解绑存储后端「${deleteStorageTarget.name}」` : ''}
         onCancel={() => setDeleteStorageTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setDeleteStorageTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
+          <Space>
+            <Button onClick={() => setDeleteStorageTarget(null)}>取消</Button>
+            <Button
+              type="primary"
+              status="danger"
               onClick={() => {
                 if (!deleteStorageTarget) return;
                 setStorages((prev) => prev.filter((item) => item.id !== deleteStorageTarget.id));
@@ -339,15 +408,22 @@ const FileStoragePage: React.FC<{
               }}
             >
               确认删除
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <p className="text-[14px] text-[var(--text-secondary)] m-0">
-          删除仅解除平台与该存储端点的挂载连接，不会清空底层 S3/MinIO Bucket 内的既有对象。
-        </p>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+        <div className="flex flex-col gap-2">
+          {deleteStorageTarget ? (
+            <p className="m-0 font-medium text-[var(--text-primary)]">
+              即将解绑存储后端「{deleteStorageTarget.name}」
+            </p>
+          ) : null}
+          <p className="m-0 text-[var(--text-secondary)]">
+            删除仅解除平台与该存储端点的挂载连接，不会清空底层 S3/MinIO Bucket 内的既有对象。
+          </p>
+        </div>
+      </AppModal>
+    </PageContainer>
   );
 };
 

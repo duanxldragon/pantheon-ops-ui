@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Maximize2, Minus, Plus } from 'lucide-react';
+import { Button, Space, Tooltip } from '@arco-design/web-react';
+import { IconFullscreen, IconMinus, IconPlus } from '@arco-design/web-react/icon';
 
 export interface ScaledDagStageProps {
   logicalWidth: number;
@@ -43,28 +44,44 @@ const ScaledDagStage: React.FC<ScaledDagStageProps> = ({
   return (
     <div className="stage-viewport" ref={viewportRef}>
       <div className="canvas-tools-bar">
-        <div className="flex items-center gap-2 pointer-events-auto">{toolbarLeft}</div>
-        <div className="canvas-tools-group">
-          {toolbarRight}
-          <button
-            type="button"
-            onClick={() => onZoomChange(Math.max(0.55, Number((scale - 0.1).toFixed(2))))}
-            aria-label="缩小画布"
+        <div className="flex items-center gap-2 pointer-events-auto">
+          {toolbarLeft}
+        </div>
+        <div className="pointer-events-auto inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-bg)] px-1.5 py-1 shadow-xs">
+          {toolbarRight ? <Space size={4}>{toolbarRight}</Space> : null}
+          <Tooltip content="缩小画布">
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconMinus />}
+              aria-label="缩小画布"
+              onClick={() =>
+                onZoomChange(Math.max(0.55, Number((scale - 0.1).toFixed(2))))
+              }
+            />
+          </Tooltip>
+          <span className="px-2 text-caption font-medium text-[var(--text-secondary)] tabular">
+            {pct}%
+          </span>
+          <Tooltip content="放大画布">
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconPlus />}
+              aria-label="放大画布"
+              onClick={() =>
+                onZoomChange(Math.min(1.3, Number((scale + 0.1).toFixed(2))))
+              }
+            />
+          </Tooltip>
+          <Button
+            type="text"
+            size="mini"
+            icon={<IconFullscreen />}
+            onClick={() => onZoomChange(null)}
           >
-            <Minus size={14} />
-          </button>
-          <span className="canvas-zoom-label">{pct}%</span>
-          <button
-            type="button"
-            onClick={() => onZoomChange(Math.min(1.3, Number((scale + 0.1).toFixed(2))))}
-            aria-label="放大画布"
-          >
-            <Plus size={14} />
-          </button>
-          <button type="button" onClick={() => onZoomChange(null)}>
-            <Maximize2 size={13} />
-            <span>适应画布</span>
-          </button>
+            适应画布
+          </Button>
         </div>
       </div>
 

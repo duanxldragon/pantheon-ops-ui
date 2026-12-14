@@ -1,26 +1,37 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  Copy,
-  Cpu,
-  Edit3,
-  FolderUp,
-  Globe,
-  MessageSquare,
-  Play,
-  Plus,
-  RefreshCw,
-  Server,
-  Trash2,
-} from 'lucide-react';
+  Button,
+  Form,
+  Grid,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconCopy,
+  IconDashboard,
+  IconDelete,
+  IconDesktop,
+  IconEdit,
+  IconPlayArrow,
+  IconRefresh,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -108,6 +119,12 @@ const KIND_CONFIG: Record<
   },
 };
 
+const STATUS_FILTER_OPTIONS = ['全部状态', '健康', '告警/关注'];
+const SELECTED_ROW_CLASS =
+  '[&>td]:bg-[color-mix(in_srgb,var(--brand-primary)_10%,var(--panel-bg-solid))]!';
+const Row = Grid.Row;
+const Col = Grid.Col;
+
 export interface MiddlewareInstanceWorkbenchProps {
   kind: MiddlewareEngineKind;
   onView: (v: View) => void;
@@ -190,8 +207,7 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
     setCreateOpen(true);
   };
 
-  const handleRegister = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRegister = () => {
     const host = hosts.find((h) => h.ip === newHostIp) ?? hosts[0];
     if (!host) return;
     const portNum = Number(newPort) || Number(cfg.defaultPort);
@@ -248,19 +264,137 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
     onToast(`已移除 ${kind} 实例登记`, `${inst.name} (${inst.hostIp}:${inst.port})`);
   };
 
-  const kindIcon =
-    kind === 'Redis' ? (
-      <Cpu size={14} />
-    ) : kind === 'MQ' ? (
-      <MessageSquare size={14} />
-    ) : (
-      <Globe size={14} />
-    );
-
   const endpointUri = active ? `${cfg.uriPrefix}${active.hostIp}:${active.port}` : '';
 
+  const columns: ColumnProps<OpsMiddlewareInstanceRecord>[] = [
+    {
+      title: '实例名称 / 架构角色',
+      dataIndex: 'name',
+      width: TABLE_COLUMN_WIDTH.lg,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <div className="min-w-0">
+          <Tooltip content={item.name}>
+            <div className="font-medium mono truncate whitespace-nowrap">{item.name}</div>
+          </Tooltip>
+          <Tooltip content={item.modeRole}>
+            <div className="text-caption text-[var(--text-tertiary)] truncate whitespace-nowrap">
+              {item.modeRole}
+            </div>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '引擎版本',
+      dataIndex: 'engineLabel',
+      width: 210,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <Tooltip content={`${item.engineLabel} v${item.version}`}>
+          <div className="truncate whitespace-nowrap">
+            <span className="font-medium">{item.engineLabel}</span>{' '}
+            <span className="mono text-caption text-[var(--text-tertiary)]">
+              v{item.version}
+            </span>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '宿主机 : 端口',
+      dataIndex: 'hostIp',
+      width: 200,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <Tooltip content={`${item.hostIp}:${item.port} (${item.hostName})`}>
+          <div className="truncate whitespace-nowrap">
+            <span className="mono">
+              {item.hostIp}:{item.port}
+            </span>
+            <span className="text-caption text-[var(--text-tertiary)]">
+              {' '}
+              · {item.hostName}
+            </span>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: cfg.colMetric1,
+      dataIndex: 'primaryMetricValue',
+      width: 200,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <div className="tabular truncate whitespace-nowrap">{val}</div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: cfg.colMetric2,
+      dataIndex: 'secondaryMetricValue',
+      width: 200,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <div className="tabular truncate whitespace-nowrap">{val}</div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 140,
+      render: (_: unknown, item) => (
+        <div className="whitespace-nowrap">
+          <StatusBadge tone={item.tone}>{item.status}</StatusBadge>
+        </div>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      render: (_: unknown, item) => (
+        <div
+          className="inline-flex items-center whitespace-nowrap"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Space size={0}>
+            <Button
+              type="text"
+              size="mini"
+              onClick={() => onToast(`${item.name} 探活正常`, cfg.probeResult)}
+            >
+              探活
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconEdit />}
+              onClick={() => setEditMwTarget({ ...item })}
+            >
+              编辑
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              icon={<IconDelete />}
+              onClick={() => handleRemove(item)}
+            >
+              删除
+            </Button>
+          </Space>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={cfg.eyebrow}
         title={cfg.title}
@@ -295,466 +429,404 @@ const MiddlewareInstanceWorkbench: React.FC<MiddlewareInstanceWorkbenchProps> = 
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           active ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title={`${kind} 实例独立运维面板`}
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <h3 className="text-[15px] font-bold mono m-0">{active.name}</h3>
-                <span className="badge badge-neutral mono">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <Typography.Text className="text-body-lg font-semibold mono break-all">
+                  {active.name}
+                </Typography.Text>
+                <Tag size="small" className="mono">
                   {active.engineLabel} {active.version}
-                </span>
+                </Tag>
               </div>
-              <p className="text-[12px] text-[var(--text-muted)] mt-0 mb-3">
+              <div className="text-caption text-[var(--text-tertiary)]">
                 {active.modeRole}
-              </p>
+              </div>
 
-              <dl className="kv-dl">
-                <dt>承载虚拟机</dt>
-                <dd>
-                  <button
-                    type="button"
-                    className="mono text-[var(--primary)] hover:underline inline-flex items-center gap-1"
-                    onClick={() => {
-                      const matched = hosts.find((h) => h.ip === active.hostIp);
-                      if (matched) setActiveHostId(matched.id);
-                      onView('cmdbHostDetail');
-                    }}
-                  >
-                    <Server size={12} />
-                    <span>
+              <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-body-sm m-0">
+                <dt className="text-[var(--text-tertiary)]">承载虚拟机</dt>
+                <dd className="m-0 min-w-0">
+                  <Tooltip content={`${active.hostName} (${active.hostIp}:${active.port})`}>
+                    <Button
+                      type="text"
+                      size="mini"
+                      className="px-0! mono max-w-full truncate"
+                      icon={<IconDesktop />}
+                      onClick={() => {
+                        const matched = hosts.find((h) => h.ip === active.hostIp);
+                        if (matched) setActiveHostId(matched.id);
+                        onView('cmdbHostDetail');
+                      }}
+                    >
                       {active.hostName} ({active.hostIp}:{active.port})
-                    </span>
-                  </button>
+                    </Button>
+                  </Tooltip>
                 </dd>
-                <dt>{active.primaryMetricLabel}</dt>
-                <dd className="mono">{active.primaryMetricValue}</dd>
-                <dt>{active.secondaryMetricLabel}</dt>
-                <dd className="mono">{active.secondaryMetricValue}</dd>
-                <dt>主机配置文件</dt>
-                <dd className="mono text-[12px]">{active.configPath}</dd>
-                <dt>Exporter 采集</dt>
-                <dd className="mono text-[12px]">{active.exporterEndpoint}</dd>
-                <dt>维护团队</dt>
-                <dd>{active.owner}</dd>
+                <dt className="text-[var(--text-tertiary)] break-words">
+                  {active.primaryMetricLabel}
+                </dt>
+                <dd className="m-0 tabular min-w-0 break-words">
+                  {active.primaryMetricValue}
+                </dd>
+                <dt className="text-[var(--text-tertiary)] break-words">
+                  {active.secondaryMetricLabel}
+                </dt>
+                <dd className="m-0 tabular min-w-0 break-words">
+                  {active.secondaryMetricValue}
+                </dd>
+                <dt className="text-[var(--text-tertiary)]">配置文件</dt>
+                <dd className="m-0 mono text-caption break-all min-w-0">
+                  {active.configPath}
+                </dd>
+                <dt className="text-[var(--text-tertiary)]">Exporter</dt>
+                <dd className="m-0 mono text-caption break-all min-w-0">
+                  {active.exporterEndpoint}
+                </dd>
+                <dt className="text-[var(--text-tertiary)]">维护团队</dt>
+                <dd className="m-0 min-w-0 break-words">{active.owner}</dd>
               </dl>
 
-              <span className="section-micro-label">接入端点 (Endpoint)</span>
-              <div className="p-2 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-between gap-2 mb-2">
-                <code className="mono text-[12px] truncate">{endpointUri}</code>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm shrink-0"
-                  onClick={() => onToast('已复制接入端点', endpointUri)}
+              <div>
+                <div className="text-caption text-[var(--text-secondary)] mb-1.5">
+                  接入端点 (Endpoint)
+                </div>
+                <div className="p-2 rounded-[var(--radius-md)] bg-[var(--app-bg)] border border-[var(--panel-border)] flex items-center justify-between gap-2">
+                  <Tooltip content={endpointUri}>
+                    <code className="mono text-caption text-[var(--text-primary)] truncate min-w-0">
+                      {endpointUri}
+                    </code>
+                  </Tooltip>
+                  <Tooltip content="复制接入端点">
+                    <Button
+                      type="text"
+                      size="mini"
+                      icon={<IconCopy />}
+                      aria-label="复制接入端点"
+                      onClick={() => onToast('已复制接入端点', endpointUri)}
+                    />
+                  </Tooltip>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-caption text-[var(--text-secondary)] mb-1.5">
+                  上层应用只读引用 ({activeConsumerApps.length})
+                </div>
+                {activeConsumerApps.length === 0 ? (
+                  <div className="p-2.5 rounded-[var(--radius-md)] border border-dashed border-[var(--panel-border)] text-caption text-[var(--text-tertiary)]">
+                    当前作为独立中间件运行，暂未被上层业务应用绑定。
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    {activeConsumerApps.map((ref) => (
+                      <Tooltip key={ref.id} content={`${ref.appName} (${ref.purpose})`}>
+                        <Button
+                          size="mini"
+                          long
+                          className="max-w-full truncate text-left"
+                          onClick={() => onView('instances')}
+                        >
+                          {ref.appName} ({ref.purpose})
+                        </Button>
+                      </Tooltip>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Button
+                  type="outline"
+                  size="small"
+                  long
+                  icon={<IconRefresh />}
+                  onClick={() => onToast(`${active.name} 探活正常`, cfg.probeResult)}
                 >
-                  <Copy size={12} />
-                </button>
+                  {cfg.probeLabel}
+                </Button>
+                <Button
+                  size="small"
+                  long
+                  icon={<IconDashboard />}
+                  onClick={() => {
+                    setObservabilityFocus({
+                      mode: 'host',
+                      domain: '订单中心',
+                      hostIp: active.hostIp,
+                      serviceName: active.name,
+                    });
+                    onView('metrics');
+                  }}
+                >
+                  Exporter 指标
+                </Button>
+                <Button
+                  size="small"
+                  long
+                  icon={<IconUpload />}
+                  onClick={() => {
+                    setWorkflowTargetIps([active.hostIp]);
+                    onView('filedist');
+                  }}
+                >
+                  分发配置文件
+                </Button>
+                <Button
+                  size="small"
+                  long
+                  icon={<IconPlayArrow />}
+                  onClick={() => {
+                    setWorkflowTargetIps([active.hostIp]);
+                    onView('adhoc');
+                  }}
+                >
+                  执行运维诊断
+                </Button>
               </div>
-
-              <span className="section-micro-label">
-                上层应用只读引用 ({activeConsumerApps.length})
-              </span>
-              {activeConsumerApps.length === 0 ? (
-                <div className="p-2.5 rounded border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
-                  当前作为独立中间件运行，暂未被上层业务应用绑定。
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {activeConsumerApps.map((ref) => (
-                    <button
-                      key={ref.id}
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => onView('instances')}
-                    >
-                      {ref.appName} ({ref.purpose})
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex flex-col gap-2 mt-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() =>
-                      onToast(`${active.name} 探活正常`, cfg.probeResult)
-                    }
-                  >
-                    <RefreshCw size={13} />
-                    <span>{cfg.probeLabel}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setObservabilityFocus({
-                        mode: 'host',
-                        domain: '订单中心',
-                        hostIp: active.hostIp,
-                        serviceName: active.name,
-                      });
-                      onView('metrics');
-                    }}
-                  >
-                    <Activity size={13} />
-                    <span>Exporter 指标</span>
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setWorkflowTargetIps([active.hostIp]);
-                      onView('filedist');
-                    }}
-                  >
-                    <FolderUp size={13} />
-                    <span>分发配置文件</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setWorkflowTargetIps([active.hostIp]);
-                      onView('adhoc');
-                    }}
-                  >
-                    <Play size={13} />
-                    <span>执行运维诊断</span>
-                  </button>
-                </div>
-              </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder={`搜索 ${kind} 实例名、引擎类型或宿主机 IP`}
-            filterOptions={['全部状态', '健康', '告警/关注']}
-            filterValue={statusFilter}
-            onFilterChange={setStatusFilter}
-            onReset={() => {
-              setQuery('');
-              setStatusFilter('全部状态');
-            }}
-          />
-
-          {filtered.length === 0 ? (
-            <LegacyPageEmpty
-              title={`暂无匹配的 ${kind} 实例`}
-              description="中间件实例独立于业务应用存在，可绑定任意 CMDB 主机登记纳管"
-              action={
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={openCreateModal}
-                >
-                  {cfg.createBtn}
-                </button>
-              }
+        <SearchToolbar
+          keyword={query}
+          keywordPlaceholder={`搜索 ${kind} 实例名、引擎类型或宿主机 IP`}
+          onKeywordChange={setQuery}
+          inlineFilters={
+            <Select
+              className="w-36"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={STATUS_FILTER_OPTIONS}
             />
-          ) : (
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>实例名称 / 架构角色</th>
-                  <th>引擎版本</th>
-                  <th>宿主机 : 端口</th>
-                  <th>{cfg.colMetric1}</th>
-                  <th>{cfg.colMetric2}</th>
-                  <th>状态</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((item) => (
-                  <tr
-                    key={item.id}
-                    className={active?.id === item.id ? 'selected' : ''}
-                    onClick={() => setSelectedId(item.id)}
-                  >
-                    <td>
-                      <div className="cell-primary">
-                        <span className="record-badge-icon">{kindIcon}</span>
-                        <div>
-                          <strong className="mono text-[13px] block">
-                            {item.name}
-                          </strong>
-                          <small className="text-[12px] text-[var(--text-muted)]">
-                            {item.modeRole}
-                          </small>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span className="text-[13px] font-medium block">
-                        {item.engineLabel}
-                      </span>
-                      <small className="mono text-[12px] text-[var(--text-muted)]">
-                        v{item.version}
-                      </small>
-                    </td>
-                    <td className="mono text-[13px]">
-                      {item.hostIp}:{item.port}
-                      <small className="block text-[11px] text-[var(--text-muted)]">
-                        {item.hostName}
-                      </small>
-                    </td>
-                    <td className="mono text-[12px]">{item.primaryMetricValue}</td>
-                    <td className="mono text-[12px]">{item.secondaryMetricValue}</td>
-                    <td>
-                      <StatusBadge tone={item.tone}>{item.status}</StatusBadge>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToast(`${item.name} 探活正常`, cfg.probeResult);
-                          }}
-                        >
-                          探活
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditMwTarget({ ...item });
-                          }}
-                        >
-                          <Edit3 size={12} />
-                          <span>编辑</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemove(item);
-                          }}
-                        >
-                          <Trash2 size={12} />
-                          <span>删除</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </LegacyAppTable>
-          )}
-        </section>
-      </LegacyPageSplitLayout>
+          }
+          hasActiveFilters={Boolean(query) || statusFilter !== '全部状态'}
+          onClearAll={() => {
+            setQuery('');
+            setStatusFilter('全部状态');
+          }}
+        />
 
-      <LegacyAppModal
+        <AppTable<OpsMiddlewareInstanceRecord>
+          rowKey="id"
+          columns={columns}
+          data={filtered}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          emptyText={`暂无匹配的 ${kind} 实例`}
+          rowClassName={(item) => (active?.id === item.id ? SELECTED_ROW_CLASS : '')}
+          onRow={(item) => ({ onClick: () => setSelectedId(item.id) })}
+        />
+      </PageSplitLayout>
+
+      <AppModal
         visible={createOpen}
         size="md"
         title={cfg.createBtn}
-        subtitle={`${kind} 实例作为独立基础服务纳管，不强依赖任何上层业务应用`}
         onCancel={() => setCreateOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setCreateOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="register-mw-form" className="btn btn-primary">
-              确认登记实例
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setCreateOpen(false)}
+            onSubmit={handleRegister}
+            submitText="确认登记实例"
+          />
         }
       >
-        <form id="register-mw-form" onSubmit={handleRegister} className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>实例标识名 *</span>
-              <input
-                className="mono"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder={`例如：${kind.toLowerCase()}-core-01`}
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>引擎发行版 *</span>
-              <select value={newEngine} onChange={(e) => setNewEngine(e.target.value)}>
-                {cfg.engineOptions.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+        <div className="text-caption text-[var(--text-secondary)] mb-3">
+          {kind} 实例作为独立基础服务纳管，不强依赖任何上层业务应用
+        </div>
+        <Form layout="vertical">
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item label="实例标识名" required>
+                <Input
+                  className="mono"
+                  value={newName}
+                  onChange={setNewName}
+                  placeholder={`例如：${kind.toLowerCase()}-core-01`}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="引擎发行版" required>
+                <Select
+                  value={newEngine}
+                  onChange={setNewEngine}
+                  options={cfg.engineOptions}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>架构模式 / 节点角色 *</span>
-              <select value={newRole} onChange={(e) => setNewRole(e.target.value)}>
-                {cfg.roleOptions.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>版本号</span>
-              <input
-                className="mono"
-                value={newVersion}
-                onChange={(e) => setNewVersion(e.target.value)}
-              />
-            </label>
-          </div>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item label="架构模式 / 节点角色" required>
+                <Select
+                  value={newRole}
+                  onChange={setNewRole}
+                  options={cfg.roleOptions}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="版本号">
+                <Input
+                  className="mono"
+                  value={newVersion}
+                  onChange={setNewVersion}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="form-field m-0 sm:col-span-2">
-              <span>承载 CMDB 主机 *</span>
-              <select
-                value={newHostIp}
-                onChange={(e) => setNewHostIp(e.target.value)}
-              >
-                {hosts.map((h) => (
-                  <option key={h.ip} value={h.ip}>
-                    {h.name} ({h.ip}) · {h.cpuCores}C/{h.memGb}G
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>监听端口 *</span>
-              <input
-                className="mono"
-                value={newPort}
-                onChange={(e) => setNewPort(e.target.value)}
-              />
-            </label>
-          </div>
-        </form>
-      </LegacyAppModal>
+          <Row gutter={12}>
+            <Col span={16}>
+              <Form.Item label="承载 CMDB 主机" required>
+                <Select
+                  value={newHostIp}
+                  onChange={setNewHostIp}
+                  options={hosts.map((h) => ({
+                    label: `${h.name} (${h.ip}) · ${h.cpuCores}C/${h.memGb}G`,
+                    value: h.ip,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item label="监听端口" required>
+                <Input
+                  className="mono"
+                  value={newPort}
+                  onChange={setNewPort}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+      </AppModal>
 
-      <LegacyAppModal
+      <AppModal
         visible={editMwTarget !== null}
         size="md"
         title={`编辑 ${kind} 实例 · ${editMwTarget?.name ?? ''}`}
-        subtitle={editMwTarget ? `宿主机 ${editMwTarget.hostIp}:${editMwTarget.port}` : ''}
         onCancel={() => setEditMwTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setEditMwTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                if (!editMwTarget) return;
-                updateMiddlewareInstance(editMwTarget.id, {
-                  name: editMwTarget.name.trim() || editMwTarget.id,
-                  engineLabel: editMwTarget.engineLabel,
-                  modeRole: editMwTarget.modeRole,
-                  version: editMwTarget.version.trim(),
-                  port: Number(editMwTarget.port) || Number(cfg.defaultPort),
-                  configPath: editMwTarget.configPath.trim(),
-                  owner: editMwTarget.owner.trim(),
-                });
-                onToast(`${kind} 实例已更新`, `已保存 ${editMwTarget.name} 配置`);
-                setEditMwTarget(null);
-              }}
-            >
-              保存修改
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setEditMwTarget(null)}
+            onSubmit={() => {
+              if (!editMwTarget) return;
+              updateMiddlewareInstance(editMwTarget.id, {
+                name: editMwTarget.name.trim() || editMwTarget.id,
+                engineLabel: editMwTarget.engineLabel,
+                modeRole: editMwTarget.modeRole,
+                version: editMwTarget.version.trim(),
+                port: Number(editMwTarget.port) || Number(cfg.defaultPort),
+                configPath: editMwTarget.configPath.trim(),
+                owner: editMwTarget.owner.trim(),
+              });
+              onToast(`${kind} 实例已更新`, `已保存 ${editMwTarget.name} 配置`);
+              setEditMwTarget(null);
+            }}
+            submitText="保存修改"
+          />
         }
       >
-        {editMwTarget && (
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="form-field m-0">
-                <span>实例名称 *</span>
-                <input
+        {editMwTarget ? (
+          <>
+            <div className="text-caption text-[var(--text-secondary)] mb-3 mono">
+              宿主机 {editMwTarget.hostIp}:{editMwTarget.port}
+            </div>
+            <Form layout="vertical">
+              <Row gutter={12}>
+                <Col span={12}>
+                  <Form.Item label="实例名称" required>
+                    <Input
+                      className="mono"
+                      value={editMwTarget.name}
+                      onChange={(val) =>
+                        setEditMwTarget({ ...editMwTarget, name: val })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="引擎发行版">
+                    <Select
+                      value={editMwTarget.engineLabel}
+                      onChange={(val) =>
+                        setEditMwTarget({ ...editMwTarget, engineLabel: val })
+                      }
+                      options={cfg.engineOptions}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="架构角色">
+                    <Select
+                      value={editMwTarget.modeRole}
+                      onChange={(val) =>
+                        setEditMwTarget({ ...editMwTarget, modeRole: val })
+                      }
+                      options={cfg.roleOptions}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="版本号">
+                    <Input
+                      className="mono"
+                      value={editMwTarget.version}
+                      onChange={(val) =>
+                        setEditMwTarget({ ...editMwTarget, version: val })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="监听端口">
+                    <InputNumber
+                      className="mono w-full"
+                      min={1}
+                      max={65535}
+                      value={editMwTarget.port}
+                      onChange={(val) =>
+                        setEditMwTarget({
+                          ...editMwTarget,
+                          port: Number(val) || Number(cfg.defaultPort),
+                        })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="维护团队">
+                    <Input
+                      value={editMwTarget.owner}
+                      onChange={(val) =>
+                        setEditMwTarget({ ...editMwTarget, owner: val })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Form.Item label="主机配置文件路径" className="mb-0">
+                <Input
                   className="mono"
-                  value={editMwTarget.name}
-                  onChange={(e) => setEditMwTarget({ ...editMwTarget, name: e.target.value })}
-                />
-              </label>
-              <label className="form-field m-0">
-                <span>引擎发行版</span>
-                <select
-                  value={editMwTarget.engineLabel}
-                  onChange={(e) => setEditMwTarget({ ...editMwTarget, engineLabel: e.target.value })}
-                >
-                  {cfg.engineOptions.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="form-field m-0">
-                <span>架构角色</span>
-                <select
-                  value={editMwTarget.modeRole}
-                  onChange={(e) => setEditMwTarget({ ...editMwTarget, modeRole: e.target.value })}
-                >
-                  {cfg.roleOptions.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="form-field m-0">
-                <span>版本号</span>
-                <input
-                  className="mono"
-                  value={editMwTarget.version}
-                  onChange={(e) => setEditMwTarget({ ...editMwTarget, version: e.target.value })}
-                />
-              </label>
-              <label className="form-field m-0">
-                <span>监听端口</span>
-                <input
-                  type="number"
-                  className="mono"
-                  value={editMwTarget.port}
-                  onChange={(e) =>
-                    setEditMwTarget({ ...editMwTarget, port: Number(e.target.value) || 6379 })
+                  value={editMwTarget.configPath}
+                  onChange={(val) =>
+                    setEditMwTarget({ ...editMwTarget, configPath: val })
                   }
                 />
-              </label>
-              <label className="form-field m-0">
-                <span>维护团队</span>
-                <input
-                  value={editMwTarget.owner}
-                  onChange={(e) => setEditMwTarget({ ...editMwTarget, owner: e.target.value })}
-                />
-              </label>
-            </div>
-            <label className="form-field m-0">
-              <span>主机配置文件路径</span>
-              <input
-                className="mono"
-                value={editMwTarget.configPath}
-                onChange={(e) => setEditMwTarget({ ...editMwTarget, configPath: e.target.value })}
-              />
-            </label>
-          </div>
-        )}
-      </LegacyAppModal>
-    </LegacyPageContainer>
+              </Form.Item>
+            </Form>
+          </>
+        ) : null}
+      </AppModal>
+    </PageContainer>
   );
 };
 

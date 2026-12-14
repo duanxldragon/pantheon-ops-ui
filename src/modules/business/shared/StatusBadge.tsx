@@ -1,31 +1,64 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react';
+import { Tag } from '@arco-design/web-react';
+import {
+  IconCheckCircle,
+  IconClockCircle,
+  IconCloseCircle,
+  IconExclamationCircle,
+  IconSync,
+} from '@arco-design/web-react/icon';
 import type { Tone } from '../../../core/router/types';
 
 export interface StatusBadgeProps {
   children: React.ReactNode;
   tone?: Tone | string;
+  size?: 'small' | 'medium' | 'large';
+  className?: string;
 }
 
-const StatusBadge: React.FC<StatusBadgeProps> = ({ children, tone = 'ok' }) => {
-  const icon =
-    tone === 'danger' ? (
-      <XCircle size={13} />
-    ) : tone === 'warn' ? (
-      <AlertTriangle size={13} />
-    ) : tone === 'run' ? (
-      <RefreshCw size={13} />
-    ) : tone === 'idle' ? (
-      <Clock size={13} />
-    ) : (
-      <CheckCircle2 size={13} />
-    );
+function resolveTagMeta(tone: Tone | string): {
+  color: 'red' | 'orange' | 'arcoblue' | 'gray' | 'green';
+  icon: React.ReactNode;
+} {
+  switch (tone) {
+    case 'danger':
+    case 'error':
+    case 'fail':
+      return { color: 'red', icon: <IconCloseCircle /> };
+    case 'warn':
+    case 'warning':
+      return { color: 'orange', icon: <IconExclamationCircle /> };
+    case 'run':
+    case 'info':
+      return { color: 'arcoblue', icon: <IconSync /> };
+    case 'idle':
+    case 'muted':
+    case 'default':
+      return { color: 'gray', icon: <IconClockCircle /> };
+    case 'ok':
+    case 'success':
+    default:
+      return { color: 'green', icon: <IconCheckCircle /> };
+  }
+}
+
+const StatusBadge: React.FC<StatusBadgeProps> = ({
+  children,
+  tone = 'ok',
+  size = 'small',
+  className,
+}) => {
+  const { color, icon } = resolveTagMeta(tone);
 
   return (
-    <span className={`status-chip ${tone}`}>
-      {icon}
-      <span>{children}</span>
-    </span>
+    <Tag
+      size={size}
+      color={color}
+      icon={icon}
+      className={className ? `whitespace-nowrap ${className}` : 'whitespace-nowrap'}
+    >
+      {children}
+    </Tag>
   );
 };
 

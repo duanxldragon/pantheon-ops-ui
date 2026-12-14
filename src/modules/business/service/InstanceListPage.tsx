@@ -1,27 +1,40 @@
 import React, { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  Cpu,
-  Database,
-  Edit3,
-  ExternalLink,
-  Link2,
-  Network,
-  Play,
-  Plus,
-  Rocket,
-  Server,
-  Trash2,
-  Unlink,
-} from 'lucide-react';
+  Button,
+  Form,
+  Grid,
+  Input,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconApps,
+  IconDelete,
+  IconEdit,
+  IconLaunch,
+  IconLink,
+  IconMindMapping,
+  IconObliqueLine,
+  IconPlayArrow,
+  IconPlus,
+  IconSend,
+  IconStorage,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailNote,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -32,6 +45,29 @@ import {
   type OpsAppInfraRefRecord,
   type OpsServiceInstanceRecord,
 } from '../shared';
+
+const APP_FILTER_OPTIONS = ['全部应用', '订单应用', '支付应用', '库存应用', '会员应用'];
+const APP_OPTIONS = ['订单应用', '支付应用', '库存应用', '会员应用'];
+const SERVICE_NAME_OPTIONS = [
+  'order-api',
+  'order-worker',
+  'payment-service',
+  'inventory-service',
+];
+const REF_CATEGORY_OPTIONS: Array<{
+  label: string;
+  value: OpsAppInfraRefRecord['category'];
+}> = [
+  { label: '数据库 (MySQL / PostgreSQL)', value: '数据库' },
+  { label: 'Redis 缓存', value: 'Redis 缓存' },
+  { label: 'MQ 消息队列 (Kafka / RabbitMQ)', value: 'MQ 消息队列' },
+  { label: 'Nginx 网关', value: 'Nginx 网关' },
+];
+
+const SELECTED_ROW_CLASS =
+  '[&>td]:bg-[color-mix(in_srgb,var(--brand-primary)_10%,var(--panel-bg-solid))]!';
+const Row = Grid.Row;
+const Col = Grid.Col;
 
 const InstanceListPage: React.FC<{
   fixedTab?: 'process' | 'deps';
@@ -151,8 +187,7 @@ const InstanceListPage: React.FC<{
     setRefModalOpen(true);
   };
 
-  const handleRegisterProcess = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRegisterProcess = () => {
     const targetHost = hosts.find((h) => h.ip === selectedHostIp) ?? hosts[0];
     if (!targetHost) return;
     const baseVerMap: Record<string, string> = {
@@ -187,8 +222,7 @@ const InstanceListPage: React.FC<{
     );
   };
 
-  const handleBindInfraRef = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleBindInfraRef = () => {
     const picked =
       candidateInfraOptions.find((c) => c.id === refTargetId) ??
       candidateInfraOptions[0];
@@ -212,8 +246,235 @@ const InstanceListPage: React.FC<{
     );
   };
 
+  const processColumns: ColumnProps<OpsServiceInstanceRecord>[] = [
+    {
+      title: '业务进程单元',
+      dataIndex: 'serviceName',
+      width: TABLE_COLUMN_WIDTH.lg,
+      ellipsis: true,
+      render: (_: unknown, inst) => (
+        <div className="min-w-0">
+          <Tooltip content={inst.serviceName}>
+            <div className="font-medium mono truncate whitespace-nowrap">
+              {inst.serviceName}
+            </div>
+          </Tooltip>
+          <Tooltip content={inst.id}>
+            <div className="text-caption text-[var(--text-tertiary)] mono truncate whitespace-nowrap">
+              {inst.id}
+            </div>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '归属业务应用',
+      dataIndex: 'appName',
+      width: 140,
+      render: (val: string) => (
+        <span className="font-medium whitespace-nowrap">{val}</span>
+      ),
+    },
+    {
+      title: '承载虚拟机',
+      dataIndex: 'hostOrPod',
+      width: TABLE_COLUMN_WIDTH.md,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <div className="mono truncate whitespace-nowrap">{val}</div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '监听端点',
+      dataIndex: 'endpoint',
+      width: 170,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <div className="mono truncate whitespace-nowrap">{val}</div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '版本 (当前 / 基线)',
+      dataIndex: 'version',
+      width: 180,
+      render: (_: unknown, inst) => (
+        <div className="mono whitespace-nowrap">
+          <span
+            className={
+              inst.version !== inst.baselineVersion
+                ? 'text-[var(--color-warning)] font-semibold'
+                : ''
+            }
+          >
+            {inst.version}
+          </span>
+          <span className="text-[var(--text-tertiary)]">
+            {' '}
+            / {inst.baselineVersion}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: TABLE_COLUMN_WIDTH.sm,
+      render: (_: unknown, inst) => (
+        <div className="whitespace-nowrap">
+          <StatusBadge tone={inst.tone}>{inst.status}</StatusBadge>
+        </div>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      render: (_: unknown, inst) => (
+        <div
+          className="inline-flex items-center whitespace-nowrap"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Space size={0}>
+            {inst.version !== inst.baselineVersion ? (
+              <Button
+                type="text"
+                size="mini"
+                onClick={() => onView('execution')}
+              >
+                升级对齐
+              </Button>
+            ) : null}
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconEdit />}
+              onClick={() => setEditProcTarget({ ...inst })}
+            >
+              编辑
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              icon={<IconDelete />}
+              onClick={() => {
+                removeServiceInstance(inst.id);
+                onToast(`已删除业务实例登记 ${inst.serviceName}`, inst.hostOrPod);
+              }}
+            >
+              删除
+            </Button>
+          </Space>
+        </div>
+      ),
+    },
+  ];
+
+  const depsColumns: ColumnProps<OpsAppInfraRefRecord>[] = [
+    {
+      title: '消费方应用',
+      dataIndex: 'appName',
+      width: 140,
+      render: (val: string) => (
+        <span className="font-medium whitespace-nowrap">{val}</span>
+      ),
+    },
+    {
+      title: '独立组件类别',
+      dataIndex: 'category',
+      width: 140,
+      render: (val: string) => (
+        <Tag size="small" color="arcoblue">
+          {val}
+        </Tag>
+      ),
+    },
+    {
+      title: '被引用的独立实例',
+      dataIndex: 'targetName',
+      width: TABLE_COLUMN_WIDTH.lg,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <div className="font-medium mono truncate whitespace-nowrap">{val}</div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '连接端点',
+      dataIndex: 'endpoint',
+      width: 170,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <div className="mono truncate whitespace-nowrap">{val}</div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '业务依赖用途',
+      dataIndex: 'purpose',
+      width: TABLE_COLUMN_WIDTH.lg,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <div className="text-[var(--text-secondary)] truncate whitespace-nowrap">
+            {val}
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '操作（不删除底层实例）',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.wide,
+      render: (_: unknown, ref) => (
+        <div className="inline-flex items-center whitespace-nowrap">
+          <Space size={0}>
+            <Button
+              type="text"
+              size="mini"
+              onClick={() => onView(ref.targetView)}
+            >
+              独立控制台 ›
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconEdit />}
+              onClick={() => setEditRefTarget({ ...ref })}
+            >
+              编辑用途
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              icon={<IconDelete />}
+              onClick={() => {
+                unbindAppInfraRef(ref.id);
+                onToast(
+                  '已删除应用依赖引用',
+                  `底层独立实例 ${ref.targetName} 不受影响，仍继续独立运行`,
+                );
+              }}
+            >
+              删除引用
+            </Button>
+          </Space>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={
           tab === 'process'
@@ -231,23 +492,20 @@ const InstanceListPage: React.FC<{
             : '以只读外键引用已独立纳管的数据库、Redis、MQ 与网关实例，组装依赖拓扑且严格保持底层组件独立性'
         }
         extra={
-          <div className="head-buttons">
-            <button type="button" className="btn" onClick={() => onView('topology')}>
-              <Network size={14} />
-              <span>查看服务依赖图</span>
-            </button>
+          <Space size={8}>
+            <Button icon={<IconMindMapping />} onClick={() => onView('topology')}>
+              查看服务依赖图
+            </Button>
             {tab === 'process' ? (
-              <button type="button" className="btn btn-primary" onClick={openProcessModal}>
-                <Plus size={14} />
-                <span>登记业务进程实例</span>
-              </button>
+              <Button type="primary" icon={<IconPlus />} onClick={openProcessModal}>
+                登记业务进程实例
+              </Button>
             ) : (
-              <button type="button" className="btn btn-primary" onClick={openRefModal}>
-                <Link2 size={14} />
-                <span>引用独立 DB / 中间件</span>
-              </button>
+              <Button type="primary" icon={<IconLink />} onClick={openRefModal}>
+                引用独立 DB / 中间件
+              </Button>
             )}
-          </div>
+          </Space>
         }
       />
 
@@ -272,626 +530,461 @@ const InstanceListPage: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           tab === 'process' && active ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title="业务进程实例详情"
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
-              <h3 className="text-[15px] font-bold mb-1 mono">{active.serviceName}</h3>
-              <p className="text-[12px] text-[var(--text-muted)] mt-0 mb-3">
+              <Typography.Text className="block text-body-lg font-semibold mono mb-1">
+                {active.serviceName}
+              </Typography.Text>
+              <div className="text-caption text-[var(--text-tertiary)] mb-3">
                 所属应用：{active.appName} · 业务进程 (systemd)
-              </p>
+              </div>
 
-              <dl className="kv-dl">
-                <dt>承载虚拟机</dt>
-                <dd className="mono">{active.hostOrPod}</dd>
-                <dt>监听端点</dt>
-                <dd className="mono">{active.endpoint}</dd>
-                <dt>当前运行版本</dt>
-                <dd className="mono">{active.version}</dd>
-                <dt>应用基线版本</dt>
-                <dd className="mono">{active.baselineVersion}</dd>
+              <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-2 text-body-sm m-0 mb-3">
+                <dt className="text-[var(--text-tertiary)]">承载虚拟机</dt>
+                <dd className="m-0 mono min-w-0">{active.hostOrPod}</dd>
+                <dt className="text-[var(--text-tertiary)]">监听端点</dt>
+                <dd className="m-0 mono min-w-0">{active.endpoint}</dd>
+                <dt className="text-[var(--text-tertiary)]">当前运行版本</dt>
+                <dd className="m-0 mono min-w-0">{active.version}</dd>
+                <dt className="text-[var(--text-tertiary)]">应用基线版本</dt>
+                <dd className="m-0 mono min-w-0">{active.baselineVersion}</dd>
               </dl>
 
-              {active.version !== active.baselineVersion && (
-                <div className="insight-box mb-3">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <AlertTriangle size={14} />
-                    <strong>检测到业务进程版本漂移</strong>
-                  </div>
-                  <p>
-                    当前实例运行 `{active.version}`，落后于基线 `{active.baselineVersion}`。
-                  </p>
-                </div>
-              )}
+              {active.version !== active.baselineVersion ? (
+                <SideRailNote
+                  tone="warning"
+                  className="mb-3"
+                  title="检测到业务进程版本漂移"
+                  description={`当前实例运行 ${active.version}，落后于基线 ${active.baselineVersion}。`}
+                />
+              ) : null}
 
               <div className="flex flex-col gap-2 mt-2">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
+                <Button
+                  type="outline"
+                  long
+                  icon={<IconSend />}
                   onClick={() => onView('execution')}
                 >
-                  <Rocket size={14} />
-                  <span>前往「部署与分发」升级进程</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-wide"
+                  前往「部署与分发」升级进程
+                </Button>
+                <Button
+                  long
+                  icon={<IconPlayArrow />}
                   onClick={() => {
                     const ip = active.endpoint.split(':')[0];
                     setWorkflowTargetIps([ip]);
                     onView('adhoc');
                   }}
                 >
-                  <Play size={14} />
-                  <span>执行进程 / 端口诊断脚本</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-wide"
+                  执行进程 / 端口诊断脚本
+                </Button>
+                <Button
+                  long
+                  status="danger"
+                  icon={<IconObliqueLine />}
                   onClick={() => {
                     removeServiceInstance(active.id);
-                    onToast(`已移除业务进程实例 ${active.id}`, `${active.serviceName}`);
+                    onToast(`已移除业务进程实例 ${active.id}`, active.serviceName);
                   }}
                 >
-                  <Unlink size={14} />
-                  <span>移除业务实例登记</span>
-                </button>
+                  移除业务实例登记
+                </Button>
               </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : (
-            <LegacySideRailPanel title="基础组件独立性约束">
-              <p className="text-[13px] text-[var(--text-secondary)] mt-0 mb-3 leading-relaxed">
-                数据库（MySQL/PG）、缓存（Redis）、消息队列（MQ）与接入网关作为<strong>独立基础服务</strong>在各自模块中自治维护；应用层仅保存轻量外键引用以组装依赖拓扑。
+            <SideRailPanel title="基础组件独立性约束">
+              <p className="text-body-sm text-[var(--text-secondary)] mt-0 mb-3 leading-relaxed">
+                数据库（MySQL/PG）、缓存（Redis）、消息队列（MQ）与接入网关作为
+                <span className="font-medium text-[var(--text-primary)]">独立基础服务</span>
+                在各自模块中自治维护；应用层仅保存轻量外键引用以组装依赖拓扑。
               </p>
               <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  className="btn btn-sm justify-between"
+                <Button
+                  long
+                  className="flex! items-center justify-between text-left"
                   onClick={() => onView('dbMysql')}
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    <Database size={13} className="text-[var(--primary)]" />
+                    <IconStorage className="text-[var(--brand-primary)]" />
                     独立数据库服务 ({databaseInstances.length})
                   </span>
-                  <ExternalLink size={12} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm justify-between"
+                  <IconLaunch className="text-[var(--text-tertiary)]" />
+                </Button>
+                <Button
+                  long
+                  className="flex! items-center justify-between text-left"
                   onClick={() => onView('mwRedis')}
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    <Cpu size={13} className="text-[var(--primary)]" />
+                    <IconApps className="text-[var(--brand-primary)]" />
                     独立 Redis 缓存 ({middlewareInstances.filter((m) => m.kind === 'Redis').length})
                   </span>
-                  <ExternalLink size={12} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm justify-between"
+                  <IconLaunch className="text-[var(--text-tertiary)]" />
+                </Button>
+                <Button
+                  long
+                  className="flex! items-center justify-between text-left"
                   onClick={() => onView('mwMq')}
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    <Cpu size={13} className="text-[var(--primary)]" />
+                    <IconApps className="text-[var(--brand-primary)]" />
                     独立 MQ 消息队列 ({middlewareInstances.filter((m) => m.kind === 'MQ').length})
                   </span>
-                  <ExternalLink size={12} />
-                </button>
+                  <IconLaunch className="text-[var(--text-tertiary)]" />
+                </Button>
               </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           )
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder={
-              tab === 'process'
-                ? '搜索业务进程名、宿主机或 IP:端口'
-                : '搜索被引用的独立数据库、Redis、MQ 实例名或用途'
-            }
-            filterOptions={['全部应用', '订单应用', '支付应用', '库存应用', '会员应用']}
-            filterValue={appFilter}
-            onFilterChange={setAppFilter}
-            onReset={() => {
-              setQuery('');
-              setAppFilter('全部应用');
-            }}
-          />
-
-          {tab === 'process' ? (
-            filteredProcesses.length === 0 ? (
-              <LegacyPageEmpty
-                title="暂无匹配的业务进程实例"
-                description="登记应用自身的业务进程（如 order-api / payment-service）"
-                action={
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={openProcessModal}
-                  >
-                    登记业务进程实例
-                  </button>
-                }
-              />
-            ) : (
-              <LegacyAppTable>
-                <thead>
-                  <tr>
-                    <th>业务进程单元</th>
-                    <th>归属业务应用</th>
-                    <th>承载虚拟机</th>
-                    <th>监听端点</th>
-                    <th>版本 (当前 / 基线)</th>
-                    <th>状态</th>
-                    <th className="whitespace-nowrap">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredProcesses.map((inst) => (
-                    <tr
-                      key={inst.id}
-                      className={active?.id === inst.id ? 'selected' : ''}
-                      onClick={() => setSelectedId(inst.id)}
-                    >
-                      <td>
-                        <div className="cell-primary">
-                          <span className="record-badge-icon">
-                            <Server size={14} />
-                          </span>
-                          <div>
-                            <strong className="block text-[13px] mono">
-                              {inst.serviceName}
-                            </strong>
-                            <small className="text-[11px] text-[var(--text-muted)] mono">
-                              {inst.id}
-                            </small>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="font-medium text-[13px]">{inst.appName}</td>
-                      <td className="mono text-[13px]">{inst.hostOrPod}</td>
-                      <td className="mono text-[13px]">{inst.endpoint}</td>
-                      <td className="mono text-[13px]">
-                        <span
-                          className={
-                            inst.version !== inst.baselineVersion
-                              ? 'text-[#b54708] font-bold'
-                              : ''
-                          }
-                        >
-                          {inst.version}
-                        </span>
-                        <span className="text-[var(--text-muted)]">
-                          {' '}
-                          / {inst.baselineVersion}
-                        </span>
-                      </td>
-                      <td>
-                        <StatusBadge tone={inst.tone}>{inst.status}</StatusBadge>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <div className="table-actions">
-                          {inst.version !== inst.baselineVersion && (
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onView('execution');
-                              }}
-                            >
-                              升级对齐
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditProcTarget({ ...inst });
-                            }}
-                          >
-                            <Edit3 size={12} />
-                            <span>编辑</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-[var(--danger)]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              removeServiceInstance(inst.id);
-                              onToast(`已删除业务实例登记 ${inst.serviceName}`, inst.hostOrPod);
-                            }}
-                          >
-                            <Trash2 size={12} />
-                            <span>删除</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </LegacyAppTable>
-            )
-          ) : filteredDeps.length === 0 ? (
-            <LegacyPageEmpty
-              title="当前应用暂未引用独立基础组件"
-              description="可按需引用已在「数据库服务」或「中间件服务」独立纳管的实例"
-              action={
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={openRefModal}
-                >
-                  引用独立 DB / 中间件
-                </button>
-              }
+        <SearchToolbar
+          keyword={query}
+          keywordPlaceholder={
+            tab === 'process'
+              ? '搜索业务进程名、宿主机或 IP:端口'
+              : '搜索被引用的独立数据库、Redis、MQ 实例名或用途'
+          }
+          onKeywordChange={setQuery}
+          inlineFilters={
+            <Select
+              className="w-36"
+              value={appFilter}
+              onChange={setAppFilter}
+              options={APP_FILTER_OPTIONS}
             />
-          ) : (
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>消费方应用</th>
-                  <th>独立组件类别</th>
-                  <th>被引用的独立实例</th>
-                  <th>连接端点</th>
-                  <th>业务依赖用途</th>
-                  <th className="whitespace-nowrap">操作（不删除底层实例）</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredDeps.map((ref) => (
-                  <tr key={ref.id}>
-                    <td className="font-semibold text-[13px]">{ref.appName}</td>
-                    <td>
-                      <span className="badge badge-info">{ref.category}</span>
-                    </td>
-                    <td>
-                      <strong className="mono text-[13px]">{ref.targetName}</strong>
-                    </td>
-                    <td className="mono text-[12px]">{ref.endpoint}</td>
-                    <td className="text-[13px] text-[var(--text-secondary)]">
-                      {ref.purpose}
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => onView(ref.targetView)}
-                        >
-                          独立控制台 ›
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => setEditRefTarget({ ...ref })}
-                        >
-                          <Edit3 size={12} />
-                          <span>编辑用途</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={() => {
-                            unbindAppInfraRef(ref.id);
-                            onToast(
-                              '已删除应用依赖引用',
-                              `底层独立实例 ${ref.targetName} 不受影响，仍继续独立运行`,
-                            );
-                          }}
-                        >
-                          <Trash2 size={12} />
-                          <span>删除引用</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </LegacyAppTable>
-          )}
-        </section>
-      </LegacyPageSplitLayout>
+          }
+          hasActiveFilters={Boolean(query) || appFilter !== '全部应用'}
+          onClearAll={() => {
+            setQuery('');
+            setAppFilter('全部应用');
+          }}
+        />
+
+        {tab === 'process' ? (
+          <AppTable<OpsServiceInstanceRecord>
+            rowKey="id"
+            columns={processColumns}
+            data={filteredProcesses}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            emptyText="暂无匹配的业务进程实例"
+            rowClassName={(inst) => (active?.id === inst.id ? SELECTED_ROW_CLASS : '')}
+            onRow={(inst) => ({ onClick: () => setSelectedId(inst.id) })}
+          />
+        ) : (
+          <AppTable<OpsAppInfraRefRecord>
+            rowKey="id"
+            columns={depsColumns}
+            data={filteredDeps}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            emptyText="当前应用暂未引用独立基础组件"
+          />
+        )}
+      </PageSplitLayout>
 
       {/* Modal 1: Register Application's Own Stateless Business Process Instance */}
-      <LegacyAppModal
+      <AppModal
         visible={bindOpen}
         size="md"
         title="登记应用自身业务进程实例"
-        subtitle="仅登记应用层的无状态业务进程（数据库、Redis、MQ 请在各自独立模块维护后再按需引用）"
         onCancel={() => setBindOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setBindOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="bind-process-form" className="btn btn-primary">
-              确认登记进程实例
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setBindOpen(false)}
+            onSubmit={handleRegisterProcess}
+            submitText="确认登记进程实例"
+          />
         }
       >
-        <form
-          id="bind-process-form"
-          onSubmit={handleRegisterProcess}
-          className="flex flex-col gap-3"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>归属业务应用 *</span>
-              <select value={appName} onChange={(e) => setAppName(e.target.value)}>
-                <option value="订单应用">订单应用</option>
-                <option value="支付应用">支付应用</option>
-                <option value="库存应用">库存应用</option>
-                <option value="会员应用">会员应用</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>业务进程名 *</span>
-              <select
-                value={svcName}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSvcName(val);
-                  if (val === 'order-api') { setVersion('v4.12.0'); setPort('8080'); }
-                  if (val === 'order-worker') { setVersion('v4.12.0'); setPort('8088'); }
-                  if (val === 'payment-service') { setVersion('v2.7.1'); setPort('8090'); }
-                  if (val === 'inventory-service') { setVersion('v3.2.5'); setPort('8082'); }
-                }}
-              >
-                <option value="order-api">order-api</option>
-                <option value="order-worker">order-worker</option>
-                <option value="payment-service">payment-service</option>
-                <option value="inventory-service">inventory-service</option>
-              </select>
-            </label>
-          </div>
+        <div className="text-caption text-[var(--text-secondary)] mb-3">
+          仅登记应用层的无状态业务进程（数据库、Redis、MQ 请在各自独立模块维护后再按需引用）
+        </div>
+        <Form layout="vertical">
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item label="归属业务应用" required>
+                <Select
+                  value={appName}
+                  onChange={setAppName}
+                  options={APP_OPTIONS}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="业务进程名" required>
+                <Select
+                  value={svcName}
+                  onChange={(val) => {
+                    setSvcName(val);
+                    if (val === 'order-api') {
+                      setVersion('v4.12.0');
+                      setPort('8080');
+                    }
+                    if (val === 'order-worker') {
+                      setVersion('v4.12.0');
+                      setPort('8088');
+                    }
+                    if (val === 'payment-service') {
+                      setVersion('v2.7.1');
+                      setPort('8090');
+                    }
+                    if (val === 'inventory-service') {
+                      setVersion('v3.2.5');
+                      setPort('8082');
+                    }
+                  }}
+                  options={SERVICE_NAME_OPTIONS}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <label className="form-field m-0">
-            <span>承载 CMDB 虚拟机 *</span>
-            <select
+          <Form.Item label="承载 CMDB 虚拟机" required>
+            <Select
               value={selectedHostIp}
-              onChange={(e) => setSelectedHostIp(e.target.value)}
-            >
-              {hosts.map((h) => (
-                <option key={h.ip} value={h.ip}>
-                  {h.name} ({h.ip}) · {h.os}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setSelectedHostIp}
+              options={hosts.map((h) => ({
+                label: `${h.name} (${h.ip}) · ${h.os}`,
+                value: h.ip,
+              }))}
+            />
+          </Form.Item>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>监听端口</span>
-              <input
-                className="mono"
-                value={port}
-                onChange={(e) => setPort(e.target.value)}
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>当前进程版本</span>
-              <input
-                className="mono"
-                value={version}
-                onChange={(e) => setVersion(e.target.value)}
-              />
-            </label>
-          </div>
-        </form>
-      </LegacyAppModal>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item label="监听端口" className="mb-0">
+                <Input
+                  className="mono"
+                  value={port}
+                  onChange={setPort}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="当前进程版本" className="mb-0">
+                <Input
+                  className="mono"
+                  value={version}
+                  onChange={setVersion}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+      </AppModal>
 
       {/* Modal 2: Reference Existing Independent Database / Middleware Instance */}
-      <LegacyAppModal
+      <AppModal
         visible={refModalOpen}
         size="md"
         title="关联已独立纳管的数据库 / 中间件实例"
-        subtitle="通过外键引用建立应用依赖拓扑，不复制或接管底层数据库、Redis、MQ 实例的独立运维生命周期"
         onCancel={() => setRefModalOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setRefModalOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="bind-infra-ref-form" className="btn btn-primary">
-              建立依赖引用
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setRefModalOpen(false)}
+            onSubmit={handleBindInfraRef}
+            submitText="建立依赖引用"
+          />
         }
       >
-        <form
-          id="bind-infra-ref-form"
-          onSubmit={handleBindInfraRef}
-          className="flex flex-col gap-3"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>消费方业务应用 *</span>
-              <select value={refAppName} onChange={(e) => setRefAppName(e.target.value)}>
-                <option value="订单应用">订单应用</option>
-                <option value="支付应用">支付应用</option>
-                <option value="库存应用">库存应用</option>
-                <option value="会员应用">会员应用</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>独立组件类型 *</span>
-              <select
-                value={refCategory}
-                onChange={(e) => {
-                  const nextCat = e.target.value as OpsAppInfraRefRecord['category'];
-                  setRefCategory(nextCat);
-                  setRefTargetId('');
-                }}
-              >
-                <option value="数据库">数据库 (MySQL / PostgreSQL)</option>
-                <option value="Redis 缓存">Redis 缓存</option>
-                <option value="MQ 消息队列">MQ 消息队列 (Kafka / RabbitMQ)</option>
-                <option value="Nginx 网关">Nginx 网关</option>
-              </select>
-            </label>
-          </div>
+        <div className="text-caption text-[var(--text-secondary)] mb-3">
+          通过外键引用建立应用依赖拓扑，不复制或接管底层数据库、Redis、MQ 实例的独立运维生命周期
+        </div>
+        <Form layout="vertical">
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item label="消费方业务应用" required>
+                <Select
+                  value={refAppName}
+                  onChange={setRefAppName}
+                  options={APP_OPTIONS}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="独立组件类型" required>
+                <Select
+                  value={refCategory}
+                  onChange={(nextCat) => {
+                    setRefCategory(nextCat as OpsAppInfraRefRecord['category']);
+                    setRefTargetId('');
+                  }}
+                  options={REF_CATEGORY_OPTIONS}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <label className="form-field m-0">
-            <span>选择已独立登记的目标实例 *</span>
-            <select
+          <Form.Item label="选择已独立登记的目标实例" required>
+            <Select
               value={refTargetId || candidateInfraOptions[0]?.id || ''}
-              onChange={(e) => setRefTargetId(e.target.value)}
-            >
-              {candidateInfraOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.name} ({opt.endpoint}) · {opt.meta}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setRefTargetId}
+              options={candidateInfraOptions.map((opt) => ({
+                label: `${opt.name} (${opt.endpoint}) · ${opt.meta}`,
+                value: opt.id,
+              }))}
+            />
+          </Form.Item>
 
-          <label className="form-field m-0">
-            <span>依赖用途说明</span>
-            <input
+          <Form.Item label="依赖用途说明" className="mb-0">
+            <Input
               value={refPurpose}
-              onChange={(e) => setRefPurpose(e.target.value)}
+              onChange={setRefPurpose}
               placeholder="例如：订单主库事务 / 热点库存缓存 / 异步解耦消费"
             />
-          </label>
-        </form>
-      </LegacyAppModal>
+          </Form.Item>
+        </Form>
+      </AppModal>
 
-      <LegacyAppModal
+      <AppModal
         visible={editProcTarget !== null}
         size="md"
         title={`编辑业务进程实例 · ${editProcTarget?.serviceName ?? ''}`}
-        subtitle={editProcTarget ? `实例编号 ${editProcTarget.id} · ${editProcTarget.hostOrPod}` : ''}
         onCancel={() => setEditProcTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setEditProcTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                if (!editProcTarget) return;
-                const isDrift = editProcTarget.version.trim() !== editProcTarget.baselineVersion.trim();
-                updateServiceInstance(editProcTarget.id, {
-                  appName: editProcTarget.appName,
-                  endpoint: editProcTarget.endpoint.trim(),
-                  version: editProcTarget.version.trim(),
-                  baselineVersion: editProcTarget.baselineVersion.trim(),
-                  status: isDrift ? '版本漂移' : '健康',
-                  tone: isDrift ? 'warn' : 'ok',
-                });
-                onToast('进程实例已更新', `${editProcTarget.serviceName} (${editProcTarget.endpoint})`);
-                setEditProcTarget(null);
-              }}
-            >
-              保存修改
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setEditProcTarget(null)}
+            onSubmit={() => {
+              if (!editProcTarget) return;
+              const isDrift =
+                editProcTarget.version.trim() !== editProcTarget.baselineVersion.trim();
+              updateServiceInstance(editProcTarget.id, {
+                appName: editProcTarget.appName,
+                endpoint: editProcTarget.endpoint.trim(),
+                version: editProcTarget.version.trim(),
+                baselineVersion: editProcTarget.baselineVersion.trim(),
+                status: isDrift ? '版本漂移' : '健康',
+                tone: isDrift ? 'warn' : 'ok',
+              });
+              onToast(
+                '进程实例已更新',
+                `${editProcTarget.serviceName} (${editProcTarget.endpoint})`,
+              );
+              setEditProcTarget(null);
+            }}
+            submitText="保存修改"
+          />
         }
       >
-        {editProcTarget && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>归属应用</span>
-              <select
-                value={editProcTarget.appName}
-                onChange={(e) => setEditProcTarget({ ...editProcTarget, appName: e.target.value })}
-              >
-                <option value="订单应用">订单应用</option>
-                <option value="支付应用">支付应用</option>
-                <option value="库存应用">库存应用</option>
-                <option value="会员应用">会员应用</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>监听端点 (IP:Port)</span>
-              <input
-                className="mono"
-                value={editProcTarget.endpoint}
-                onChange={(e) => setEditProcTarget({ ...editProcTarget, endpoint: e.target.value })}
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>当前版本</span>
-              <input
-                className="mono"
-                value={editProcTarget.version}
-                onChange={(e) => setEditProcTarget({ ...editProcTarget, version: e.target.value })}
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>基线版本</span>
-              <input
-                className="mono"
-                value={editProcTarget.baselineVersion}
-                onChange={(e) =>
-                  setEditProcTarget({ ...editProcTarget, baselineVersion: e.target.value })
-                }
-              />
-            </label>
-          </div>
-        )}
-      </LegacyAppModal>
+        {editProcTarget ? (
+          <>
+            <div className="text-caption text-[var(--text-secondary)] mb-3 mono">
+              实例编号 {editProcTarget.id} · {editProcTarget.hostOrPod}
+            </div>
+            <Form layout="vertical">
+              <Row gutter={12}>
+                <Col span={12}>
+                  <Form.Item label="归属应用">
+                    <Select
+                      value={editProcTarget.appName}
+                      onChange={(val) =>
+                        setEditProcTarget({ ...editProcTarget, appName: val })
+                      }
+                      options={APP_OPTIONS}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="监听端点 (IP:Port)">
+                    <Input
+                      className="mono"
+                      value={editProcTarget.endpoint}
+                      onChange={(val) =>
+                        setEditProcTarget({ ...editProcTarget, endpoint: val })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="当前版本" className="mb-0">
+                    <Input
+                      className="mono"
+                      value={editProcTarget.version}
+                      onChange={(val) =>
+                        setEditProcTarget({ ...editProcTarget, version: val })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="基线版本" className="mb-0">
+                    <Input
+                      className="mono"
+                      value={editProcTarget.baselineVersion}
+                      onChange={(val) =>
+                        setEditProcTarget({
+                          ...editProcTarget,
+                          baselineVersion: val,
+                        })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </Form>
+          </>
+        ) : null}
+      </AppModal>
 
-      <LegacyAppModal
+      <AppModal
         visible={editRefTarget !== null}
         size="sm"
         title={`编辑组件依赖用途 · ${editRefTarget?.targetName ?? ''}`}
-        subtitle={editRefTarget ? `消费方应用：${editRefTarget.appName}` : ''}
         onCancel={() => setEditRefTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setEditRefTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                if (!editRefTarget) return;
-                updateAppInfraRef(editRefTarget.id, {
-                  purpose: editRefTarget.purpose.trim() || '业务依赖引用',
-                  endpoint: editRefTarget.endpoint.trim(),
-                });
-                onToast('依赖引用已更新', `${editRefTarget.appName} -> ${editRefTarget.targetName}`);
-                setEditRefTarget(null);
-              }}
-            >
-              保存修改
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setEditRefTarget(null)}
+            onSubmit={() => {
+              if (!editRefTarget) return;
+              updateAppInfraRef(editRefTarget.id, {
+                purpose: editRefTarget.purpose.trim() || '业务依赖引用',
+                endpoint: editRefTarget.endpoint.trim(),
+              });
+              onToast(
+                '依赖引用已更新',
+                `${editRefTarget.appName} -> ${editRefTarget.targetName}`,
+              );
+              setEditRefTarget(null);
+            }}
+            submitText="保存修改"
+          />
         }
       >
-        {editRefTarget && (
-          <div className="flex flex-col gap-3">
-            <label className="form-field m-0">
-              <span>连接端点</span>
-              <input
-                className="mono"
-                value={editRefTarget.endpoint}
-                onChange={(e) => setEditRefTarget({ ...editRefTarget, endpoint: e.target.value })}
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>依赖用途说明</span>
-              <input
-                value={editRefTarget.purpose}
-                onChange={(e) => setEditRefTarget({ ...editRefTarget, purpose: e.target.value })}
-              />
-            </label>
-          </div>
-        )}
-      </LegacyAppModal>
-    </LegacyPageContainer>
+        {editRefTarget ? (
+          <>
+            <div className="text-caption text-[var(--text-secondary)] mb-3">
+              消费方应用：{editRefTarget.appName}
+            </div>
+            <Form layout="vertical">
+              <Form.Item label="连接端点">
+                <Input
+                  className="mono"
+                  value={editRefTarget.endpoint}
+                  onChange={(val) =>
+                    setEditRefTarget({ ...editRefTarget, endpoint: val })
+                  }
+                />
+              </Form.Item>
+              <Form.Item label="依赖用途说明" className="mb-0">
+                <Input
+                  value={editRefTarget.purpose}
+                  onChange={(val) =>
+                    setEditRefTarget({ ...editRefTarget, purpose: val })
+                  }
+                />
+              </Form.Item>
+            </Form>
+          </>
+        ) : null}
+      </AppModal>
+    </PageContainer>
   );
 };
 

@@ -1,12 +1,32 @@
 import React, { useState } from 'react';
-import { Edit3, Eye, FileCode, FolderUp, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  Button,
+  Card,
+  Dropdown,
+  Menu,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import {
+  IconCode,
+  IconDelete,
+  IconDown,
+  IconEdit,
+  IconEye,
+  IconSafe,
+  IconSend,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../components';
 import type { Tone, View } from '../../../core/router/types';
 import {
@@ -105,11 +125,142 @@ const FileLibraryPage: React.FC<{
     return matchQ && matchK;
   });
 
-  const active =
-    filtered.find((f) => f.id === selectedId) ?? filtered[0] ?? files[0];
+  const active = filtered.find((f) => f.id === selectedId) ?? filtered[0] ?? files[0];
+
+  const columns: ColumnProps<ControlledFileItem>[] = [
+    {
+      title: '文件名称',
+      dataIndex: 'name',
+      width: 260,
+      ellipsis: true,
+      render: (_: unknown, f: ControlledFileItem) => (
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="record-badge-icon shrink-0">
+            <IconCode />
+          </span>
+          <Tooltip content={f.name}>
+            <span className="block font-medium mono truncate text-[var(--text-primary)]">
+              {f.name}
+            </span>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '类型',
+      dataIndex: 'kind',
+      width: 130,
+      render: (val: string) => <Tag color="arcoblue">{val}</Tag>,
+    },
+    {
+      title: '版本 / 大小',
+      dataIndex: 'version',
+      width: 140,
+      render: (_: unknown, f: ControlledFileItem) => (
+        <span className="whitespace-nowrap">
+          <span className="mono">{f.version}</span>
+          <span className="text-[var(--text-tertiary)] mx-1">·</span>
+          <span className="tabular">{f.size}</span>
+        </span>
+      ),
+    },
+    {
+      title: 'SHA-256 摘要',
+      dataIndex: 'sha256',
+      width: 220,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block mono text-caption text-[var(--text-secondary)] truncate">
+            <IconSafe className="mr-1 text-[var(--color-success)]" />
+            {val}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '引用场景',
+      dataIndex: 'usedBy',
+      width: 240,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      fixed: 'right',
+      render: (_: unknown, f: ControlledFileItem) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedId(f.id);
+              setPreviewOpen(true);
+            }}
+          >
+            预览
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              onView('filedist');
+            }}
+          >
+            去分发
+          </Button>
+          <Dropdown
+            trigger="click"
+            position="br"
+            droplist={
+              <Menu
+                onClickMenuItem={(key, e) => {
+                  e.stopPropagation();
+                  if (key === 'edit') {
+                    setEditFileTarget({ ...f });
+                  } else if (key === 'delete') {
+                    setDeleteFileTarget(f);
+                  }
+                }}
+              >
+                <Menu.Item key="edit">
+                  <IconEdit className="mr-1.5" />
+                  编辑
+                </Menu.Item>
+                <Menu.Item key="delete">
+                  <span className="text-[var(--color-error)]">
+                    <IconDelete className="mr-1.5" />
+                    删除
+                  </span>
+                </Menu.Item>
+              </Menu>
+            }
+          >
+            <Button
+              type="text"
+              size="mini"
+              onClick={(e) => {
+                e.stopPropagation();
+              }}
+            >
+              更多 <IconDown />
+            </Button>
+          </Dropdown>
+        </Space>
+      ),
+    },
+  ];
 
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 文件库"
         title="受控配置文件与离线制品库"
@@ -129,21 +280,21 @@ const FileLibraryPage: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           active ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title="文件版本与指纹校验"
               extra={<StatusBadge tone={active.tone}>{active.version}</StatusBadge>}
             >
-              <strong className="mono text-[14px] block mb-2">{active.name}</strong>
+              <span className="font-medium mono block mb-2 break-all">{active.name}</span>
               <dl className="kv-dl">
                 <dt>文件类型</dt>
                 <dd>{active.kind}</dd>
                 <dt>文件大小</dt>
-                <dd className="mono">{active.size}</dd>
+                <dd className="tabular">{active.size}</dd>
                 <dt>SHA-256</dt>
-                <dd className="mono text-[12px]">{active.sha256}</dd>
+                <dd className="mono text-caption break-all">{active.sha256}</dd>
                 <dt>存储端点</dt>
                 <dd className="mono">{active.bucket}</dd>
                 <dt>引用场景</dt>
@@ -151,153 +302,101 @@ const FileLibraryPage: React.FC<{
               </dl>
 
               <div className="flex flex-col gap-2 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
+                <Button
+                  type="primary"
+                  long
+                  icon={<IconSend />}
                   onClick={() => onView('filedist')}
                 >
-                  <FolderUp size={14} />
-                  <span>将此文件批量分发到 CMDB 主机</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-wide"
+                  将此文件批量分发到 CMDB 主机
+                </Button>
+                <Button
+                  long
+                  icon={<IconEye />}
                   onClick={() => setPreviewOpen(true)}
                 >
-                  <Eye size={14} />
-                  <span>预览文件基线内容</span>
-                </button>
+                  预览文件基线内容
+                </Button>
               </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder="搜索文件名或引用场景"
-            filterOptions={['全部类型', '配置文件', '采集器二进制', '初始化脚本']}
-            filterValue={kindFilter}
-            onFilterChange={setKindFilter}
-            onReset={() => {
+        <div className="flex flex-col gap-3">
+          <SearchToolbar
+            keyword={query}
+            keywordPlaceholder="搜索文件名或引用场景"
+            onKeywordChange={setQuery}
+            inlineFilters={
+              <Select
+                style={{ width: 160 }}
+                value={kindFilter}
+                onChange={(val) => setKindFilter(val)}
+                options={['全部类型', '配置文件', '采集器二进制', '初始化脚本', 'TLS 证书'].map(
+                  (opt) => ({
+                    label: opt,
+                    value: opt,
+                  }),
+                )}
+              />
+            }
+            hasActiveFilters={Boolean(query || kindFilter !== '全部类型')}
+            onClearAll={() => {
               setQuery('');
               setKindFilter('全部类型');
             }}
           />
 
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>文件名称</th>
-                <th>类型</th>
-                <th>版本 / 大小</th>
-                <th>SHA-256 摘要</th>
-                <th>引用场景</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((f) => (
-                <tr
-                  key={f.id}
-                  className={active?.id === f.id ? 'selected' : ''}
-                  onClick={() => setSelectedId(f.id)}
-                >
-                  <td>
-                    <div className="cell-primary">
-                      <span className="record-badge-icon">
-                        <FileCode size={14} />
-                      </span>
-                      <strong className="mono text-[13px]">{f.name}</strong>
-                    </div>
-                  </td>
-                  <td>{f.kind}</td>
-                  <td className="mono text-[12px]">
-                    {f.version} · {f.size}
-                  </td>
-                  <td className="mono text-[12px] text-[var(--text-muted)]">
-                    <ShieldCheck size={12} className="inline mr-1 text-[#067647]" />
-                    {f.sha256}
-                  </td>
-                  <td className="text-[13px]">{f.usedBy}</td>
-                  <td className="whitespace-nowrap">
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedId(f.id);
-                          setPreviewOpen(true);
-                        }}
-                      >
-                        预览
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditFileTarget({ ...f });
-                        }}
-                      >
-                        <Edit3 size={12} />
-                        <span>编辑</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onView('filedist');
-                        }}
-                      >
-                        去分发
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-[var(--danger)]"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteFileTarget(f);
-                        }}
-                      >
-                        <Trash2 size={12} />
-                        <span>删除</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
-        </section>
-      </LegacyPageSplitLayout>
+          <Card className="page-panel">
+            <AppTable<ControlledFileItem>
+              rowKey="id"
+              data={filtered}
+              columns={columns}
+              scroll={{ x: 'max-content' }}
+              pagination={false}
+              emptyText="未找到匹配的受控文件"
+              onRow={(record) => ({
+                onClick: () => setSelectedId(record.id),
+                className:
+                  active?.id === record.id
+                    ? 'cursor-pointer bg-[var(--brand-primary-muted)]'
+                    : 'cursor-pointer',
+              })}
+            />
+          </Card>
+        </div>
+      </PageSplitLayout>
 
-      <LegacyAppModal
+      <AppModal
         visible={previewOpen}
         size="md"
         title={`受控文件基线预览 · ${active?.name ?? ''}`}
-        subtitle={`版本 ${active?.version ?? ''} · SHA-256: ${active?.sha256 ?? ''}`}
         onCancel={() => setPreviewOpen(false)}
         footer={
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              setPreviewOpen(false);
-              onView('filedist');
-            }}
-          >
-            前往创建分发任务
-          </button>
+          <Space>
+            <Button onClick={() => setPreviewOpen(false)}>关闭</Button>
+            <Button
+              type="primary"
+              onClick={() => {
+                setPreviewOpen(false);
+                onView('filedist');
+              }}
+            >
+              前往创建分发任务
+            </Button>
+          </Space>
         }
       >
-        <pre className="p-3.5 rounded-lg bg-[#0b1220] text-[#d6e0ee] mono text-[12px] leading-relaxed overflow-x-auto m-0">
-          {active?.previewContent}
-        </pre>
-      </LegacyAppModal>
+        <div className="flex flex-col gap-2.5">
+          <div className="text-caption text-[var(--text-secondary)]">
+            版本 <span className="mono">{active?.version ?? ''}</span> · SHA-256:{' '}
+            <span className="mono">{active?.sha256 ?? ''}</span>
+          </div>
+          <pre className="p-3.5 rounded-[var(--radius-lg)] bg-[var(--panel-muted)] text-[var(--text-primary)] border border-[var(--panel-border)] mono text-caption leading-relaxed overflow-x-auto m-0">
+            {active?.previewContent}
+          </pre>
+        </div>
+      </AppModal>
 
       <ResourceFormModal
         visible={uploadOpen}
@@ -343,14 +442,25 @@ const FileLibraryPage: React.FC<{
           onToast(`已入库受控文件 ${item.name}`, `版本 ${item.version} · SHA-256 指纹已生成`);
         }}
       />
+
       <ResourceFormModal
         visible={editFileTarget !== null}
         title={`编辑受控文件 · ${editFileTarget?.name ?? ''}`}
         subtitle="更新配置基线内容与版本号后将自动重算 SHA-256 摘要"
         submitLabel="保存新版本"
         fields={[
-          { name: 'version', label: '版本号', required: true, defaultValue: editFileTarget?.version ?? 'v1' },
-          { name: 'usedBy', label: '引用场景说明', required: true, defaultValue: editFileTarget?.usedBy ?? '' },
+          {
+            name: 'version',
+            label: '版本号',
+            required: true,
+            defaultValue: editFileTarget?.version ?? 'v1',
+          },
+          {
+            name: 'usedBy',
+            label: '引用场景说明',
+            required: true,
+            defaultValue: editFileTarget?.usedBy ?? '',
+          },
           {
             name: 'content',
             label: '配置内容',
@@ -378,20 +488,17 @@ const FileLibraryPage: React.FC<{
         }}
       />
 
-      <LegacyAppModal
+      <AppModal
         visible={deleteFileTarget !== null}
         size="sm"
         title="确认删除受控文件"
-        subtitle={deleteFileTarget ? `即将从受控文件库移除「${deleteFileTarget.name}」` : ''}
         onCancel={() => setDeleteFileTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setDeleteFileTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
+          <Space>
+            <Button onClick={() => setDeleteFileTarget(null)}>取消</Button>
+            <Button
+              type="primary"
+              status="danger"
               onClick={() => {
                 if (!deleteFileTarget) return;
                 setFiles((prev) => prev.filter((item) => item.id !== deleteFileTarget.id));
@@ -400,15 +507,22 @@ const FileLibraryPage: React.FC<{
               }}
             >
               确认删除
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <p className="text-[14px] text-[var(--text-secondary)] m-0">
-          删除后该文件将从 prod-artifacts 分发候选库移除，已下发到远端主机的文件不受影响。
-        </p>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+        <div className="flex flex-col gap-2">
+          {deleteFileTarget ? (
+            <p className="m-0 font-medium text-[var(--text-primary)]">
+              即将从受控文件库移除「{deleteFileTarget.name}」
+            </p>
+          ) : null}
+          <p className="m-0 text-[var(--text-secondary)]">
+            删除后该文件将从 prod-artifacts 分发候选库移除，已下发到远端主机的文件不受影响。
+          </p>
+        </div>
+      </AppModal>
+    </PageContainer>
   );
 };
 

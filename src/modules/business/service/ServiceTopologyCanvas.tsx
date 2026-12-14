@@ -1,8 +1,25 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Check, Copy, Database, ExternalLink, Focus, Server, Terminal } from 'lucide-react';
-import { LegacyAppDrawer, LegacyPageContainer, ScaledDagStage } from '../../../components';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Select,
+  Space,
+  Switch,
+  Tag,
+} from '@arco-design/web-react';
+import {
+  IconCommand,
+  IconCopy,
+  IconDesktop,
+  IconExclamationCircleFill,
+  IconLaunch,
+  IconScan,
+  IconStorage,
+} from '@arco-design/web-react/icon';
+import { AppDrawer, PageContainer, ScaledDagStage } from '../../../components';
 import type { Overlay, View } from '../../../core/router/types';
-import { StatusBadge } from '../shared';
+import { BusinessPageHeader, StatusBadge } from '../shared';
 
 interface TopoNodeDef {
   id: string;
@@ -27,6 +44,32 @@ const topoNodes: TopoNodeDef[] = [
   { id: 'vm-prod-01', x: 596, y: 422, title: 'ops-prod-01', meta: '10.24.6.21 · 稳定', layer: 'vmhost', state: 'ok', cause: 'v2.7.0 旧版二进制进程稳定承载流量' },
 ];
 
+const TIME_WINDOW_OPTIONS = ['最近 15 分钟', '最近 30 分钟', '最近 2 小时'];
+
+const SIGNAL_CELLS = [
+  { val: '1', label: '严重告警', sub: '支付成功率低于 95%', critical: true },
+  { val: '3', label: '受影响实例', sub: '集中于 payment-service', critical: false },
+  { val: '12m', label: '最近发布', sub: 'payment-service v2.7.1', critical: false },
+  { val: '18.4%', label: '错误率', sub: '基线 0.8%', critical: true },
+];
+
+const RUNBOOK_STEPS = [
+  '已确认 v2.7.1 发布变更时间与错误拐点吻合',
+  '已检查 mysql-order (10.24.8.10) 活跃线程及长事务锁等待',
+  '已保留异常主机 (ops-prod-02) journalctl 现场堆栈日志',
+];
+
+const RUNBOOK_COMMANDS = [
+  {
+    label: '查看 systemd 服务崩溃日志',
+    cmd: 'journalctl -u payment-service.service -n 120 --no-pager',
+  },
+  {
+    label: '检查 MySQL 连接池活跃会话',
+    cmd: "mysql -h 10.24.8.10 -e 'SHOW FULL PROCESSLIST;'",
+  },
+];
+
 const ServiceTopologyCanvas: React.FC<{
   onView: (v: View) => void;
   onOverlay: (v: Overlay) => void;
@@ -38,7 +81,9 @@ const ServiceTopologyCanvas: React.FC<{
   const [timeWindow, setTimeWindow] = useState('最近 30 分钟');
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [runbookOpen, setRunbookOpen] = useState(false);
-  const [runbookChecks, setRunbookChecks] = useState<string[]>(['已确认 v2.7.1 发布变更时间与错误拐点吻合']);
+  const [runbookChecks, setRunbookChecks] = useState<string[]>([
+    '已确认 v2.7.1 发布变更时间与错误拐点吻合',
+  ]);
   const [layers, setLayers] = useState<Record<string, boolean>>({
     service: true,
     deploy: true,
@@ -68,136 +113,119 @@ const ServiceTopologyCanvas: React.FC<{
   };
 
   return (
-    <LegacyPageContainer>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">应用管理 / 服务依赖图（应用层组装拓扑）</div>
-          <h1>
-            <span>应用服务与底层组件依赖图</span>
-            <StatusBadge tone="danger">告警</StatusBadge>
-          </h1>
-          <p>站在应用层视角串联业务进程及其按需引用的独立 MySQL、Redis、MQ 与网关实例</p>
-        </div>
-        <div className="head-buttons">
-          <select
-            className="filter-select"
-            value={timeWindow}
-            onChange={(e) => setTimeWindow(e.target.value)}
-            aria-label="选择时间窗口"
-          >
-            <option value="最近 15 分钟">最近 15 分钟</option>
-            <option value="最近 30 分钟">最近 30 分钟</option>
-            <option value="最近 2 小时">最近 2 小时</option>
-          </select>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setRunbookOpen(true)}
-          >
-            查看运行手册
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => onOverlay('deployConfirm')}
-          >
-            发起变更
-          </button>
-        </div>
-      </div>
+    <PageContainer>
+      <BusinessPageHeader
+        eyebrow="应用管理 / 服务依赖图（应用层组装拓扑）"
+        title="应用服务与底层组件依赖图"
+        badge={<StatusBadge tone="danger">告警</StatusBadge>}
+        description="站在应用层视角串联业务进程及其按需引用的独立 MySQL、Redis、MQ 与网关实例"
+        extra={
+          <Space size={8} wrap>
+            <Select
+              className="w-36"
+              value={timeWindow}
+              onChange={setTimeWindow}
+              aria-label="选择时间窗口"
+              options={TIME_WINDOW_OPTIONS}
+            />
+            <Button onClick={() => setRunbookOpen(true)}>查看运行手册</Button>
+            <Button type="primary" onClick={() => onOverlay('deployConfirm')}>
+              发起变更
+            </Button>
+          </Space>
+        }
+      />
 
-      <div className="signal-strip">
-        <div className="signal-strip-cell critical">
-          <span className="signal-strip-val">1</span>
-          <div>
-            <strong>严重告警</strong>
-            <small>支付成功率低于 95%</small>
+      <div className="grid grid-cols-2 lg:grid-cols-4 rounded-[var(--radius-lg)] border border-[var(--panel-border)] bg-[var(--panel-bg)] mb-3.5 divide-y lg:divide-y-0 lg:divide-x divide-[var(--panel-border)]">
+        {SIGNAL_CELLS.map((cell) => (
+          <div key={cell.label} className="flex items-center gap-3 px-4 py-3">
+            <span
+              className={`text-heading font-semibold tabular ${
+                cell.critical ? 'text-[var(--color-error)]' : 'text-[var(--text-primary)]'
+              }`}
+            >
+              {cell.val}
+            </span>
+            <div className="min-w-0">
+              <div className="text-body-sm font-medium text-[var(--text-primary)]">
+                {cell.label}
+              </div>
+              <div className="text-caption text-[var(--text-tertiary)] truncate">
+                {cell.sub}
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="signal-strip-cell">
-          <span className="signal-strip-val">3</span>
-          <div>
-            <strong>受影响实例</strong>
-            <small>集中于 payment-service</small>
-          </div>
-        </div>
-        <div className="signal-strip-cell">
-          <span className="signal-strip-val">12m</span>
-          <div>
-            <strong>最近发布</strong>
-            <small>payment-service v2.7.1</small>
-          </div>
-        </div>
-        <div className="signal-strip-cell critical">
-          <span className="signal-strip-val">18.4%</span>
-          <div>
-            <strong>错误率</strong>
-            <small>基线 0.8%</small>
-          </div>
-        </div>
+        ))}
       </div>
 
       <div className="topology-layout">
         <aside className="context-panel">
-          <div className="panel-heading">当前范围</div>
-          <div className="scope-card">
+          <div className="font-medium text-body mb-2.5">当前范围</div>
+          <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--app-bg)] border border-[var(--panel-border)] flex items-center justify-between gap-2 mb-4">
             <div>
-              <small>业务域</small>
-              <strong>订单中心</strong>
+              <div className="text-caption text-[var(--text-tertiary)]">业务域</div>
+              <div className="font-medium">订单中心</div>
             </div>
             <StatusBadge tone="danger">prod</StatusBadge>
           </div>
 
-          <span className="section-micro-label">图层筛选</span>
-          {layerItems.map((l) => (
-            <button
-              type="button"
-              key={l.key}
-              className="layer-toggle"
-              onClick={() => setLayers((prev) => ({ ...prev, [l.key]: !prev[l.key] }))}
-            >
-              <span className={`toggle-check-box ${layers[l.key] ? 'checked' : ''}`}>
-                {layers[l.key] && <Check size={12} />}
-              </span>
-              <span className="flex-1">{l.label}</span>
-              <span className="text-[12px] text-[var(--text-secondary)] tabular">{l.count}</span>
-            </button>
-          ))}
+          <div className="text-caption text-[var(--text-secondary)] mb-2">图层筛选</div>
+          <div className="flex flex-col gap-1.5 mb-4">
+            {layerItems.map((l) => (
+              <div
+                key={l.key}
+                className="flex items-center justify-between gap-2 py-1 px-1.5 rounded-[var(--radius-md)] hover:bg-[var(--app-bg)]"
+              >
+                <Checkbox
+                  checked={layers[l.key]}
+                  onChange={(checked) =>
+                    setLayers((prev) => ({ ...prev, [l.key]: Boolean(checked) }))
+                  }
+                >
+                  <span className="text-body-sm">{l.label}</span>
+                </Checkbox>
+                <span className="text-caption text-[var(--text-tertiary)] tabular">
+                  {l.count}
+                </span>
+              </div>
+            ))}
+          </div>
 
-          <span className="section-micro-label">健康分布</span>
-          <div className="flex flex-col gap-2 text-[13px]">
-            <div className="flex items-center">
-              <i className="legend-dot ok" />
+          <div className="text-caption text-[var(--text-secondary)] mb-2">健康分布</div>
+          <div className="flex flex-col gap-2 text-body-sm">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[var(--color-success)] shrink-0" />
               <span>健康</span>
-              <b className="ml-auto tabular">8</b>
+              <span className="ml-auto font-medium tabular">8</span>
             </div>
-            <div className="flex items-center">
-              <i className="legend-dot warn" />
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[var(--color-warning)] shrink-0" />
               <span>警告</span>
-              <b className="ml-auto tabular">2</b>
+              <span className="ml-auto font-medium tabular">2</span>
             </div>
-            <div className="flex items-center">
-              <i className="legend-dot fail" />
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[var(--color-error)] shrink-0" />
               <span>严重</span>
-              <b className="ml-auto tabular">1</b>
+              <span className="ml-auto font-medium tabular">1</span>
             </div>
           </div>
 
-          <button
-            type="button"
-            className="w-full mt-5 p-3 rounded-lg bg-[var(--primary-soft)] border border-[#c7d9ff] flex items-center justify-between text-left"
-            onClick={() => setAutoRefresh((v) => !v)}
-          >
+          <div className="mt-5 p-3 rounded-[var(--radius-md)] bg-[var(--brand-primary-muted)] border border-[var(--panel-border)] flex items-center justify-between gap-2">
             <div>
-              <strong className="block text-[13px] text-[var(--text-primary)]">自动刷新</strong>
-              <small className="block text-[12px] text-[var(--text-secondary)]">
+              <div className="text-body-sm font-medium text-[var(--text-primary)]">
+                自动刷新
+              </div>
+              <div className="text-caption text-[var(--text-secondary)]">
                 {autoRefresh ? '每 30 秒同步信号' : '已暂停自动刷新'}
-              </small>
+              </div>
             </div>
-            <span className="text-[13px] font-semibold text-[#155eef]">
-              {autoRefresh ? '开启' : '关闭'}
-            </span>
-          </button>
+            <Switch
+              size="small"
+              checked={autoRefresh}
+              onChange={setAutoRefresh}
+              aria-label="自动刷新"
+            />
+          </div>
         </aside>
 
         <section className="builder-center">
@@ -207,14 +235,14 @@ const ServiceTopologyCanvas: React.FC<{
             zoom={zoom}
             onZoomChange={setZoom}
             toolbarLeft={
-              <button
-                type="button"
-                className={`btn btn-sm ${focusAbnormal ? 'btn-primary' : ''}`}
+              <Button
+                size="small"
+                type={focusAbnormal ? 'outline' : 'secondary'}
+                icon={<IconScan />}
                 onClick={() => setFocusAbnormal((f) => !f)}
               >
-                <Focus size={14} />
-                <span>{focusAbnormal ? '显示全部链路' : '聚焦异常链路'}</span>
-              </button>
+                {focusAbnormal ? '显示全部链路' : '聚焦异常链路'}
+              </Button>
             }
           >
             <div className="topo-lane" style={{ top: 24, height: 102 }}>
@@ -229,11 +257,25 @@ const ServiceTopologyCanvas: React.FC<{
 
             <svg className="stage-wires" viewBox="0 0 900 510">
               <defs>
-                <marker id="topo-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                  <path d="M0,1 L7,4 L0,7 Z" fill="#9aa8bc" />
+                <marker
+                  id="topo-arrow"
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="7"
+                  refY="4"
+                  orient="auto"
+                >
+                  <path d="M0,1 L7,4 L0,7 Z" fill="var(--text-tertiary)" />
                 </marker>
-                <marker id="topo-arrow-bad" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                  <path d="M0,1 L7,4 L0,7 Z" fill="#d92d20" />
+                <marker
+                  id="topo-arrow-bad"
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="7"
+                  refY="4"
+                  orient="auto"
+                >
+                  <path d="M0,1 L7,4 L0,7 Z" fill="var(--color-error)" />
                 </marker>
               </defs>
               <path d="M196 82 L248 82" markerEnd="url(#topo-arrow)" />
@@ -282,40 +324,53 @@ const ServiceTopologyCanvas: React.FC<{
             </span>
 
             {topoNodes.filter(isNodeVisible).map((n) => (
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 key={n.id}
-                className={`topo-node ${n.state} ${
+                className={`topo-node cursor-pointer ${n.state} ${
                   selectedTopoId === n.id ? 'selected' : ''
                 } ${isNodeDimmed(n) ? 'dimmed' : ''}`}
                 style={{ left: n.x, top: n.y }}
                 onClick={() => setSelectedTopoId(n.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedTopoId(n.id);
+                  }
+                }}
               >
                 <span className="topo-node-icon">
-                  {n.layer === 'infra' ? <Database size={15} /> : <Server size={15} />}
+                  {n.layer === 'infra' ? <IconStorage /> : <IconDesktop />}
                 </span>
                 <div className="topo-node-body">
-                  <strong>{n.title}</strong>
-                  <small className="tabular">{n.meta}</small>
+                  <div className="text-body-sm font-semibold truncate">{n.title}</div>
+                  <div className="text-caption text-[var(--text-tertiary)] tabular truncate">
+                    {n.meta}
+                  </div>
                 </div>
-              </button>
+              </div>
             ))}
           </ScaledDagStage>
         </section>
 
         <aside className="diagnosis-panel">
-          <div className="panel-heading">
-            <span>故障诊断</span>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="font-medium text-body">故障诊断</span>
             <StatusBadge tone="ok">置信度 87%</StatusBadge>
           </div>
 
-          <div className="diagnosis-hero">
-            <span className="w-8 h-8 rounded-full bg-[#d92d20] text-white grid place-items-center shrink-0">
-              <AlertTriangle size={16} />
+          <div className="p-3 rounded-[var(--radius-md)] bg-[var(--color-error-bg)] border border-[var(--danger-border)] flex items-start gap-2.5">
+            <span className="w-7 h-7 rounded-full bg-[var(--color-error)] text-[var(--brand-on-primary)] grid place-items-center shrink-0 mt-0.5">
+              <IconExclamationCircleFill />
             </span>
-            <div>
-              <strong>数据库连接池耗尽</strong>
-              <small>{activeNode.title}：{activeNode.cause}</small>
+            <div className="min-w-0">
+              <div className="font-semibold text-[var(--text-primary)]">
+                数据库连接池耗尽
+              </div>
+              <div className="text-caption text-[var(--text-secondary)] mt-0.5">
+                {activeNode.title}：{activeNode.cause}
+              </div>
             </div>
           </div>
 
@@ -329,55 +384,60 @@ const ServiceTopologyCanvas: React.FC<{
               <div className="causal-step" key={step.title}>
                 <span className={`causal-dot ${step.danger ? 'danger' : ''}`} />
                 <div>
-                  <strong>{step.title}</strong>
-                  <small>{step.desc}</small>
+                  <div className="text-body-sm font-medium">{step.title}</div>
+                  <div className="text-caption text-[var(--text-tertiary)]">{step.desc}</div>
                 </div>
               </div>
             ))}
           </div>
 
-          <span className="section-micro-label">关键证据</span>
-          {[
-            { tag: 'MySQL', title: 'mysql-trade-primary 482/500', desc: '跳转独立数据库服务控制台', view: 'dbMysql' as View },
-            { tag: 'Kafka', title: 'kafka-trade-broker-02 Lag', desc: '跳转独立 MQ 消息队列控制台', view: 'mwMq' as View },
-            { tag: 'Host', title: 'systemd unit restarting', desc: 'ops-prod-02 (10.24.6.22)', view: 'cmdbHostDetail' as View },
-          ].map((ev) => (
-            <button
-              type="button"
-              key={ev.tag}
-              className="evidence-btn"
-              onClick={() => onView(ev.view)}
-            >
-              <span className="evidence-tag">{ev.tag}</span>
-              <div className="flex-1 min-w-0">
-                <strong>{ev.title}</strong>
-                <small>{ev.desc}</small>
-              </div>
-              <ExternalLink size={14} className="text-[var(--text-secondary)]" />
-            </button>
-          ))}
+          <div className="text-caption text-[var(--text-secondary)] mb-2">关键证据</div>
+          <div className="flex flex-col gap-1.5">
+            {[
+              { tag: 'MySQL', title: 'mysql-trade-primary 482/500', desc: '跳转独立数据库服务控制台', view: 'dbMysql' as View },
+              { tag: 'Kafka', title: 'kafka-trade-broker-02 Lag', desc: '跳转独立 MQ 消息队列控制台', view: 'mwMq' as View },
+              { tag: 'Host', title: 'systemd unit restarting', desc: 'ops-prod-02 (10.24.6.22)', view: 'cmdbHostDetail' as View },
+            ].map((ev) => (
+              <Button
+                key={ev.tag}
+                long
+                onClick={() => onView(ev.view)}
+                className="h-auto! py-2! px-2.5! flex! items-center gap-2.5 text-left"
+              >
+                <Tag size="small" color="arcoblue" className="shrink-0">
+                  {ev.tag}
+                </Tag>
+                <div className="flex-1 min-w-0">
+                  <div className="text-body-sm font-medium text-[var(--text-primary)] truncate">
+                    {ev.title}
+                  </div>
+                  <div className="text-caption text-[var(--text-tertiary)] truncate">
+                    {ev.desc}
+                  </div>
+                </div>
+                <IconLaunch className="text-[var(--text-tertiary)] shrink-0" />
+              </Button>
+            ))}
+          </div>
 
           <div className="grid grid-cols-2 gap-2 mt-3">
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
+            <Button
+              type="outline"
+              status="danger"
+              size="small"
               onClick={() => onOverlay('deployConfirm')}
             >
               回滚到 v2.7.0
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onView('observability')}
-            >
+            </Button>
+            <Button size="small" onClick={() => onView('observability')}>
               联合诊断
-            </button>
+            </Button>
           </div>
         </aside>
       </div>
 
       <div className="incident-timeline">
-        <strong className="text-[13px] shrink-0">事件时间线</strong>
+        <span className="text-body-sm font-semibold shrink-0">事件时间线</span>
         <div className="timeline-track">
           {[
             { label: '14:20 下发 v2.7.1', danger: false },
@@ -394,91 +454,90 @@ const ServiceTopologyCanvas: React.FC<{
         </div>
       </div>
 
-      <LegacyAppDrawer
+      <AppDrawer
         visible={runbookOpen}
-        width="lg"
+        size="md"
         title="Runbook · 支付连接池耗尽应急预案"
-        subtitle="SOP-PAY-014 · 适用于 payment-service / payment-db 连接数打满"
-        onClose={() => setRunbookOpen(false)}
+        onCancel={() => setRunbookOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn btn-sm" onClick={() => setRunbookOpen(false)}>
-              关闭
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
+          <Space size={8}>
+            <Button onClick={() => setRunbookOpen(false)}>关闭</Button>
+            <Button
+              type="primary"
               onClick={() => {
                 setRunbookOpen(false);
                 onOverlay('deployConfirm');
               }}
             >
               执行回滚至 v2.7.0
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
-          <div className="insight-box danger m-0">
-            <strong>核心止血原则</strong>
-            <p className="mt-1">当前 5xx 错误率超过 15% 且连接池持续满载，优先回滚主机软件包至稳定版本 v2.7.0，再排查慢 SQL 或参数变更。</p>
+        <div className="flex flex-col gap-4">
+          <div className="text-caption text-[var(--text-tertiary)]">
+            SOP-PAY-014 · 适用于 payment-service / payment-db 连接数打满
           </div>
 
-          <div className="panel p-3.5">
-            <strong className="block text-[13px] mb-2">应急排查核验清单</strong>
-            <div className="flex flex-col gap-2">
-              {[
-                '已确认 v2.7.1 发布变更时间与错误拐点吻合',
-                '已检查 mysql-order (10.24.8.10) 活跃线程及长事务锁等待',
-                '已保留异常主机 (ops-prod-02) journalctl 现场堆栈日志',
-              ].map((step) => (
-                <label key={step} className="flex items-start gap-2.5 text-[13px] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 w-4 h-4 accent-[var(--primary)]"
-                    checked={runbookChecks.includes(step)}
-                    onChange={() =>
-                      setRunbookChecks((prev) =>
-                        prev.includes(step) ? prev.filter((x) => x !== step) : [...prev, step],
-                      )
-                    }
-                  />
-                  <span>{step}</span>
-                </label>
+          <Alert
+            type="error"
+            title="核心止血原则"
+            content="当前 5xx 错误率超过 15% 且连接池持续满载，优先回滚主机软件包至稳定版本 v2.7.0，再排查慢 SQL 或参数变更。"
+          />
+
+          <div className="rounded-[var(--radius-lg)] border border-[var(--panel-border)] bg-[var(--panel-bg)] p-3.5">
+            <div className="text-body-sm font-semibold mb-2.5">应急排查核验清单</div>
+            <div className="flex flex-col gap-2.5">
+              {RUNBOOK_STEPS.map((step) => (
+                <Checkbox
+                  key={step}
+                  checked={runbookChecks.includes(step)}
+                  onChange={() =>
+                    setRunbookChecks((prev) =>
+                      prev.includes(step)
+                        ? prev.filter((x) => x !== step)
+                        : [...prev, step],
+                    )
+                  }
+                >
+                  <span className="text-body-sm">{step}</span>
+                </Checkbox>
               ))}
             </div>
           </div>
 
-          <div className="panel p-3.5">
-            <strong className="block text-[13px] mb-2">标准诊断命令</strong>
-            <div className="flex flex-col gap-2">
-              {[
-                { label: '查看 systemd 服务崩溃日志', cmd: 'journalctl -u payment-service.service -n 120 --no-pager' },
-                { label: '检查 MySQL 连接池活跃会话', cmd: "mysql -h 10.24.8.10 -e 'SHOW FULL PROCESSLIST;'" },
-              ].map((item) => (
-                <div key={item.label} className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[12px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
-                      <Terminal size={13} />
+          <div className="rounded-[var(--radius-lg)] border border-[var(--panel-border)] bg-[var(--panel-bg)] p-3.5">
+            <div className="text-body-sm font-semibold mb-2.5">标准诊断命令</div>
+            <div className="flex flex-col gap-2.5">
+              {RUNBOOK_COMMANDS.map((item) => (
+                <div
+                  key={item.label}
+                  className="p-2.5 rounded-[var(--radius-md)] bg-[var(--app-bg)] border border-[var(--panel-border)]"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-caption font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+                      <IconCommand />
                       {item.label}
                     </span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
+                    <Button
+                      type="text"
+                      size="mini"
+                      icon={<IconCopy />}
                       onClick={() => copyCommand(item.cmd)}
                     >
-                      <Copy size={13} />
                       复制
-                    </button>
+                    </Button>
                   </div>
-                  <code className="block text-[12px] mono text-[var(--text-primary)] break-all">{item.cmd}</code>
+                  <code className="block text-caption mono text-[var(--text-primary)] break-all">
+                    {item.cmd}
+                  </code>
                 </div>
               ))}
             </div>
           </div>
         </div>
-      </LegacyAppDrawer>
-    </LegacyPageContainer>
+      </AppDrawer>
+    </PageContainer>
   );
 };
 

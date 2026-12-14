@@ -1,6 +1,38 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Check, Clock, Copy, Download, FileSpreadsheet, ShieldCheck, Trash2, Upload } from 'lucide-react';
-import { LegacyAppDrawer, LegacyAppModal, LegacyAppTable } from '../../../components';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Descriptions,
+  Form,
+  Input,
+  InputNumber,
+  Radio,
+  Select,
+  Space,
+  Tooltip,
+  Upload,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import {
+  IconCheck,
+  IconCheckCircle,
+  IconClockCircle,
+  IconCopy,
+  IconDelete,
+  IconDownload,
+  IconDriveFile,
+  IconRefresh,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppDrawer,
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
+} from '../../../components';
 import StatusBadge from './StatusBadge';
 
 export interface FormFieldDef {
@@ -46,8 +78,7 @@ export const ResourceFormModal: React.FC<{
     setError(null);
   }, [visible, fields, initialValues]);
 
-  const handleConfirm = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirm = () => {
     const missing = fields.find((f) => f.required && !values[f.name]?.trim());
     if (missing) {
       setError(`请填写「${missing.label}」`);
@@ -57,75 +88,87 @@ export const ResourceFormModal: React.FC<{
   };
 
   return (
-    <LegacyAppModal
+    <AppModal
       visible={visible}
       size="md"
       title={title}
-      subtitle={subtitle}
       onCancel={onCancel}
       footer={
-        <>
-          <button type="button" className="btn" onClick={onCancel}>
-            取消
-          </button>
-          <button
-            type="submit"
-            form="resource-form-modal"
-            className="btn btn-primary"
-          >
-            {submitLabel}
-          </button>
-        </>
+        <FormModalFooter
+          onCancel={onCancel}
+          onSubmit={handleConfirm}
+          submitText={submitLabel}
+        />
       }
     >
-      <form id="resource-form-modal" onSubmit={handleConfirm} className="flex flex-col gap-3">
-        {error && (
-          <div className="insight-box danger m-0">
-            <p className="text-[#b42318]">{error}</p>
-          </div>
-        )}
-        {fields.map((f) => (
-          <label key={f.name} className="form-field m-0">
-            <span>
-              {f.label}
-              {f.required && <em className="text-[#d92d20] not-italic ml-1">*</em>}
-            </span>
-            {f.type === 'select' ? (
-              <select
-                value={values[f.name] ?? ''}
-                onChange={(e) =>
-                  setValues((prev) => ({ ...prev, [f.name]: e.target.value }))
-                }
-              >
-                {(f.options ?? []).map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            ) : f.type === 'textarea' || f.type === 'code' ? (
-              <textarea
-                className={f.type === 'code' ? 'code' : ''}
-                value={values[f.name] ?? ''}
-                placeholder={f.placeholder}
-                onChange={(e) =>
-                  setValues((prev) => ({ ...prev, [f.name]: e.target.value }))
-                }
-              />
-            ) : (
-              <input
-                type={f.type === 'number' ? 'number' : 'text'}
-                value={values[f.name] ?? ''}
-                placeholder={f.placeholder}
-                onChange={(e) =>
-                  setValues((prev) => ({ ...prev, [f.name]: e.target.value }))
-                }
-              />
-            )}
-          </label>
-        ))}
-      </form>
-    </LegacyAppModal>
+      <div className="flex flex-col gap-3">
+        {subtitle ? (
+          <p className="m-0 text-body-sm text-[var(--text-secondary)]">{subtitle}</p>
+        ) : null}
+        {error ? <Alert type="error" showIcon content={error} /> : null}
+        <Form layout="vertical">
+          {fields.map((f) => (
+            <Form.Item
+              key={f.name}
+              label={f.label}
+              required={f.required}
+              className="mb-3 last:mb-0"
+            >
+              {f.type === 'select' ? (
+                <Select
+                  value={values[f.name] ?? ''}
+                  options={(f.options ?? []).map((opt) => ({
+                    label: opt,
+                    value: opt,
+                  }))}
+                  onChange={(val) => {
+                    setError(null);
+                    setValues((prev) => ({ ...prev, [f.name]: String(val ?? '') }));
+                  }}
+                />
+              ) : f.type === 'textarea' || f.type === 'code' ? (
+                <Input.TextArea
+                  className={f.type === 'code' ? 'mono' : undefined}
+                  autoSize={{ minRows: 3, maxRows: 7 }}
+                  value={values[f.name] ?? ''}
+                  placeholder={f.placeholder}
+                  onChange={(val) => {
+                    setError(null);
+                    setValues((prev) => ({ ...prev, [f.name]: val }));
+                  }}
+                />
+              ) : f.type === 'number' ? (
+                <InputNumber
+                  className="w-full"
+                  value={
+                    values[f.name] === undefined || values[f.name] === ''
+                      ? undefined
+                      : Number(values[f.name])
+                  }
+                  placeholder={f.placeholder}
+                  onChange={(val) => {
+                    setError(null);
+                    setValues((prev) => ({
+                      ...prev,
+                      [f.name]: val === undefined ? '' : String(val),
+                    }));
+                  }}
+                />
+              ) : (
+                <Input
+                  value={values[f.name] ?? ''}
+                  placeholder={f.placeholder}
+                  onChange={(val) => {
+                    setError(null);
+                    setValues((prev) => ({ ...prev, [f.name]: val }));
+                  }}
+                />
+              )}
+            </Form.Item>
+          ))}
+        </Form>
+      </div>
+    </AppModal>
   );
 };
 
@@ -160,72 +203,60 @@ export const ConfirmActionModal: React.FC<{
     if (visible) setAcked(false);
   }, [visible]);
 
+  const alertType =
+    tone === 'danger' ? 'error' : tone === 'info' ? 'info' : 'warning';
+
   return (
-    <LegacyAppModal
+    <AppModal
       visible={visible}
       size="sm"
+      title={title}
       onCancel={onCancel}
       footer={
-        <>
-          <button type="button" className="btn" onClick={onCancel}>
-            取消
-          </button>
-          <button
-            type="button"
-            className={`btn ${tone === 'danger' ? 'btn-danger' : 'btn-primary'}`}
+        <Space size={8}>
+          <Button onClick={onCancel}>取消</Button>
+          <Button
+            type="primary"
+            status={tone === 'danger' ? 'danger' : undefined}
             disabled={requireAck && !acked}
             onClick={onConfirm}
           >
             {confirmLabel}
-          </button>
-        </>
+          </Button>
+        </Space>
       }
     >
-      <div className="flex items-start gap-3 mb-4">
-        <span
-          className={`w-10 h-10 rounded-full grid place-items-center shrink-0 ${
-            tone === 'danger'
-              ? 'bg-[#fef3f2] text-[#d92d20] border border-[#fecdca]'
-              : tone === 'info'
-                ? 'bg-[var(--primary-soft)] text-[#155eef] border border-[#c7d9ff]'
-                : 'bg-[#fffaeb] text-[#b54708] border border-[#fedf89]'
-          }`}
-        >
-          {tone === 'info' ? <ShieldCheck size={19} /> : <AlertTriangle size={19} />}
-        </span>
-        <div>
-          <h3 className="text-[16px] font-bold m-0 text-[var(--text-primary)]">{title}</h3>
-          {subtitle && <p className="text-[13px] text-[var(--text-secondary)] mt-1 mb-0">{subtitle}</p>}
-        </div>
-      </div>
+      <div className="flex flex-col gap-3">
+        {subtitle ? (
+          <p className="m-0 text-body-sm text-[var(--text-secondary)]">{subtitle}</p>
+        ) : null}
 
-      {summaryRows.length > 0 && (
-        <div className="confirm-summary mt-0 mb-3">
-          {summaryRows.map((row) => (
-            <div key={row.label} className="confirm-summary-row">
-              <span>{row.label}</span>
-              <strong>{row.value}</strong>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className={`insight-box m-0 ${tone === 'danger' ? 'danger' : tone === 'info' ? 'info' : ''}`}>
-        <p>{warningText}</p>
-      </div>
-
-      {requireAck && (
-        <label className="flex items-start gap-2.5 text-[13px] text-[var(--text-secondary)] mt-4 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={acked}
-            onChange={(e) => setAcked(e.target.checked)}
-            className="mt-0.5 w-4 h-4 accent-[var(--primary)]"
+        {summaryRows.length > 0 ? (
+          <Descriptions
+            column={1}
+            size="small"
+            border
+            data={summaryRows.map((row) => ({
+              label: row.label,
+              value: <span className="font-medium tabular">{row.value}</span>,
+            }))}
           />
-          <span>{ackLabel}</span>
-        </label>
-      )}
-    </LegacyAppModal>
+        ) : null}
+
+        <Alert type={alertType} showIcon content={warningText} />
+
+        {requireAck ? (
+          <Checkbox
+            checked={acked}
+            onChange={(checked) => setAcked(Boolean(checked))}
+          >
+            <span className="text-body-sm text-[var(--text-secondary)]">
+              {ackLabel}
+            </span>
+          </Checkbox>
+        ) : null}
+      </div>
+    </AppModal>
   );
 };
 
@@ -255,101 +286,158 @@ export const DetailAuditDrawer: React.FC<{
   kvList = [],
   relations = [],
   audits = [
-    { time: '14:20', actor: '王晨', action: '更新配置参数', detail: '将连接阈值与健康检查策略同步到生产基线', status: '成功' },
-    { time: '昨天 18:45', actor: 'Administrator', action: '验证关联依赖', detail: '自动校验 CMDB 资产归属与最小权限边界', status: '通过' },
-    { time: '3 天前', actor: '系统巡检', action: '基线合规扫描', detail: '全部 6 项标签及生命周期约束校验合规', status: '合规' },
+    {
+      time: '14:20',
+      actor: '王晨',
+      action: '更新配置参数',
+      detail: '将连接阈值与健康检查策略同步到生产基线',
+      status: '成功',
+    },
+    {
+      time: '昨天 18:45',
+      actor: 'Administrator',
+      action: '验证关联依赖',
+      detail: '自动校验 CMDB 资产归属与最小权限边界',
+      status: '通过',
+    },
+    {
+      time: '3 天前',
+      actor: '系统巡检',
+      action: '基线合规扫描',
+      detail: '全部 6 项标签及生命周期约束校验合规',
+      status: '合规',
+    },
   ],
   onClose,
   onEdit,
-}) => (
-  <LegacyAppDrawer
-    visible={visible}
-    title={title}
-    subtitle={subtitle}
-    onClose={onClose}
-    footer={
-      <>
-        <button type="button" className="btn btn-sm" onClick={onClose}>
-          关闭
-        </button>
-        {onEdit && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={onEdit}>
-            编辑配置
-          </button>
-        )}
-      </>
-    }
-  >
-    <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
-      {mode === 'detail' ? (
-        <>
-          {kvList.length > 0 && (
-            <div className="panel p-3.5">
-              <strong className="block text-[13px] mb-2">基础属性</strong>
-              <dl className="kv-dl m-0">
-                {kvList.map((kv) => (
-                  <React.Fragment key={kv.label}>
-                    <dt>{kv.label}</dt>
-                    <dd>{kv.value}</dd>
-                  </React.Fragment>
-                ))}
-              </dl>
-            </div>
-          )}
+}) => {
+  const effectiveRelations =
+    relations.length > 0
+      ? relations
+      : [
+          { name: 'payment-service', kind: '关联服务', status: '严重告警' },
+          {
+            name: 'order-service-prod #1842',
+            kind: '引用部署任务',
+            status: '执行受阻',
+          },
+          { name: '订单中心 / prod', kind: '归属业务域', status: '已绑定' },
+        ];
 
-          <div className="panel p-3.5">
-            <strong className="block text-[13px] mb-2.5">上下游影响对象</strong>
-            <div className="flex flex-col gap-2">
-              {(relations.length > 0
-                ? relations
-                : [
-                    { name: 'payment-service', kind: '关联服务', status: '严重告警' },
-                    { name: 'order-service-prod #1842', kind: '引用部署任务', status: '执行受阻' },
-                    { name: '订单中心 / prod', kind: '归属业务域', status: '已绑定' },
-                  ]
-              ).map((rel) => (
-                <div
-                  key={rel.name}
-                  className="p-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] flex items-center justify-between text-[13px]"
-                >
-                  <div>
-                    <strong className="block text-[var(--text-primary)]">{rel.name}</strong>
-                    <small className="text-[var(--text-secondary)]">{rel.kind}</small>
-                  </div>
-                  <StatusBadge tone={rel.status.includes('告警') || rel.status.includes('受阻') ? 'warn' : 'ok'}>
-                    {rel.status}
-                  </StatusBadge>
-                </div>
-              ))}
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {audits.map((item, idx) => (
-            <div key={idx} className="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <strong className="text-[13px] text-[var(--text-primary)] flex items-center gap-1.5">
-                  <Check size={14} className="text-[#16a34a]" />
-                  <span>{item.action}</span>
-                </strong>
-                <span className="text-[12px] text-[var(--text-secondary)] flex items-center gap-1 tabular">
-                  <Clock size={12} />
-                  {item.time}
+  return (
+    <AppDrawer
+      visible={visible}
+      size="md"
+      title={title}
+      onCancel={onClose}
+      footer={
+        <Space size={8}>
+          <Button onClick={onClose}>关闭</Button>
+          {onEdit ? (
+            <Button type="primary" onClick={onEdit}>
+              编辑配置
+            </Button>
+          ) : null}
+        </Space>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {subtitle ? (
+          <p className="m-0 text-body-sm text-[var(--text-secondary)]">{subtitle}</p>
+        ) : null}
+
+        {mode === 'detail' ? (
+          <>
+            {kvList.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-body-sm font-medium text-[var(--text-primary)]">
+                  基础属性
                 </span>
+                <Descriptions
+                  column={1}
+                  size="small"
+                  border
+                  data={kvList.map((kv) => ({
+                    label: kv.label,
+                    value: <span className="tabular">{kv.value}</span>,
+                  }))}
+                />
               </div>
-              <p className="text-[13px] text-[var(--text-secondary)] my-1">{item.detail}</p>
-              <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] mt-2 pt-2 border-t border-[var(--border-subtle)]">
-                <span>操作人：{item.actor}</span>
-                {item.status && <StatusBadge tone="ok">{item.status}</StatusBadge>}
+            ) : null}
+
+            <div className="flex flex-col gap-2">
+              <span className="text-body-sm font-medium text-[var(--text-primary)]">
+                上下游影响对象
+              </span>
+              <div className="flex flex-col gap-2">
+                {effectiveRelations.map((rel) => (
+                  <div
+                    key={rel.name}
+                    className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)] px-3 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-body-sm font-medium text-[var(--text-primary)] truncate">
+                        {rel.name}
+                      </div>
+                      <div className="text-caption text-[var(--text-secondary)]">
+                        {rel.kind}
+                      </div>
+                    </div>
+                    <StatusBadge
+                      tone={
+                        rel.status.includes('告警') || rel.status.includes('受阻')
+                          ? 'warn'
+                          : 'ok'
+                      }
+                    >
+                      {rel.status}
+                    </StatusBadge>
+                  </div>
+                ))}
               </div>
             </div>
-          ))}
-        </div>
-      )}
-    </div>
-  </LegacyAppDrawer>
-);
+          </>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {audits.map((item, idx) => (
+              <div
+                key={`${item.time}-${idx}`}
+                className="rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-bg)] p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="inline-flex items-center gap-1.5 text-body-sm font-medium text-[var(--text-primary)]">
+                    <IconCheckCircle className="text-[var(--color-success)]" />
+                    <span>{item.action}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-caption text-[var(--text-secondary)] tabular">
+                    <IconClockCircle />
+                    <span>{item.time}</span>
+                  </span>
+                </div>
+                <p className="my-1 text-body-sm text-[var(--text-secondary)]">
+                  {item.detail}
+                </p>
+                <div className="mt-2 pt-2 border-t border-[var(--panel-border)] flex items-center justify-between text-caption text-[var(--text-secondary)]">
+                  <span>操作人：{item.actor}</span>
+                  {item.status ? (
+                    <StatusBadge tone="ok">{item.status}</StatusBadge>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </AppDrawer>
+  );
+};
+
+interface ImportPreviewRow {
+  rowKey: string;
+  sourceIdx: number;
+  cells: string[];
+  valid: boolean;
+}
 
 export const DataImportModal: React.FC<{
   visible: boolean;
@@ -359,7 +447,15 @@ export const DataImportModal: React.FC<{
   sampleRows: string[][];
   onCancel: () => void;
   onImport: (rows: string[][], mode: 'append' | 'upsert') => void;
-}> = ({ visible, title, subtitle, columns, sampleRows, onCancel, onImport }) => {
+}> = ({
+  visible,
+  title,
+  subtitle,
+  columns,
+  sampleRows,
+  onCancel,
+  onImport,
+}) => {
   const sampleCsv = useMemo(
     () => [columns.join(','), ...sampleRows.map((r) => r.join(','))].join('\n'),
     [columns, sampleRows],
@@ -412,11 +508,25 @@ export const DataImportModal: React.FC<{
     });
   }, [rawText, columns]);
 
-  const activeRows = parsedRows.filter((_, idx) => !removedIndices.includes(idx));
+  const previewRows = useMemo<ImportPreviewRow[]>(
+    () =>
+      parsedRows
+        .map((cells, idx) => ({
+          rowKey: `${cells[0] ?? 'row'}-${idx}`,
+          sourceIdx: idx,
+          cells,
+          valid: Boolean(cells[0] && cells[0] !== '—'),
+        }))
+        .filter((item) => !removedIndices.includes(item.sourceIdx)),
+    [parsedRows, removedIndices],
+  );
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const activeRows = useMemo(
+    () => previewRows.map((item) => item.cells),
+    [previewRows],
+  );
+
+  const readUploadedFile = (file: File) => {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -428,7 +538,9 @@ export const DataImportModal: React.FC<{
   };
 
   const downloadTemplate = () => {
-    const blob = new Blob(['\ufeff' + sampleCsv], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\ufeff' + sampleCsv], {
+      type: 'text/csv;charset=utf-8;',
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -437,154 +549,164 @@ export const DataImportModal: React.FC<{
     URL.revokeObjectURL(url);
   };
 
+  const tableColumns = useMemo<ColumnProps<ImportPreviewRow>[]>(
+    () => [
+      ...columns.map((col, cIdx) => ({
+        title: col,
+        key: `col-${cIdx}`,
+        width: TABLE_COLUMN_WIDTH.md,
+        ellipsis: true,
+        render: (_: unknown, row: ImportPreviewRow) => {
+          const text = row.cells[cIdx] ?? '—';
+          return (
+            <Tooltip content={text}>
+              <span className="tabular">{text}</span>
+            </Tooltip>
+          );
+        },
+      })),
+      {
+        title: '校验',
+        key: 'validation',
+        width: 112,
+        render: (_: unknown, row: ImportPreviewRow) => (
+          <StatusBadge tone={row.valid ? 'ok' : 'danger'}>
+            {row.valid ? (mode === 'upsert' ? '就绪/覆盖' : '就绪') : '缺主键'}
+          </StatusBadge>
+        ),
+      },
+      {
+        title: '操作',
+        key: 'actions',
+        width: TABLE_ACTION_COLUMN_WIDTH.single,
+        fixed: 'right',
+        render: (_: unknown, row: ImportPreviewRow) => (
+          <Button
+            type="text"
+            size="mini"
+            status="danger"
+            icon={<IconDelete />}
+            onClick={() => setRemovedIndices((prev) => [...prev, row.sourceIdx])}
+          >
+            移除
+          </Button>
+        ),
+      },
+    ],
+    [columns, mode],
+  );
+
   return (
-    <LegacyAppModal
+    <AppModal
       visible={visible}
       size="xl"
       title={`批量导入 · ${title}`}
-      subtitle={subtitle ?? '支持上传 CSV / JSON 文件或直接粘贴结构化行数据，导入前可实时预览并移除异常行'}
       onCancel={onCancel}
       footer={
-        <>
-          <button type="button" className="btn" onClick={downloadTemplate}>
-            <FileSpreadsheet size={14} />
-            <span>下载 CSV 模板</span>
-          </button>
-          <div className="flex-1" />
-          <button type="button" className="btn" onClick={onCancel}>
-            取消
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={activeRows.length === 0}
-            onClick={() => onImport(activeRows, mode)}
-          >
-            <Upload size={14} />
-            <span>确认导入 ({activeRows.length} 条)</span>
-          </button>
-        </>
+        <div className="flex items-center justify-between gap-2 w-full flex-wrap">
+          <Button icon={<IconDriveFile />} onClick={downloadTemplate}>
+            下载 CSV 模板
+          </Button>
+          <Space size={8}>
+            <Button onClick={onCancel}>取消</Button>
+            <Button
+              type="primary"
+              icon={<IconUpload />}
+              disabled={activeRows.length === 0}
+              onClick={() => onImport(activeRows, mode)}
+            >
+              确认导入 ({activeRows.length} 条)
+            </Button>
+          </Space>
+        </div>
       }
     >
       <div className="flex flex-col gap-3">
+        <p className="m-0 text-body-sm text-[var(--text-secondary)]">
+          {subtitle ??
+            '支持上传 CSV / JSON 文件或直接粘贴结构化行数据，导入前可实时预览并移除异常行'}
+        </p>
+
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
-            <label className="btn btn-sm cursor-pointer">
-              <Upload size={14} />
-              <span>选择 CSV / JSON 文件</span>
-              <input
-                type="file"
-                accept=".csv,.json,.txt"
-                className="hidden"
-                onChange={handleFileChange}
-              />
-            </label>
-            <button
-              type="button"
-              className="btn btn-sm"
+          <Space size={8} wrap>
+            <Upload
+              accept=".csv,.json,.txt"
+              showUploadList={false}
+              autoUpload={false}
+              beforeUpload={(file) => {
+                readUploadedFile(file);
+                return false;
+              }}
+            >
+              <Button size="small" icon={<IconUpload />}>
+                选择 CSV / JSON 文件
+              </Button>
+            </Upload>
+            <Button
+              size="small"
+              icon={<IconRefresh />}
               onClick={() => {
                 setRawText(sampleCsv);
                 setRemovedIndices([]);
               }}
             >
               重置为示例数据
-            </button>
-          </div>
-          <div className="segmented">
-            <button
-              type="button"
-              className={mode === 'append' ? 'on-blue' : ''}
-              onClick={() => setMode('append')}
-            >
-              仅新增导入
-            </button>
-            <button
-              type="button"
-              className={mode === 'upsert' ? 'on-blue' : ''}
-              onClick={() => setMode('upsert')}
-            >
-              同主键覆盖
-            </button>
-          </div>
+            </Button>
+          </Space>
+          <Radio.Group
+            type="button"
+            size="small"
+            value={mode}
+            onChange={(val) => setMode(val as 'append' | 'upsert')}
+            options={[
+              { label: '仅新增导入', value: 'append' },
+              { label: '同主键覆盖', value: 'upsert' },
+            ]}
+          />
         </div>
 
-        <label className="form-field m-0">
-          <span>CSV / JSON 导入数据内容</span>
-          <textarea
-            className="code min-h-[96px]"
-            value={rawText}
-            onChange={(e) => {
-              setRawText(e.target.value);
-              setRemovedIndices([]);
-            }}
-            placeholder={`首行可为表头：${columns.join(',')}`}
-          />
-        </label>
+        <Form layout="vertical">
+          <Form.Item label="CSV / JSON 导入数据内容" className="mb-0">
+            <Input.TextArea
+              className="mono"
+              autoSize={{ minRows: 4, maxRows: 7 }}
+              value={rawText}
+              onChange={(val) => {
+                setRawText(val);
+                setRemovedIndices([]);
+              }}
+              placeholder={`首行可为表头：${columns.join(',')}`}
+            />
+          </Form.Item>
+        </Form>
 
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <strong className="text-[13px]">待导入预览表格</strong>
-            <span className="text-[12px] text-[var(--text-secondary)] tabular">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-body-sm font-medium text-[var(--text-primary)]">
+              待导入预览表格
+            </span>
+            <span className="text-caption text-[var(--text-secondary)] tabular">
               有效解析 {activeRows.length} 条
             </span>
           </div>
-          <div className="panel max-h-56 overflow-y-auto">
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  {columns.map((col) => (
-                    <th key={col}>{col}</th>
-                  ))}
-                  <th>校验</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {parsedRows.map((row, idx) => {
-                  if (removedIndices.includes(idx)) return null;
-                  const valid = Boolean(row[0] && row[0] !== '—');
-                  return (
-                    <tr key={`${row[0]}-${idx}`}>
-                      {row.map((cell, cIdx) => (
-                        <td key={cIdx} className="tabular">
-                          {cell}
-                        </td>
-                      ))}
-                      <td>
-                        <StatusBadge tone={valid ? 'ok' : 'danger'}>
-                          {valid ? (mode === 'upsert' ? '就绪/覆盖' : '就绪') : '缺主键'}
-                        </StatusBadge>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <div className="table-actions">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-[#b42318]"
-                            onClick={() => setRemovedIndices((prev) => [...prev, idx])}
-                          >
-                            <Trash2 size={13} />
-                            <span>移除</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {activeRows.length === 0 && (
-                  <tr>
-                    <td colSpan={columns.length + 2} className="text-center text-[var(--text-secondary)] py-6">
-                      暂无可导入的解析行，请上传文件或输入 CSV / JSON 内容
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </LegacyAppTable>
-          </div>
+          <AppTable<ImportPreviewRow>
+            rowKey="rowKey"
+            data={previewRows}
+            columns={tableColumns}
+            pagination={false}
+            scroll={{ x: 'max-content', y: 224 }}
+            emptyText="暂无可导入的解析行，请上传文件或输入 CSV / JSON 内容"
+          />
         </div>
       </div>
-    </LegacyAppModal>
+    </AppModal>
   );
 };
+
+interface ExportPreviewRow {
+  rowKey: string;
+  cells: string[];
+}
 
 export const DataExportModal: React.FC<{
   visible: boolean;
@@ -594,7 +716,15 @@ export const DataExportModal: React.FC<{
   allRows: string[][];
   onCancel: () => void;
   onExportDone: (summary: string) => void;
-}> = ({ visible, title, columns, filteredRows, allRows, onCancel, onExportDone }) => {
+}> = ({
+  visible,
+  title,
+  columns,
+  filteredRows,
+  allRows,
+  onCancel,
+  onExportDone,
+}) => {
   const [scope, setScope] = useState<'filtered' | 'all'>('filtered');
   const [format, setFormat] = useState<'csv' | 'json'>('csv');
   const [selectedCols, setSelectedCols] = useState<number[]>([]);
@@ -610,9 +740,13 @@ export const DataExportModal: React.FC<{
   }, [visible, columns]);
 
   const sourceRows = scope === 'filtered' ? filteredRows : allRows;
-  const activeCols = columns
-    .map((col, idx) => ({ col, idx }))
-    .filter((c) => selectedCols.includes(c.idx));
+  const activeCols = useMemo(
+    () =>
+      columns
+        .map((col, idx) => ({ col, idx }))
+        .filter((c) => selectedCols.includes(c.idx)),
+    [columns, selectedCols],
+  );
 
   const exportText = useMemo(() => {
     if (format === 'json') {
@@ -627,13 +761,18 @@ export const DataExportModal: React.FC<{
     }
     const header = activeCols.map((c) => c.col).join(',');
     const body = sourceRows.map((row) =>
-      activeCols.map((c) => `"${String(row[c.idx] ?? '').replace(/"/g, '""')}"`).join(','),
+      activeCols
+        .map((c) => `"${String(row[c.idx] ?? '').replace(/"/g, '""')}"`)
+        .join(','),
     );
     return [header, ...body].join('\n');
   }, [format, sourceRows, activeCols]);
 
   const handleDownload = () => {
-    const mime = format === 'csv' ? 'text/csv;charset=utf-8;' : 'application/json;charset=utf-8;';
+    const mime =
+      format === 'csv'
+        ? 'text/csv;charset=utf-8;'
+        : 'application/json;charset=utf-8;';
     const prefix = format === 'csv' ? '\ufeff' : '';
     const blob = new Blob([prefix + exportText], { type: mime });
     const url = URL.createObjectURL(blob);
@@ -650,124 +789,137 @@ export const DataExportModal: React.FC<{
     void navigator.clipboard?.writeText(exportText);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
-    onExportDone(`已复制 ${sourceRows.length} 条 ${format.toUpperCase()} 导出数据`);
+    onExportDone(
+      `已复制 ${sourceRows.length} 条 ${format.toUpperCase()} 导出数据`,
+    );
   };
 
+  const previewData = useMemo<ExportPreviewRow[]>(
+    () =>
+      sourceRows.slice(0, 8).map((cells, idx) => ({
+        rowKey: `${cells[0] ?? 'export'}-${idx}`,
+        cells,
+      })),
+    [sourceRows],
+  );
+
+  const previewColumns = useMemo<ColumnProps<ExportPreviewRow>[]>(
+    () =>
+      activeCols.map((c) => ({
+        title: c.col,
+        key: `export-col-${c.idx}`,
+        width: TABLE_COLUMN_WIDTH.md,
+        ellipsis: true,
+        render: (_: unknown, row: ExportPreviewRow) => {
+          const text = row.cells[c.idx] ?? '';
+          return (
+            <Tooltip content={text}>
+              <span className="tabular">{text}</span>
+            </Tooltip>
+          );
+        },
+      })),
+    [activeCols],
+  );
+
   return (
-    <LegacyAppModal
+    <AppModal
       visible={visible}
       size="xl"
       title={`导出数据 · ${title}`}
-      subtitle="勾选导出字段、数据范围与文件格式，并实时预览导出表格"
       onCancel={onCancel}
       footer={
-        <>
-          <button type="button" className="btn" onClick={onCancel}>
-            取消
-          </button>
-          <button type="button" className="btn" onClick={handleCopy} disabled={activeCols.length === 0}>
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-            <span>{copied ? '已复制' : `复制 ${format.toUpperCase()}`}</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
+        <Space size={8}>
+          <Button onClick={onCancel}>取消</Button>
+          <Button
+            icon={copied ? <IconCheck /> : <IconCopy />}
+            disabled={activeCols.length === 0}
+            onClick={handleCopy}
+          >
+            {copied ? '已复制' : `复制 ${format.toUpperCase()}`}
+          </Button>
+          <Button
+            type="primary"
+            icon={<IconDownload />}
             disabled={activeCols.length === 0 || sourceRows.length === 0}
             onClick={handleDownload}
           >
-            <Download size={14} />
-            <span>下载 {format.toUpperCase()} ({sourceRows.length} 条)</span>
-          </button>
-        </>
+            下载 {format.toUpperCase()} ({sourceRows.length} 条)
+          </Button>
+        </Space>
       }
     >
       <div className="flex flex-col gap-3">
+        <p className="m-0 text-body-sm text-[var(--text-secondary)]">
+          勾选导出字段、数据范围与文件格式，并实时预览导出表格
+        </p>
+
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="segmented">
-            <button
-              type="button"
-              className={scope === 'filtered' ? 'on-blue' : ''}
-              onClick={() => setScope('filtered')}
-            >
-              当前筛选结果 ({filteredRows.length})
-            </button>
-            <button
-              type="button"
-              className={scope === 'all' ? 'on-blue' : ''}
-              onClick={() => setScope('all')}
-            >
-              全部数据 ({allRows.length})
-            </button>
-          </div>
-          <div className="segmented">
-            <button
-              type="button"
-              className={format === 'csv' ? 'on-blue' : ''}
-              onClick={() => setFormat('csv')}
-            >
-              CSV 表格
-            </button>
-            <button
-              type="button"
-              className={format === 'json' ? 'on-blue' : ''}
-              onClick={() => setFormat('json')}
-            >
-              JSON 结构化
-            </button>
-          </div>
+          <Radio.Group
+            type="button"
+            size="small"
+            value={scope}
+            onChange={(val) => setScope(val as 'filtered' | 'all')}
+            options={[
+              {
+                label: `当前筛选结果 (${filteredRows.length})`,
+                value: 'filtered',
+              },
+              { label: `全部数据 (${allRows.length})`, value: 'all' },
+            ]}
+          />
+          <Radio.Group
+            type="button"
+            size="small"
+            value={format}
+            onChange={(val) => setFormat(val as 'csv' | 'json')}
+            options={[
+              { label: 'CSV 表格', value: 'csv' },
+              { label: 'JSON 结构化', value: 'json' },
+            ]}
+          />
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap p-3 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
-          <span className="text-[12px] font-semibold text-[var(--text-secondary)] mr-1">导出列：</span>
+        <div className="flex items-center gap-3 flex-wrap rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)] px-3 py-2.5">
+          <span className="text-caption font-medium text-[var(--text-secondary)]">
+            导出列：
+          </span>
           {columns.map((col, idx) => (
-            <label key={col} className="inline-flex items-center gap-1.5 text-[13px] cursor-pointer mr-2">
-              <input
-                type="checkbox"
-                className="w-3.5 h-3.5 accent-[var(--primary)]"
-                checked={selectedCols.includes(idx)}
-                onChange={() =>
-                  setSelectedCols((prev) =>
-                    prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx].sort((a, b) => a - b),
-                  )
-                }
-              />
-              <span>{col}</span>
-            </label>
+            <Checkbox
+              key={col}
+              checked={selectedCols.includes(idx)}
+              onChange={(checked) =>
+                setSelectedCols((prev) =>
+                  checked
+                    ? Array.from(new Set([...prev, idx])).sort((a, b) => a - b)
+                    : prev.filter((x) => x !== idx),
+                )
+              }
+            >
+              <span className="text-body-sm">{col}</span>
+            </Checkbox>
           ))}
         </div>
 
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <strong className="text-[13px]">导出表格预览（前 {Math.min(sourceRows.length, 8)} 条）</strong>
-            <span className="text-[12px] text-[var(--text-secondary)] tabular">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-body-sm font-medium text-[var(--text-primary)]">
+              导出表格预览（前 {Math.min(sourceRows.length, 8)} 条）
+            </span>
+            <span className="text-caption text-[var(--text-secondary)] tabular">
               共 {sourceRows.length} 行 × {activeCols.length} 列
             </span>
           </div>
-          <div className="panel max-h-56 overflow-y-auto">
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  {activeCols.map((c) => (
-                    <th key={c.col}>{c.col}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sourceRows.slice(0, 8).map((row, rIdx) => (
-                  <tr key={rIdx}>
-                    {activeCols.map((c) => (
-                      <td key={c.idx} className="tabular">
-                        {row[c.idx]}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </LegacyAppTable>
-          </div>
+          <AppTable<ExportPreviewRow>
+            rowKey="rowKey"
+            data={activeCols.length > 0 ? previewData : []}
+            columns={previewColumns}
+            pagination={false}
+            scroll={{ x: 'max-content', y: 224 }}
+            emptyText="请至少勾选一个导出字段"
+          />
         </div>
       </div>
-    </LegacyAppModal>
+    </AppModal>
   );
 };
-

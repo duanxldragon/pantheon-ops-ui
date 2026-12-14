@@ -1,21 +1,37 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
-  Check,
-  Copy,
-  Download,
-  FileText,
-  Layers,
-  RotateCcw,
-  Terminal,
-  Upload,
-} from 'lucide-react';
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Dropdown,
+  Input,
+  Menu,
+  Select,
+  Space,
+  Tabs,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppDrawer,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacySearchToolbar,
+  IconApps,
+  IconCheck,
+  IconCode,
+  IconCommand,
+  IconCopy,
+  IconDownload,
+  IconFile,
+  IconMore,
+  IconRotateLeft,
+  IconThunderbolt,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppDrawer,
+  AppTable,
+  PageContainer,
+  SearchToolbar,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
@@ -97,7 +113,8 @@ const INITIAL_PODS: K8sPodRow[] = [
         reason: 'BackOff',
         age: '24s',
         from: 'kubelet, worker-01',
-        message: 'Back-off restarting failed container payment-service in pod payment-service-7d9f8b6c4-x8p2k',
+        message:
+          'Back-off restarting failed container payment-service in pod payment-service-7d9f8b6c4-x8p2k',
       },
       {
         type: 'Warning',
@@ -111,7 +128,8 @@ const INITIAL_PODS: K8sPodRow[] = [
         reason: 'Pulled',
         age: '2h',
         from: 'kubelet, worker-01',
-        message: 'Container image "harbor.pantheon.io/order/payment-service:v2.7.1" already present on machine',
+        message:
+          'Container image "harbor.pantheon.io/order/payment-service:v2.7.1" already present on machine',
       },
     ],
   },
@@ -212,7 +230,8 @@ const INITIAL_PODS: K8sPodRow[] = [
         reason: 'FailedScheduling',
         age: '45s',
         from: 'default-scheduler',
-        message: '0/12 nodes are available: 3 Insufficient memory, 9 node(s) didn\'t match Pod\'s node affinity/selector.',
+        message:
+          "0/12 nodes are available: 3 Insufficient memory, 9 node(s) didn't match Pod's node affinity/selector.",
       },
     ],
   },
@@ -612,6 +631,13 @@ const PodList: React.FC<{
     setExecCmd('');
   };
 
+  const resetAllFilters = () => {
+    setQuery('');
+    setOwnerFilter('全部');
+    setSelectedNs('全部');
+    setQuickView('all');
+  };
+
   const abnormalPodsCount = clusterPods.filter(
     (p) => p.tone !== 'ok' || p.readyContainers < p.totalContainers,
   ).length;
@@ -621,8 +647,164 @@ const PodList: React.FC<{
     (p) => p.status === 'Running' && p.readyContainers === p.totalContainers,
   ).length;
 
+  const columns: ColumnProps<K8sPodRow>[] = [
+    {
+      title: '命名空间',
+      dataIndex: 'ns',
+      width: 140,
+      ellipsis: true,
+      render: (v: string) => (
+        <Tooltip content={v}>
+          <span className="mono block truncate">{v}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: 'Pod 名称 / 所属控制器',
+      dataIndex: 'name',
+      width: 280,
+      ellipsis: true,
+      render: (_: unknown, pod) => (
+        <div className="min-w-0">
+          <Tooltip content={pod.name}>
+            <div className="font-medium mono text-[var(--text-primary)] truncate">{pod.name}</div>
+          </Tooltip>
+          <Tooltip content={`${pod.ownerKind}/${pod.ownerName}`}>
+            <div className="mono text-caption text-[var(--text-tertiary)] truncate">
+              {pod.ownerKind}/{pod.ownerName}
+            </div>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '就绪 (READY)',
+      key: 'ready',
+      width: 112,
+      render: (_: unknown, pod) => {
+        const allReady = pod.readyContainers === pod.totalContainers;
+        return (
+          <span
+            className={`tabular font-medium whitespace-nowrap ${
+              allReady ? 'text-[var(--color-success)]' : 'text-[var(--color-error)]'
+            }`}
+          >
+            {pod.readyContainers}/{pod.totalContainers}
+          </span>
+        );
+      },
+    },
+    {
+      title: '状态 (STATUS)',
+      dataIndex: 'status',
+      width: 164,
+      render: (_: unknown, pod) => <StatusBadge tone={pod.tone}>{pod.status}</StatusBadge>,
+    },
+    {
+      title: '重启次数',
+      dataIndex: 'restarts',
+      width: 148,
+      render: (_: unknown, pod) =>
+        pod.restarts > 0 ? (
+          <span
+            className={`mono whitespace-nowrap ${
+              pod.restarts >= 10
+                ? 'text-[var(--color-error)] font-semibold'
+                : 'text-[var(--color-warning)] font-medium'
+            }`}
+          >
+            {pod.restarts}
+            {pod.lastRestartAgo ? ` (${pod.lastRestartAgo})` : ''}
+          </span>
+        ) : (
+          <span className="mono text-[var(--text-tertiary)] whitespace-nowrap">0</span>
+        ),
+    },
+    {
+      title: '所在节点',
+      dataIndex: 'node',
+      width: 136,
+      ellipsis: true,
+      render: (v: string) => (
+        <Tooltip content={v}>
+          <span className="mono block truncate">{v}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: 'Pod IP',
+      dataIndex: 'podIP',
+      width: 132,
+      render: (v: string) => <span className="mono whitespace-nowrap">{v}</span>,
+    },
+    {
+      title: 'CPU / 内存',
+      key: 'usage',
+      width: 132,
+      render: (_: unknown, pod) => (
+        <span className="mono text-caption text-[var(--text-secondary)] whitespace-nowrap">
+          {pod.cpuUsage} / {pod.memUsage}
+        </span>
+      ),
+    },
+    {
+      title: '运行时长',
+      dataIndex: 'age',
+      width: 100,
+      render: (v: string) => <span className="mono whitespace-nowrap">{v}</span>,
+    },
+    {
+      title: '排障操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      render: (_: unknown, pod) => (
+        <div className="inline-flex items-center" onClick={(e) => e.stopPropagation()}>
+          <Space size={0}>
+            <Button type="text" size="mini" onClick={() => openPodDiagnostic(pod, 'logs')}>
+              日志
+            </Button>
+            <Button type="text" size="mini" onClick={() => openPodDiagnostic(pod, 'exec')}>
+              终端
+            </Button>
+            <Dropdown
+              trigger="click"
+              position="br"
+              droplist={
+                <Menu
+                  onClickMenuItem={(key) => {
+                    if (key === 'events') openPodDiagnostic(pod, 'events');
+                    if (key === 'yaml') openPodDiagnostic(pod, 'yaml');
+                    if (key === 'restart') setRestartTarget(pod);
+                  }}
+                >
+                  <Menu.Item key="events">
+                    <IconThunderbolt className="mr-1" />
+                    K8s 事件
+                  </Menu.Item>
+                  <Menu.Item key="yaml">
+                    <IconCode className="mr-1" />
+                    查看 YAML
+                  </Menu.Item>
+                  <Menu.Item key="restart" className="text-[var(--color-error)]">
+                    <IconRotateLeft className="mr-1" />
+                    驱逐重建
+                  </Menu.Item>
+                </Menu>
+              }
+            >
+              <Button type="text" size="mini" icon={<IconMore />}>
+                更多
+              </Button>
+            </Dropdown>
+          </Space>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={`Kubernetes / ${activeCluster.name} / 容器组 (Pods)`}
         title="容器组排障工作台 (Pods)"
@@ -636,18 +818,14 @@ const PodList: React.FC<{
         onView={onView}
         onToast={onToast}
         extra={
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => onView('k8sConfig')}
-          >
-            <Layers size={13} />
-            <span>配置与密文</span>
-          </button>
+          <Button icon={<IconApps />} onClick={() => onView('k8sConfig')}>
+            配置与密文
+          </Button>
         }
       />
 
       <MetricCardGrid
+        variant="strip"
         items={[
           {
             label: '当前集群 Pods',
@@ -680,319 +858,180 @@ const PodList: React.FC<{
         ]}
       />
 
-      <section className="panel">
-        <div className="tab-bar px-4 mb-0 mt-0">
-          <button
-            type="button"
-            className={quickView === 'all' ? 'active' : ''}
-            onClick={() => setQuickView('all')}
-          >
-            全部容器组 ({clusterPods.length})
-          </button>
-          <button
-            type="button"
-            className={quickView === 'abnormal' ? 'active' : ''}
-            onClick={() => setQuickView('abnormal')}
-          >
-            异常 / 未就绪 ({abnormalPodsCount})
-          </button>
-          <button
-            type="button"
-            className={quickView === 'restarts' ? 'active' : ''}
-            onClick={() => setQuickView('restarts')}
-          >
-            存在重启 Restarts &gt; 0 ({highRestartPodsCount})
-          </button>
-          <button
-            type="button"
-            className={quickView === 'system' ? 'active' : ''}
-            onClick={() => setQuickView('system')}
-          >
-            系统命名空间 (kube-system)
-          </button>
-        </div>
+      <SearchToolbar
+        keyword={query}
+        keywordPlaceholder="搜索 Pod 名称、命名空间、所在节点 (worker)、Pod IP 或状态"
+        onKeywordChange={setQuery}
+        inlineFilters={
+          <>
+            <Select
+              style={{ width: 184 }}
+              value={selectedNs}
+              onChange={(v: string) => setSelectedNs(v)}
+              aria-label="按命名空间筛选 Pod"
+              options={namespaceOptions.map((ns) => ({
+                label: ns === '全部' ? '全部命名空间 (-A)' : `NS: ${ns}`,
+                value: ns,
+              }))}
+            />
+            <Select
+              style={{ width: 152 }}
+              value={ownerFilter}
+              onChange={(v: string) => setOwnerFilter(v)}
+              aria-label="按控制器类型筛选 Pod"
+              options={['全部', 'Deployment', 'StatefulSet', 'DaemonSet', 'StaticPod'].map(
+                (opt) => ({
+                  label: opt === '全部' ? '全部控制器' : opt,
+                  value: opt,
+                }),
+              )}
+            />
+          </>
+        }
+        hasActiveFilters={Boolean(
+          query.trim() ||
+            selectedNs !== '全部' ||
+            ownerFilter !== '全部' ||
+            quickView !== 'all',
+        )}
+        onClearAll={resetAllFilters}
+        extra={
+          <Space>
+            <Button size="small" icon={<IconUpload />} onClick={() => setImportOpen(true)}>
+              导入
+            </Button>
+            <Button size="small" icon={<IconDownload />} onClick={() => setExportOpen(true)}>
+              导出
+            </Button>
+          </Space>
+        }
+      />
 
-        <LegacySearchToolbar
-          query={query}
-          onQueryChange={setQuery}
-          placeholder="搜索 Pod 名称、命名空间、所在节点 (worker)、Pod IP 或状态 (Init / Error / CrashLoop)"
-          filterOptions={['全部', 'Deployment', 'StatefulSet', 'DaemonSet', 'StaticPod']}
-          filterValue={ownerFilter}
-          onFilterChange={setOwnerFilter}
-          onReset={() => {
-            setQuery('');
-            setOwnerFilter('全部');
-            setSelectedNs('全部');
-            setQuickView('all');
-          }}
-          extra={
-            <div className="flex items-center gap-2 flex-wrap">
-              <select
-                className="filter-select"
-                value={selectedNs}
-                onChange={(e) => setSelectedNs(e.target.value)}
-                aria-label="按命名空间筛选 Pod"
-              >
-                {namespaceOptions.map((ns) => (
-                  <option key={ns} value={ns}>
-                    {ns === '全部' ? '全部命名空间 (-A)' : `NS: ${ns}`}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>
-                <Upload size={13} />
-                <span>导入</span>
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => setExportOpen(true)}>
-                <Download size={13} />
-                <span>导出</span>
-              </button>
+      <Card className="page-panel mt-4">
+        <Tabs
+          activeTab={quickView}
+          onChange={(k) => setQuickView(k as 'all' | 'abnormal' | 'restarts' | 'system')}
+        >
+          <Tabs.TabPane key="all" title={`全部容器组 (${clusterPods.length})`} />
+          <Tabs.TabPane key="abnormal" title={`异常 / 未就绪 (${abnormalPodsCount})`} />
+          <Tabs.TabPane
+            key="restarts"
+            title={`存在重启 Restarts > 0 (${highRestartPodsCount})`}
+          />
+          <Tabs.TabPane key="system" title="系统命名空间 (kube-system)" />
+        </Tabs>
+
+        <AppTable<K8sPodRow>
+          rowKey={(pod) => `${pod.ns}-${pod.name}`}
+          columns={columns}
+          data={visiblePods}
+          pagination={false}
+          rowClassName={() => 'cursor-pointer'}
+          onRow={(pod) => ({
+            onClick: () => openPodDiagnostic(pod, 'logs'),
+          })}
+          emptyText={
+            <div className="flex flex-col items-center gap-2">
+              <span>当前筛选条件下没有匹配的 Pod 容器组，可尝试切换为「全部命名空间 (-A)」或清空筛选。</span>
+              <Button size="small" onClick={resetAllFilters}>
+                重置全部筛选
+              </Button>
             </div>
           }
         />
-
-        {visiblePods.length === 0 ? (
-          <LegacyPageEmpty
-            title="当前筛选条件下没有匹配的 Pod 容器组"
-            description="可尝试切换为「全部命名空间 (-A)」或清空状态过滤条件。"
-            action={
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  setQuery('');
-                  setOwnerFilter('全部');
-                  setSelectedNs('全部');
-                  setQuickView('all');
-                }}
-              >
-                重置全部筛选
-              </button>
-            }
-          />
-        ) : (
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>命名空间</th>
-                <th>Pod 名称 / 所属控制器</th>
-                <th>就绪 (READY)</th>
-                <th>状态 (STATUS)</th>
-                <th>重启次数 (RESTARTS)</th>
-                <th>所在节点 (NODE)</th>
-                <th>Pod IP</th>
-                <th>CPU / 内存</th>
-                <th>运行时长 (AGE)</th>
-                <th className="whitespace-nowrap">排障操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visiblePods.map((pod) => {
-                const allReady = pod.readyContainers === pod.totalContainers;
-                return (
-                  <tr
-                    key={`${pod.ns}-${pod.name}`}
-                    onClick={() => openPodDiagnostic(pod, 'logs')}
-                    className="cursor-pointer"
-                  >
-                    <td className="mono whitespace-nowrap text-[13px]">{pod.ns}</td>
-                    <td>
-                      <strong className="block mono text-[13px] text-[var(--text-primary)] whitespace-nowrap">
-                        {pod.name}
-                      </strong>
-                      <small className="block mono text-[12px] text-[var(--text-muted)] whitespace-nowrap">
-                        {pod.ownerKind}/{pod.ownerName}
-                      </small>
-                    </td>
-                    <td className="tabular font-semibold whitespace-nowrap">
-                      <span className={allReady ? 'text-[var(--success)]' : 'text-[var(--danger)]'}>
-                        {pod.readyContainers}/{pod.totalContainers}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <StatusBadge tone={pod.tone}>{pod.status}</StatusBadge>
-                    </td>
-                    <td className="mono text-[13px] whitespace-nowrap">
-                      {pod.restarts > 0 ? (
-                        <span
-                          className={
-                            pod.restarts >= 10
-                              ? 'text-[var(--danger)] font-semibold'
-                              : 'text-[var(--warning)] font-medium'
-                          }
-                        >
-                          {pod.restarts}
-                          {pod.lastRestartAgo ? ` (${pod.lastRestartAgo})` : ''}
-                        </span>
-                      ) : (
-                        <span className="text-[var(--text-muted)]">0</span>
-                      )}
-                    </td>
-                    <td className="mono text-[13px] whitespace-nowrap">{pod.node}</td>
-                    <td className="mono text-[13px] whitespace-nowrap">{pod.podIP}</td>
-                    <td className="mono text-[12px] whitespace-nowrap text-[var(--text-muted)]">
-                      {pod.cpuUsage} / {pod.memUsage}
-                    </td>
-                    <td className="mono text-[13px] whitespace-nowrap">{pod.age}</td>
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openPodDiagnostic(pod, 'logs');
-                          }}
-                        >
-                          日志
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openPodDiagnostic(pod, 'exec');
-                          }}
-                        >
-                          终端
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openPodDiagnostic(pod, 'events');
-                          }}
-                        >
-                          事件
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openPodDiagnostic(pod, 'yaml');
-                          }}
-                        >
-                          YAML
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setRestartTarget(pod);
-                          }}
-                        >
-                          重建
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </LegacyAppTable>
-        )}
-      </section>
+      </Card>
 
       {drawerState && (
-        <LegacyAppDrawer
-          visible
-          width="lg"
+        <AppDrawer
+          visible={true}
+          size="lg"
           title={`Pod 排障台 · ${drawerState.pod.name}`}
-          subtitle={`${activeCluster.name} / ${drawerState.pod.ns} · 节点 ${drawerState.pod.node} · IP ${drawerState.pod.podIP} · 状态 ${drawerState.pod.status}`}
-          onClose={() => setDrawerState(null)}
+          onCancel={() => setDrawerState(null)}
           footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-sm text-[var(--danger)]"
+            <Space>
+              <Button
+                status="danger"
+                icon={<IconRotateLeft />}
                 onClick={() => {
                   const target = drawerState.pod;
                   setDrawerState(null);
                   setRestartTarget(target);
                 }}
               >
-                <RotateCcw size={13} />
-                <span>驱逐并由控制器重建</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => setDrawerState(null)}
-              >
+                驱逐并由控制器重建
+              </Button>
+              <Button type="primary" onClick={() => setDrawerState(null)}>
                 关闭排障抽屉
-              </button>
-            </>
+              </Button>
+            </Space>
           }
         >
-          <div className="tab-bar px-4 mb-0 mt-0">
-            <button
-              type="button"
-              className={drawerState.tab === 'logs' ? 'active' : ''}
-              onClick={() => setDrawerState({ ...drawerState, tab: 'logs' })}
-            >
-              <FileText size={13} className="inline mr-1" />
-              容器日志 (Logs)
-            </button>
-            <button
-              type="button"
-              className={drawerState.tab === 'exec' ? 'active' : ''}
-              onClick={() => setDrawerState({ ...drawerState, tab: 'exec' })}
-            >
-              <Terminal size={13} className="inline mr-1" />
-              Web 终端 (Exec)
-            </button>
-            <button
-              type="button"
-              className={drawerState.tab === 'events' ? 'active' : ''}
-              onClick={() => setDrawerState({ ...drawerState, tab: 'events' })}
-            >
-              <Activity size={13} className="inline mr-1" />
-              K8s 事件 ({drawerState.pod.events.length})
-            </button>
-            <button
-              type="button"
-              className={drawerState.tab === 'yaml' ? 'active' : ''}
-              onClick={() => setDrawerState({ ...drawerState, tab: 'yaml' })}
-            >
-              YAML 清单
-            </button>
-          </div>
+          <div className="flex flex-col gap-3">
+            <div className="text-caption text-[var(--text-secondary)]">
+              {activeCluster.name} / {drawerState.pod.ns} · 节点 {drawerState.pod.node} · IP{' '}
+              {drawerState.pod.podIP} · 状态 {drawerState.pod.status}
+            </div>
 
-          <div className="p-4 flex-1 overflow-y-auto flex flex-col gap-3">
+            <Tabs
+              activeTab={drawerState.tab}
+              onChange={(k) => setDrawerState({ ...drawerState, tab: k as PodDiagnosticTab })}
+            >
+              <Tabs.TabPane
+                key="logs"
+                title={
+                  <span>
+                    <IconFile className="mr-1" />
+                    容器日志 (Logs)
+                  </span>
+                }
+              />
+              <Tabs.TabPane
+                key="exec"
+                title={
+                  <span>
+                    <IconCommand className="mr-1" />
+                    Web 终端 (Exec)
+                  </span>
+                }
+              />
+              <Tabs.TabPane
+                key="events"
+                title={
+                  <span>
+                    <IconThunderbolt className="mr-1" />
+                    K8s 事件 ({drawerState.pod.events.length})
+                  </span>
+                }
+              />
+              <Tabs.TabPane key="yaml" title="YAML 清单" />
+            </Tabs>
+
             {drawerState.tab === 'logs' && (
               <>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="text-[13px] text-[var(--text-muted)]">目标容器</span>
-                    <select
-                      className="filter-select"
+                    <span className="text-body-sm text-[var(--text-secondary)]">目标容器</span>
+                    <Select
+                      style={{ width: 200 }}
                       value={activeContainer}
-                      onChange={(e) => setActiveContainer(e.target.value)}
-                    >
-                      {drawerState.pod.containers.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(v: string) => setActiveContainer(v)}
+                      options={drawerState.pod.containers.map((c) => ({
+                        label: c,
+                        value: c,
+                      }))}
+                    />
                   </div>
                   {drawerState.pod.restarts > 0 && (
-                    <label className="flex items-center gap-1.5 text-[13px] cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={showPrevCrashLog}
-                        onChange={(e) => setShowPrevCrashLog(e.target.checked)}
-                        className="accent-[var(--primary)]"
-                      />
-                      <span>查看上一次崩溃实例日志 (--previous)</span>
-                    </label>
+                    <Checkbox
+                      checked={showPrevCrashLog}
+                      onChange={(checked) => setShowPrevCrashLog(Boolean(checked))}
+                    >
+                      查看上一次崩溃实例日志 (--previous)
+                    </Checkbox>
                   )}
                 </div>
 
-                <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0 min-h-[300px]">
+                <pre className="p-4 rounded-[var(--radius-md)] bg-[var(--shell-sider-bg)] text-[var(--shell-sider-text)] border border-[var(--shell-sider-border)] mono text-caption leading-relaxed overflow-x-auto m-0 min-h-[300px]">
                   {(showPrevCrashLog && drawerState.pod.prevLogs
                     ? drawerState.pod.prevLogs
                     : drawerState.pod.logs
@@ -1004,78 +1043,74 @@ const PodList: React.FC<{
             {drawerState.tab === 'exec' && (
               <>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-[13px] text-[var(--text-muted)]">
-                    快捷诊断指令（容器：<strong className="mono">{activeContainer}</strong>）
+                  <span className="text-body-sm text-[var(--text-secondary)]">
+                    快捷诊断指令（容器：<span className="font-medium mono">{activeContainer}</span>）
                   </span>
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <Space size={6} wrap>
                     {['ps aux', 'netstat -tunlp', 'df -h', 'cat /etc/resolv.conf', 'env'].map(
                       (preset) => (
-                        <button
-                          type="button"
+                        <Button
+                          size="mini"
                           key={preset}
-                          className="btn btn-sm mono"
+                          className="mono"
                           onClick={() => runSimulatedExec(preset)}
                         >
                           {preset}
-                        </button>
+                        </Button>
                       ),
                     )}
-                  </div>
+                  </Space>
                 </div>
 
-                <pre className="p-4 rounded-lg bg-[#0b1220] text-[#a7f3d0] mono text-[12px] leading-relaxed overflow-x-auto m-0 min-h-[260px]">
+                <pre className="p-4 rounded-[var(--radius-md)] bg-[var(--shell-sider-bg)] text-[var(--shell-sider-text)] border border-[var(--shell-sider-border)] mono text-caption leading-relaxed overflow-x-auto m-0 min-h-[260px]">
                   {execOutputLines.join('\n')}
                 </pre>
 
-                <form
-                  className="flex items-center gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    runSimulatedExec(execCmd);
-                  }}
-                >
-                  <input
-                    className="flex-1 mono text-[13px] px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)]"
+                <div className="flex items-center gap-2">
+                  <Input
+                    className="flex-1 mono"
                     value={execCmd}
-                    onChange={(e) => setExecCmd(e.target.value)}
+                    onChange={(v) => setExecCmd(v)}
+                    onPressEnter={() => runSimulatedExec(execCmd)}
                     placeholder="输入容器内诊断命令并回车，例如 ps aux 或 env..."
                   />
-                  <button type="submit" className="btn btn-primary btn-sm">
+                  <Button type="primary" onClick={() => runSimulatedExec(execCmd)}>
                     发送执行
-                  </button>
-                </form>
+                  </Button>
+                </div>
               </>
             )}
 
             {drawerState.tab === 'events' && (
               <div className="flex flex-col gap-2">
                 {drawerState.pod.events.length === 0 ? (
-                  <div className="insight-box info m-0">
-                    <strong>最近 1 小时无异常警告事件</strong>
-                    <p>Pod 处于稳态运行期，Kubelet 探针与 CNI 网络心跳均正常。</p>
-                  </div>
+                  <Alert
+                    type="info"
+                    title="最近 1 小时无异常警告事件"
+                    content="Pod 处于稳态运行期，Kubelet 探针与 CNI 网络心跳均正常。"
+                  />
                 ) : (
                   drawerState.pod.events.map((ev, idx) => (
                     <div
                       key={idx}
-                      className={`p-3 rounded-lg border ${
+                      className={`p-3 rounded-[var(--radius-md)] border ${
                         ev.type === 'Warning'
-                          ? 'bg-[var(--danger-bg)] border-[var(--danger-border)]'
-                          : 'bg-[var(--surface-subtle)] border-[var(--border)]'
+                          ? 'bg-[var(--color-error-bg)] border-[var(--danger-border)]'
+                          : 'bg-[var(--panel-muted)] border-[var(--panel-border)]'
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center justify-between gap-2 mb-1">
                         <div className="flex items-center gap-2">
                           <StatusBadge tone={ev.type === 'Warning' ? 'danger' : 'ok'}>
                             {ev.type}
                           </StatusBadge>
-                          <strong className="mono text-[13px]">{ev.reason}</strong>
+                          <span className="font-medium mono text-body-sm">{ev.reason}</span>
                         </div>
-                        <small className="mono text-[12px] text-[var(--text-muted)]">
+                        <span className="mono text-caption text-[var(--text-tertiary)]">
                           {ev.age} · {ev.from}
-                        </small>
+                        </span>
                       </div>
-                      <p className="text-[13px] text-[var(--text-secondary)] m-0 mt-1">
+                      <p className="text-body-sm text-[var(--text-secondary)] m-0 mt-1">
                         {ev.message}
                       </p>
                     </div>
@@ -1087,9 +1122,9 @@ const PodList: React.FC<{
             {drawerState.tab === 'yaml' && (
               <>
                 <div className="flex justify-end">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button
+                    size="small"
+                    icon={copiedYaml ? <IconCheck /> : <IconCopy />}
                     onClick={() => {
                       const text = buildPodYaml(activeCluster.name, drawerState.pod);
                       void navigator.clipboard?.writeText(text);
@@ -1098,17 +1133,16 @@ const PodList: React.FC<{
                       onToast('Pod YAML 已复制', drawerState.pod.name);
                     }}
                   >
-                    {copiedYaml ? <Check size={13} /> : <Copy size={13} />}
-                    <span>{copiedYaml ? '已复制' : '复制 YAML'}</span>
-                  </button>
+                    {copiedYaml ? '已复制' : '复制 YAML'}
+                  </Button>
                 </div>
-                <pre className="p-4 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[12px] leading-relaxed overflow-x-auto m-0">
+                <pre className="p-4 rounded-[var(--radius-md)] bg-[var(--shell-sider-bg)] text-[var(--shell-sider-text)] border border-[var(--shell-sider-border)] mono text-caption leading-relaxed overflow-x-auto m-0">
                   {buildPodYaml(activeCluster.name, drawerState.pod)}
                 </pre>
               </>
             )}
           </div>
-        </LegacyAppDrawer>
+        </AppDrawer>
       )}
 
       {restartTarget && (
@@ -1124,7 +1158,10 @@ const PodList: React.FC<{
           }
           summaryRows={[
             { label: '命名空间', value: restartTarget.ns },
-            { label: '当前状态', value: `${restartTarget.status} (重启 ${restartTarget.restarts} 次)` },
+            {
+              label: '当前状态',
+              value: `${restartTarget.status} (重启 ${restartTarget.restarts} 次)`,
+            },
             { label: '所在节点', value: restartTarget.node },
           ]}
           confirmLabel="确认驱逐重建"
@@ -1149,7 +1186,9 @@ const PodList: React.FC<{
                       node: p.node === '未分配节点' ? 'worker-02' : p.node,
                       podIP: p.podIP === '—' ? '10.244.2.98' : p.podIP,
                       age: '刚刚',
-                      logs: [`2026-12-09T12:25:00Z INFO  container started cleanly on ${recreatedName}`],
+                      logs: [
+                        `2026-12-09T12:25:00Z INFO  container started cleanly on ${recreatedName}`,
+                      ],
                       events: [
                         {
                           type: 'Normal',
@@ -1247,7 +1286,7 @@ const PodList: React.FC<{
         onCancel={() => setExportOpen(false)}
         onExportDone={(s) => onToast('导出成功', s)}
       />
-    </LegacyPageContainer>
+    </PageContainer>
   );
 };
 

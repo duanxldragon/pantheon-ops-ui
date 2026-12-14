@@ -1,16 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  Check,
-  Clock,
-  KeyRound,
-  Play,
-  Server,
-  ShieldAlert,
-  ShieldCheck,
-  Terminal,
-} from 'lucide-react';
-import { LegacyAppDrawer, LegacyPageContainer } from '../../../../components';
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Form,
+  Input,
+  Radio,
+  Select,
+  Space,
+} from '@arco-design/web-react';
+import {
+  IconCheck,
+  IconClockCircle,
+  IconCodeSquare,
+  IconDesktop,
+  IconExclamationCircle,
+  IconLock,
+  IconPlayArrow,
+  IconSafe,
+} from '@arco-design/web-react/icon';
+import { AppDrawer, PageContainer, PageEmpty } from '../../../../components';
 import type { Tone, View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
@@ -279,51 +289,51 @@ const AdhocExecutionPage: React.FC<{
   const failCount = results.filter((r) => r.exitCode !== 0).length;
 
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="安装部署 / 快速命令执行（联动 CMDB 主机池与托管凭据）"
         title="快速脚本与 Ansible 模块执行"
         description="实时读取 CMDB 受管主机与加密托管凭据库：支持对新批量导入的裸机跑初始化基线、并发巡检以及高危指令正则阻断"
         extra={
-          <div className="head-buttons">
-            <button type="button" className="btn" onClick={() => setHistoryOpen(true)}>
-              <Clock size={14} />
-              <span>执行审计历史 ({historyList.length})</span>
-            </button>
-            <button type="button" className="btn" onClick={() => onView('template')}>
-              沉淀为 DAG 模板
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+          <Space wrap>
+            <Button icon={<IconClockCircle />} onClick={() => setHistoryOpen(true)}>
+              执行审计历史 ({historyList.length})
+            </Button>
+            <Button onClick={() => onView('template')}>沉淀为 DAG 模板</Button>
+            <Button
+              type="primary"
+              icon={<IconPlayArrow />}
               disabled={matchedRisks.length > 0 || selectedIps.length === 0}
               onClick={handleRunAdhoc}
             >
-              <Play size={14} />
-              <span>立即并发执行 ({selectedIps.length} 台)</span>
-            </button>
-          </div>
+              立即并发执行 ({selectedIps.length} 台)
+            </Button>
+          </Space>
         }
       />
 
-      {workflowTargetIps.length > 0 && (
-        <div className="panel p-3 mb-4 border-[var(--primary)] bg-[var(--primary-soft)] flex items-center justify-between gap-3 flex-wrap">
-          <div className="text-[13px]">
-            <strong>已从上游模块带入 {workflowTargetIps.length} 台目标主机：</strong>
-            <span className="mono ml-2 text-[12px]">{workflowTargetIps.join(', ')}</span>
-            <span className="ml-2 text-[12px] text-[var(--text-secondary)]">
-              （已自动匹配绑定凭据 `{selectedCredName}`）
+      {workflowTargetIps.length > 0 ? (
+        <Alert
+          className="mb-4"
+          type="info"
+          content={
+            <span>
+              <span className="font-medium">
+                已从上游模块带入 {workflowTargetIps.length} 台目标主机：
+              </span>
+              <span className="mono ml-2 text-caption">{workflowTargetIps.join(', ')}</span>
+              <span className="ml-2 text-caption text-[var(--text-secondary)]">
+                （已自动匹配绑定凭据 `{selectedCredName}`）
+              </span>
             </span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setWorkflowTargetIps([])}
-          >
-            清除上游带入标记
-          </button>
-        </div>
-      )}
+          }
+          action={
+            <Button size="small" onClick={() => setWorkflowTargetIps([])}>
+              清除上游带入标记
+            </Button>
+          }
+        />
+      ) : null}
 
       <MetricCardGrid
         items={[
@@ -353,311 +363,311 @@ const AdhocExecutionPage: React.FC<{
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <section className="panel p-4 xl:col-span-6 flex flex-col gap-3.5">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <strong className="text-[15px]">1. 从 CMDB 选择目标主机与托管凭据</strong>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {['全部', '未关联', '订单中心', '会员中心'].map((dom) => (
-                <button
-                  key={dom}
+        <Card className="page-panel xl:col-span-6">
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-medium text-body">1. 从 CMDB 选择目标主机与托管凭据</span>
+              <Space size={6} wrap>
+                <Radio.Group
                   type="button"
-                  className={`btn btn-sm ${domainQuickFilter === dom ? 'btn-primary' : ''}`}
-                  onClick={() => setDomainQuickFilter(dom)}
+                  size="small"
+                  value={domainQuickFilter}
+                  onChange={(val) => setDomainQuickFilter(String(val))}
+                  options={['全部', '未关联', '订单中心', '会员中心']}
+                />
+                <Button
+                  size="small"
+                  onClick={() => setSelectedIps(visibleHostPool.map((h) => h.ip))}
                 >
-                  {dom}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setSelectedIps(visibleHostPool.map((h) => h.ip))}
-              >
-                全选当前池 ({visibleHostPool.length})
-              </button>
+                  全选当前池 ({visibleHostPool.length})
+                </Button>
+              </Space>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[220px] overflow-y-auto pr-1">
-            {visibleHostPool.map((h) => {
-              const checked = selectedIps.includes(h.ip);
-              return (
-                <label
-                  key={h.ip}
-                  className={`p-2.5 rounded-lg border flex items-center gap-2.5 cursor-pointer select-none ${
-                    checked
-                      ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
-                      : 'border-[var(--border)] bg-[var(--surface)]'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleHostIp(h.ip)}
-                    className="w-4 h-4 accent-[var(--primary)]"
-                  />
-                  <Server size={14} className="text-[var(--primary)] shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <strong className="block text-[13px] mono truncate">
-                      {h.name}
-                    </strong>
-                    <small className="block text-[12px] mono text-[var(--text-muted)] truncate">
-                      {h.ip}:{h.sshPort} · {h.domain}
-                    </small>
-                  </div>
-                </label>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <div className="flex items-center justify-between">
-                <span>选择执行托管凭据</span>
-                <button
-                  type="button"
-                  className="text-[12px] text-[var(--primary)] inline-flex items-center gap-0.5 hover:underline"
-                  onClick={() => onView('credentials')}
-                >
-                  <KeyRound size={11} />
-                  <span>管理凭据</span>
-                </button>
-              </div>
-              <select
-                value={selectedCredName}
-                onChange={(e) => setSelectedCredName(e.target.value)}
-              >
-                {credentials.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name} ({c.kind} · {c.username})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>单机执行超时阈值</span>
-              <select value={timeoutSec} onChange={(e) => setTimeoutSec(e.target.value)}>
-                <option value="30">30 秒（快速探活）</option>
-                <option value="60">60 秒（标准巡检/基线）</option>
-                <option value="300">300 秒（长耗时采集）</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="border-t border-[var(--border-subtle)] pt-3">
-            <div className="flex items-center justify-between gap-2 flex-wrap mb-2.5">
-              <strong className="text-[15px]">2. 编写命令或选择常用预设</strong>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {SCRIPT_PRESETS.map((preset) => (
-                  <button
-                    type="button"
-                    key={preset.label}
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setMode(preset.mode);
-                      setScriptText(preset.content);
-                      if (preset.ansibleModule) setAnsibleModule(preset.ansibleModule);
-                      if (preset.ansibleArgs !== undefined) setAnsibleArgs(preset.ansibleArgs);
-                    }}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[220px] overflow-y-auto pr-1">
+              {visibleHostPool.map((h) => {
+                const checked = selectedIps.includes(h.ip);
+                return (
+                  <div
+                    key={h.ip}
+                    onClick={() => toggleHostIp(h.ip)}
+                    className={`p-2.5 rounded-[var(--radius-lg)] border flex items-center gap-2.5 cursor-pointer select-none ${
+                      checked
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-muted)]'
+                        : 'border-[var(--panel-border)] bg-[var(--panel-bg)]'
+                    }`}
                   >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="segmented w-full mb-3">
-              <button
-                type="button"
-                className={mode === 'shell' ? 'on-blue' : ''}
-                onClick={() => setMode('shell')}
-              >
-                Shell (Bash)
-              </button>
-              <button
-                type="button"
-                className={mode === 'python' ? 'on-blue' : ''}
-                onClick={() => {
-                  setMode('python');
-                  if (scriptText.startsWith('#!/usr/bin/env bash')) {
-                    setScriptText(
-                      `#!/usr/bin/env python3\nimport platform, os\nprint("Node:", platform.node(), "Load:", os.getloadavg())`,
-                    );
-                  }
-                }}
-              >
-                Python 3
-              </button>
-              <button
-                type="button"
-                className={mode === 'ansible' ? 'on-blue' : ''}
-                onClick={() => setMode('ansible')}
-              >
-                Ansible Ad-hoc 模块
-              </button>
-            </div>
-
-            {mode === 'ansible' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="form-field m-0">
-                  <span>Ansible 模块 (-m)</span>
-                  <select
-                    value={ansibleModule}
-                    onChange={(e) => setAnsibleModule(e.target.value)}
-                  >
-                    <option value="ping">ping（SSH 握手与 Python 探活）</option>
-                    <option value="command">command（无管道安全命令）</option>
-                    <option value="shell">shell（带环境变量与管道命令）</option>
-                    <option value="systemd">systemd（服务状态核验）</option>
-                    <option value="setup">setup（采集主机 Facts 资产）</option>
-                  </select>
-                </label>
-                <label className="form-field m-0">
-                  <span>模块参数 (-a)</span>
-                  <input
-                    className="mono"
-                    value={ansibleArgs}
-                    onChange={(e) => setAnsibleArgs(e.target.value)}
-                    placeholder={
-                      ansibleModule === 'ping'
-                        ? '无需额外参数'
-                        : '例如：name=order-service state=started'
-                    }
-                  />
-                </label>
-              </div>
-            ) : (
-              <textarea
-                className="w-full min-h-[190px] p-3.5 rounded-lg bg-[#0f172a] text-[#e2e8f0] mono text-[13px] leading-relaxed border border-[#1e293b]"
-                value={scriptText}
-                onChange={(e) => setScriptText(e.target.value)}
-                aria-label="脚本编辑器"
-              />
-            )}
-
-            {matchedRisks.length > 0 ? (
-              <div className="insight-box danger mb-0 mt-3 flex items-start gap-2.5">
-                <ShieldAlert size={18} className="text-[var(--danger)] shrink-0 mt-0.5" />
-                <div>
-                  <strong>高危命令防火墙已阻断下发 ({matchedRisks[0].code})</strong>
-                  <p>{matchedRisks[0].desc}</p>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-3 flex items-center justify-between text-[12px] text-[var(--text-muted)]">
-                <span className="inline-flex items-center gap-1.5 text-[var(--success)]">
-                  <ShieldCheck size={14} />
-                  <span>高危正则预检通过，无破坏性命令特征</span>
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={selectedIps.length === 0}
-                  onClick={handleRunAdhoc}
-                >
-                  <Play size={13} />
-                  <span>执行脚本</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="panel xl:col-span-6 flex flex-col">
-          <div className="card-head">
-            <div className="card-head-title">
-              <strong>多主机并发终端回显 (Stdout / Stderr)</strong>
-              <small>按主机隔离展示返回码与耗时，便于横向对比配置漂移</small>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                className={`btn btn-sm ${resultFilter === 'all' ? 'btn-primary' : ''}`}
-                onClick={() => setResultFilter('all')}
-              >
-                全部 ({results.length})
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${resultFilter === 'ok' ? 'btn-primary' : ''}`}
-                onClick={() => setResultFilter('ok')}
-              >
-                成功 ({okCount})
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${resultFilter === 'fail' ? 'btn-primary' : ''}`}
-                onClick={() => setResultFilter('fail')}
-              >
-                非零退出 ({failCount})
-              </button>
-            </div>
-          </div>
-
-          <div className="p-4 flex flex-col gap-3 overflow-y-auto max-h-[660px]">
-            {visibleResults.map((res) => (
-              <div
-                key={res.ip}
-                className="rounded-lg border border-[var(--border)] overflow-hidden"
-              >
-                <div className="px-3 py-2 bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Terminal size={14} className="text-[var(--primary)]" />
-                    <strong className="mono text-[13px]">{res.hostname}</strong>
-                    <span className="mono text-[12px] text-[var(--text-muted)]">{res.ip}</span>
+                    <Checkbox
+                      checked={checked}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={() => toggleHostIp(h.ip)}
+                    />
+                    <IconDesktop className="text-[var(--brand-primary)] shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <span className="block font-medium text-body-sm mono truncate">
+                        {h.name}
+                      </span>
+                      <span className="block text-caption mono text-[var(--text-tertiary)] truncate">
+                        {h.ip}:{h.sshPort} · {h.domain}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="mono text-[12px] text-[var(--text-muted)]">
-                      {res.durationMs}ms
+                );
+              })}
+            </div>
+
+            <Form layout="vertical">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
+                <Form.Item
+                  className="!mb-0"
+                  label={
+                    <span className="inline-flex items-center justify-between w-full gap-3">
+                      <span>选择执行托管凭据</span>
+                      <Button
+                        type="text"
+                        size="mini"
+                        icon={<IconLock />}
+                        onClick={() => onView('credentials')}
+                      >
+                        管理凭据
+                      </Button>
                     </span>
-                    <StatusBadge tone={res.tone}>
-                      {res.exitCode === 0 ? (
-                        <>
-                          <Check size={12} /> exit 0
-                        </>
-                      ) : (
-                        <>
-                          <AlertTriangle size={12} /> exit {res.exitCode}
-                        </>
-                      )}
-                    </StatusBadge>
-                  </div>
-                </div>
-                <pre className="p-3.5 bg-[#0b1220] text-[#d6e0ee] mono text-[12px] leading-relaxed overflow-x-auto m-0">
-                  {res.stdout}
-                </pre>
+                  }
+                >
+                  <Select
+                    value={selectedCredName}
+                    onChange={setSelectedCredName}
+                    options={credentials.map((c) => ({
+                      label: `${c.name} (${c.kind} · ${c.username})`,
+                      value: c.name,
+                    }))}
+                  />
+                </Form.Item>
+                <Form.Item className="!mb-0" label="单机执行超时阈值">
+                  <Select
+                    value={timeoutSec}
+                    onChange={setTimeoutSec}
+                    options={[
+                      { label: '30 秒（快速探活）', value: '30' },
+                      { label: '60 秒（标准巡检/基线）', value: '60' },
+                      { label: '300 秒（长耗时采集）', value: '300' },
+                    ]}
+                  />
+                </Form.Item>
               </div>
-            ))}
+            </Form>
+
+            <div className="border-t border-[var(--panel-border)] pt-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap mb-2.5">
+                <span className="font-medium text-body">2. 编写命令或选择常用预设</span>
+                <Space size={6} wrap>
+                  {SCRIPT_PRESETS.map((preset) => (
+                    <Button
+                      size="small"
+                      key={preset.label}
+                      onClick={() => {
+                        setMode(preset.mode);
+                        setScriptText(preset.content);
+                        if (preset.ansibleModule) setAnsibleModule(preset.ansibleModule);
+                        if (preset.ansibleArgs !== undefined) setAnsibleArgs(preset.ansibleArgs);
+                      }}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+                </Space>
+              </div>
+
+              <div className="mb-3">
+                <Radio.Group
+                  type="button"
+                  value={mode}
+                  onChange={(val) => {
+                    const nextMode = val as AdhocMode;
+                    setMode(nextMode);
+                    if (nextMode === 'python' && scriptText.startsWith('#!/usr/bin/env bash')) {
+                      setScriptText(
+                        `#!/usr/bin/env python3\nimport platform, os\nprint("Node:", platform.node(), "Load:", os.getloadavg())`,
+                      );
+                    }
+                  }}
+                  options={[
+                    { label: 'Shell (Bash)', value: 'shell' },
+                    { label: 'Python 3', value: 'python' },
+                    { label: 'Ansible Ad-hoc 模块', value: 'ansible' },
+                  ]}
+                />
+              </div>
+
+              {mode === 'ansible' ? (
+                <Form layout="vertical">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
+                    <Form.Item className="!mb-0" label="Ansible 模块 (-m)">
+                      <Select
+                        value={ansibleModule}
+                        onChange={setAnsibleModule}
+                        options={[
+                          { label: 'ping（SSH 握手与 Python 探活）', value: 'ping' },
+                          { label: 'command（无管道安全命令）', value: 'command' },
+                          { label: 'shell（带环境变量与管道命令）', value: 'shell' },
+                          { label: 'systemd（服务状态核验）', value: 'systemd' },
+                          { label: 'setup（采集主机 Facts 资产）', value: 'setup' },
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item className="!mb-0" label="模块参数 (-a)">
+                      <Input
+                        className="mono"
+                        value={ansibleArgs}
+                        onChange={setAnsibleArgs}
+                        placeholder={
+                          ansibleModule === 'ping'
+                            ? '无需额外参数'
+                            : '例如：name=order-service state=started'
+                        }
+                      />
+                    </Form.Item>
+                  </div>
+                </Form>
+              ) : (
+                <Input.TextArea
+                  className="mono text-body-sm"
+                  autoSize={{ minRows: 8, maxRows: 14 }}
+                  value={scriptText}
+                  onChange={setScriptText}
+                  aria-label="脚本编辑器"
+                />
+              )}
+
+              {matchedRisks.length > 0 ? (
+                <Alert
+                  className="mt-3"
+                  type="error"
+                  title={`高危命令防火墙已阻断下发 (${matchedRisks[0].code})`}
+                  content={matchedRisks[0].desc}
+                />
+              ) : (
+                <div className="mt-3 flex items-center justify-between text-caption text-[var(--text-tertiary)]">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--color-success)]">
+                    <IconSafe />
+                    <span>高危正则预检通过，无破坏性命令特征</span>
+                  </span>
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<IconPlayArrow />}
+                    disabled={selectedIps.length === 0}
+                    onClick={handleRunAdhoc}
+                  >
+                    执行脚本
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
-        </section>
+        </Card>
+
+        <Card
+          className="page-panel xl:col-span-6"
+          title={
+            <div>
+              <div className="font-medium">多主机并发终端回显 (Stdout / Stderr)</div>
+              <div className="text-caption font-normal text-[var(--text-tertiary)]">
+                按主机隔离展示返回码与耗时，便于横向对比配置漂移
+              </div>
+            </div>
+          }
+          extra={
+            <Radio.Group
+              type="button"
+              size="small"
+              value={resultFilter}
+              onChange={(val) => setResultFilter(val as 'all' | 'ok' | 'fail')}
+              options={[
+                { label: `全部 (${results.length})`, value: 'all' },
+                { label: `成功 (${okCount})`, value: 'ok' },
+                { label: `非零退出 (${failCount})`, value: 'fail' },
+              ]}
+            />
+          }
+        >
+          {visibleResults.length === 0 ? (
+            <PageEmpty description="当前筛选条件下暂无终端回显" />
+          ) : (
+            <div className="flex flex-col gap-3 overflow-y-auto max-h-[660px]">
+              {visibleResults.map((res) => (
+                <div
+                  key={res.ip}
+                  className="rounded-[var(--radius-lg)] border border-[var(--panel-border)] overflow-hidden"
+                >
+                  <div className="px-3 py-2 bg-[var(--panel-muted)] border-b border-[var(--panel-border)] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <IconCodeSquare className="text-[var(--brand-primary)]" />
+                      <span className="font-medium mono text-body-sm">{res.hostname}</span>
+                      <span className="mono text-caption text-[var(--text-tertiary)]">{res.ip}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="tabular text-caption text-[var(--text-tertiary)]">
+                        {res.durationMs}ms
+                      </span>
+                      <StatusBadge tone={res.tone}>
+                        {res.exitCode === 0 ? (
+                          <span className="inline-flex items-center gap-1">
+                            <IconCheck /> exit 0
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1">
+                            <IconExclamationCircle /> exit {res.exitCode}
+                          </span>
+                        )}
+                      </StatusBadge>
+                    </div>
+                  </div>
+                  <pre className="p-3.5 bg-[var(--shell-sider-bg)] text-[var(--shell-sider-text)] mono text-caption leading-relaxed overflow-x-auto m-0">
+                    {res.stdout}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
       </div>
 
-      <LegacyAppDrawer
+      <AppDrawer
         visible={historyOpen}
+        size="sm"
         title="快速命令执行审计记录"
-        subtitle="所有 Ad-hoc 快速脚本与模块下发均绑定操作员身份与主机清单留痕"
-        onClose={() => setHistoryOpen(false)}
+        onCancel={() => setHistoryOpen(false)}
+        footer={
+          <Button onClick={() => setHistoryOpen(false)}>关闭</Button>
+        }
       >
-        <div className="p-4 flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2.5">
+          <div className="text-caption text-[var(--text-secondary)] mb-1">
+            所有 Ad-hoc 快速脚本与模块下发均绑定操作员身份与主机清单留痕
+          </div>
           {historyList.map((item) => (
             <div
               key={item.id}
-              className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface)]"
+              className="p-3 rounded-[var(--radius-lg)] border border-[var(--panel-border)] bg-[var(--panel-bg)]"
             >
               <div className="flex items-center justify-between mb-1">
-                <strong className="mono text-[13px] text-[var(--primary)]">{item.id}</strong>
+                <span className="font-medium mono text-body-sm text-[var(--brand-primary)]">
+                  {item.id}
+                </span>
                 <StatusBadge tone={item.tone}>{item.status}</StatusBadge>
               </div>
-              <div className="mono text-[12px] text-[var(--text-primary)] mb-1">
+              <div className="mono text-caption text-[var(--text-primary)] mb-1">
                 [{item.mode.toUpperCase()}] {item.summary}
               </div>
-              <small className="text-[12px] text-[var(--text-muted)]">
+              <span className="text-caption text-[var(--text-tertiary)]">
                 {item.time} · 目标 {item.targetsCount} 台 · 凭据 {item.credential}
-              </small>
+              </span>
             </div>
           ))}
         </div>
-      </LegacyAppDrawer>
-    </LegacyPageContainer>
+      </AppDrawer>
+    </PageContainer>
   );
 };
 

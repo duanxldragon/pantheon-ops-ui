@@ -1,25 +1,38 @@
 import React, { useMemo, useState } from 'react';
 import {
-  CheckCircle2,
-  Edit3,
-  Plus,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Trash2,
-} from 'lucide-react';
+  Button,
+  Card,
+  Form,
+  Input,
+  Radio,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyDateTimeMeta,
-  LegacyGovernanceRailPanel,
-  LegacyGovernanceRailToggleButton,
-  LegacyGovernanceSummaryBar,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacyPasswordInput,
-  LegacySearchToolbar,
-  LegacySensitiveText,
+  IconCheckCircle,
+  IconDelete,
+  IconEdit,
+  IconExclamationCircle,
+  IconPlus,
+  IconRefresh,
+  IconSafe,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  DateTimeMeta,
+  FormModalFooter,
+  GovernanceRailPanel,
+  GovernanceRailToggleButton,
+  GovernanceSummaryBar,
+  PageContainer,
+  PageSplitLayout,
+  PasswordInput,
+  SearchToolbar,
+  SensitiveText,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import { useGovernanceRail } from '../../../../hooks/usePermission';
@@ -91,10 +104,7 @@ export interface ArgoServerListPageProps {
   onToast: (title: string, desc: string) => void;
 }
 
-export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
-  onView,
-  onToast,
-}) => {
+export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({ onView, onToast }) => {
   const rail = useGovernanceRail(true);
   const [servers, setServers] = useState<ArgoCDServerRow[]>(INITIAL_SERVERS);
   const [query, setQuery] = useState('');
@@ -121,8 +131,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
     );
   }, [query, servers]);
 
-  const activeServer =
-    servers.find((s) => s.id === selectedId) || filtered[0] || servers[0];
+  const activeServer = servers.find((s) => s.id === selectedId) || filtered[0] || servers[0];
 
   const openCreate = () => {
     setEditing(null);
@@ -160,8 +169,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
       return;
     }
 
-    const nextHasCa =
-      caMode === 'keep' ? Boolean(editing?.hasCaCert) : caMode === 'replace';
+    const nextHasCa = caMode === 'keep' ? Boolean(editing?.hasCaCert) : caMode === 'replace';
 
     if (editing) {
       setServers((prev) =>
@@ -207,11 +215,7 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
 
   const handleTestServer = (srv: ArgoCDServerRow) => {
     setServers((prev) =>
-      prev.map((item) =>
-        item.id === srv.id
-          ? { ...item, lastChecked: '刚刚 (RTT 19ms)' }
-          : item,
-      ),
+      prev.map((item) => (item.id === srv.id ? { ...item, lastChecked: '刚刚 (RTT 19ms)' } : item)),
     );
     onToast(
       srv.status === 'healthy' ? '连通性探测通过' : 'TLS 证书信任校验告警',
@@ -221,285 +225,341 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
     );
   };
 
+  const columns: ColumnProps<ArgoCDServerRow>[] = [
+    {
+      title: '服务端名称',
+      dataIndex: 'name',
+      width: 170,
+      ellipsis: true,
+      render: (_: unknown, srv: ArgoCDServerRow) => (
+        <div className="min-w-0">
+          <Tooltip content={srv.name}>
+            <span className="block truncate font-medium text-[var(--text-primary)]">
+              {srv.name}
+            </span>
+          </Tooltip>
+          <span className="block truncate text-caption text-[var(--text-tertiary)]">
+            {srv.installed ? '平台托管组件' : '外部存量接入'}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: '宿主集群',
+      dataIndex: 'clusterId',
+      width: 140,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate mono">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: 'Endpoint & 版本',
+      dataIndex: 'endpoint',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, srv: ArgoCDServerRow) => (
+        <div className="min-w-0">
+          <Tooltip content={srv.endpoint}>
+            <span className="block truncate mono text-caption text-[var(--text-primary)]">
+              {srv.endpoint}
+            </span>
+          </Tooltip>
+          <span className="block truncate mono text-caption text-[var(--text-tertiary)]">
+            ArgoCD {srv.version}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: 'TLS 信任模式',
+      dataIndex: 'hasCaCert',
+      width: 148,
+      render: (hasCaCert: boolean) =>
+        hasCaCert ? (
+          <Tag color="green" icon={<IconSafe />}>
+            私有 CA PEM
+          </Tag>
+        ) : (
+          <Tag color="gray">系统根证书库</Tag>
+        ),
+    },
+    {
+      title: '受管应用',
+      dataIndex: 'managedApps',
+      width: 108,
+      render: (val: number) => (
+        <span className="tabular font-medium whitespace-nowrap">{val} 个</span>
+      ),
+    },
+    {
+      title: '最近探测',
+      dataIndex: 'lastChecked',
+      width: 180,
+      render: (_: unknown, srv: ArgoCDServerRow) => (
+        <div className="whitespace-nowrap">
+          <DateTimeMeta value={srv.lastChecked} showRelative={false} />
+          <span className="block text-caption text-[var(--text-tertiary)]">by {srv.createdBy}</span>
+        </div>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 116,
+      render: (status: ArgoCDServerRow['status']) =>
+        status === 'healthy' ? (
+          <Tag color="green" icon={<IconCheckCircle />}>
+            健康
+          </Tag>
+        ) : (
+          <Tag color="red" icon={<IconExclamationCircle />}>
+            证书异常
+          </Tag>
+        ),
+    },
+    {
+      title: '操作',
+      width: 204,
+      fixed: 'right',
+      render: (_: unknown, srv: ArgoCDServerRow) => (
+        <div
+          className="whitespace-nowrap"
+          onClick={(e) => e.stopPropagation()}
+          role="presentation"
+        >
+          <Space size={4}>
+            <Button type="text" size="mini" onClick={() => handleTestServer(srv)}>
+              探测
+            </Button>
+            <Button type="text" size="mini" icon={<IconEdit />} onClick={() => openEdit(srv)}>
+              编辑
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              icon={<IconDelete />}
+              onClick={() => setDeleteServerTarget(srv)}
+            >
+              删除
+            </Button>
+          </Space>
+        </div>
+      ),
+    },
+  ];
+
+  const caRadioOptions = useMemo(() => {
+    const base = [
+      { label: '使用系统信任库', value: 'clear' },
+      { label: '上传新 PEM 证书', value: 'replace' },
+    ];
+    return editing?.hasCaCert ? [{ label: '保持已存 CA', value: 'keep' }, ...base] : base;
+  }, [editing?.hasCaCert]);
+
   return (
-    <LegacyPageContainer
-      eyebrow="ArgoCD / 服务端控制面"
-      title="ArgoCD 服务端与 CA 证书信任"
-      description="纳管多套 ArgoCD 控制面连接端点、只写访问令牌与私有 CA 证书束。"
-      actions={
-        <>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onView('argoRepos')}
-          >
-            仓库连接管理
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onView('argocd')}
-          >
-            返回应用交付
-          </button>
-          <LegacyGovernanceRailToggleButton
-            expanded={rail.expanded}
-            onToggle={rail.toggle}
-            label="TLS 诊断栏"
-          />
-          <button type="button" className="btn btn-primary" onClick={openCreate}>
-            <Plus size={14} />
-            <span>登记服务端</span>
-          </button>
-        </>
-      }
-    >
-      <LegacyGovernanceSummaryBar
+    <PageContainer>
+      <GovernanceSummaryBar
+        title="ArgoCD 服务端与 CA 证书信任"
+        description="纳管多套 ArgoCD 控制面连接端点、只写访问令牌与私有 CA 证书束。"
         metrics={[
-          { label: '受管控制面', value: servers.length, hint: '绑定 K8s 宿主集群' },
           {
+            key: 'servers',
+            label: '受管控制面',
+            value: servers.length,
+            description: '绑定 K8s 宿主集群',
+          },
+          {
+            key: 'apps',
             label: '受管 GitOps 应用',
             value: servers.reduce((acc, s) => acc + s.managedApps, 0),
-            hint: '跨生产与预发集群',
+            description: '跨生产与预发集群',
           },
           {
+            key: 'ca',
             label: '私有 CA 证书托管',
             value: servers.filter((s) => s.hasCaCert).length,
-            hint: '三态 PEM 证书束控制',
+            description: '三态 PEM 证书束控制',
           },
           {
+            key: 'abnormal',
             label: 'TLS / 连接异常',
             value: servers.filter((s) => s.status !== 'healthy').length,
-            hint: servers.some((s) => s.status !== 'healthy')
+            description: servers.some((s) => s.status !== 'healthy')
               ? 'argo-legacy 待更新 CA'
               : '全部握手正常',
-            tone: servers.some((s) => s.status !== 'healthy') ? 'danger' : 'ok',
           },
         ]}
+        action={
+          <Space size={8} wrap>
+            <Button onClick={() => onView('argoRepos')}>仓库连接管理</Button>
+            <Button onClick={() => onView('argocd')}>返回应用交付</Button>
+            <GovernanceRailToggleButton expanded={rail.expanded} onToggle={rail.toggle}>
+              TLS 诊断栏
+            </GovernanceRailToggleButton>
+            <Button type="primary" icon={<IconPlus />} onClick={openCreate}>
+              登记服务端
+            </Button>
+          </Space>
+        }
       />
 
-      <LegacyPageSplitLayout
-        railWidth={340}
-        railCollapsed={!rail.expanded}
+      <PageSplitLayout
         rail={
-          activeServer && (
-            <LegacyGovernanceRailPanel
+          rail.expanded && activeServer ? (
+            <GovernanceRailPanel
               title={`控制面检视 · ${activeServer.name}`}
               onClose={rail.close}
+              closeText="收起"
               noteTitle="三态 CA 证书契约 (keep / clear / replace)"
               noteDescription="真实后端不回显已存 CA 原文与 authToken；编辑时默认「保持已存 CA」，也可显式清空回退系统根证书或上传新 PEM。"
+              noteTone={activeServer.status !== 'healthy' ? 'warning' : 'neutral'}
             >
-              <div className="flex flex-col gap-2.5 text-[13px]">
-                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)]">
-                  <span className="text-[11px] text-[var(--text-muted)] block">
+              <div className="flex flex-col gap-2.5 text-body-sm">
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)]">
+                  <span className="text-caption text-[var(--text-tertiary)] block">
                     API Endpoint
                   </span>
-                  <strong className="mono text-[12px] break-all">
+                  <span className="mono text-caption font-medium text-[var(--text-primary)] break-all">
                     {activeServer.endpoint}
-                  </strong>
+                  </span>
                 </div>
-                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex justify-between">
-                  <span className="text-[var(--text-muted)]">宿主 K8s 集群</span>
-                  <strong className="mono">{activeServer.clusterId}</strong>
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] flex justify-between items-center">
+                  <span className="text-[var(--text-secondary)]">宿主 K8s 集群</span>
+                  <span className="mono font-medium text-[var(--text-primary)]">
+                    {activeServer.clusterId}
+                  </span>
                 </div>
-                <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] flex justify-between">
-                  <span className="text-[var(--text-muted)]">控制面凭据</span>
-                  <LegacySensitiveText value="" writeOnly label="Bearer Token 已加密" />
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] flex justify-between items-center">
+                  <span className="text-[var(--text-secondary)]">控制面凭据</span>
+                  <SensitiveText
+                    value=""
+                    fallback={
+                      <Tag size="small" color="gray">
+                        Bearer Token 已加密
+                      </Tag>
+                    }
+                  />
                 </div>
                 {activeServer.status !== 'healthy' && (
-                  <div className="insight-box m-0 flex items-start gap-2">
-                    <ShieldAlert size={15} className="text-red-600 shrink-0 mt-0.5" />
-                    <div className="text-[12px]">
-                      <strong>证书告警：</strong>服务端自签证书将在 6 天内到期，点击下方按钮替换新 PEM 即可恢复健康。
+                  <div className="p-3 rounded-[var(--radius-md)] bg-[var(--color-error-bg)] border border-[var(--panel-border)] flex items-start gap-2">
+                    <IconExclamationCircle
+                      className="shrink-0 mt-0.5"
+                      style={{ color: 'var(--color-error)' }}
+                    />
+                    <div className="text-caption text-[var(--text-primary)]">
+                      <span className="font-medium">证书告警：</span>
+                      服务端自签证书将在 6 天内到期，点击下方按钮替换新 PEM 即可恢复健康。
                     </div>
                   </div>
                 )}
-                <div className="flex gap-2 pt-1">
-                  <button
-                    type="button"
-                    className="btn btn-sm flex-1"
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <Button
+                    size="small"
+                    icon={<IconRefresh />}
                     onClick={() => handleTestServer(activeServer)}
                   >
-                    <RefreshCw size={12} />
-                    <span>POST /test 探测</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary flex-1"
+                    POST /test 探测
+                  </Button>
+                  <Button
+                    size="small"
+                    type="primary"
+                    icon={<IconEdit />}
                     onClick={() => openEdit(activeServer)}
                   >
-                    <Edit3 size={12} />
-                    <span>编辑 / 轮换 CA</span>
-                  </button>
+                    编辑 / 轮换 CA
+                  </Button>
                 </div>
               </div>
-            </LegacyGovernanceRailPanel>
-          )
+            </GovernanceRailPanel>
+          ) : undefined
         }
       >
-        <section className="panel">
-          <LegacySearchToolbar
-            value={query}
-            onChange={setQuery}
-            placeholder="搜索服务端名称、绑定集群 ID 或 Endpoint 地址…"
-          />
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>服务端名称</th>
-                <th>宿主集群 (clusterId)</th>
-                <th>Endpoint & 版本</th>
-                <th>TLS 信任模式</th>
-                <th>受管应用</th>
-                <th>最近探测</th>
-                <th>状态</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((srv) => (
-                <tr
-                  key={srv.id}
-                  onClick={() => setSelectedId(srv.id)}
-                  className={`cursor-pointer ${
-                    srv.id === activeServer?.id ? 'bg-[var(--surface-selected)]' : ''
-                  }`}
-                >
-                  <td>
-                    <strong className="text-[13px] block text-[var(--text-primary)]">
-                      {srv.name}
-                    </strong>
-                    <small className="text-[11px] text-[var(--text-muted)]">
-                      {srv.installed ? '平台托管组件' : '外部存量接入'}
-                    </small>
-                  </td>
-                  <td className="mono text-[13px]">{srv.clusterId}</td>
-                  <td>
-                    <span className="mono text-[12px] block">{srv.endpoint}</span>
-                    <small className="mono text-[11px] text-[var(--text-muted)]">
-                      ArgoCD {srv.version}
-                    </small>
-                  </td>
-                  <td>
-                    {srv.hasCaCert ? (
-                      <span className="inline-flex items-center gap-1 text-[12px] text-emerald-700 font-medium">
-                        <ShieldCheck size={13} />
-                        私有 CA PEM
-                      </span>
-                    ) : (
-                      <span className="text-[12px] text-[var(--text-muted)]">
-                        系统根证书库
-                      </span>
-                    )}
-                  </td>
-                  <td className="tabular font-semibold">{srv.managedApps} 个</td>
-                  <td>
-                    <LegacyDateTimeMeta value={srv.lastChecked} secondary={`by ${srv.createdBy}`} />
-                  </td>
-                  <td>
-                    {srv.status === 'healthy' ? (
-                      <span className="status-chip ok inline-flex items-center gap-1">
-                        <CheckCircle2 size={11} />
-                        健康
-                      </span>
-                    ) : (
-                      <span className="status-chip danger">证书异常</span>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => handleTestServer(srv)}
-                      >
-                        探测
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => openEdit(srv)}
-                      >
-                        <Edit3 size={12} />
-                        <span>编辑</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm text-[var(--danger)]"
-                        onClick={() => setDeleteServerTarget(srv)}
-                      >
-                        <Trash2 size={12} />
-                        <span>删除</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </LegacyAppTable>
-        </section>
-      </LegacyPageSplitLayout>
+        <SearchToolbar
+          keyword={query}
+          onKeywordChange={setQuery}
+          keywordPlaceholder="搜索服务端名称、绑定集群 ID 或 Endpoint 地址…"
+          hasActiveFilters={Boolean(query)}
+          onClearAll={() => setQuery('')}
+        />
 
-      <LegacyAppModal
+        <Card className="page-panel">
+          <AppTable<ArgoCDServerRow>
+            rowKey="id"
+            columns={columns}
+            data={filtered}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            onRow={(srv) => ({
+              onClick: () => setSelectedId(srv.id),
+              className:
+                srv.id === activeServer?.id
+                  ? 'cursor-pointer bg-[var(--brand-primary-muted)]'
+                  : 'cursor-pointer',
+            })}
+          />
+        </Card>
+      </PageSplitLayout>
+
+      <AppModal
         visible={modalOpen}
+        size="lg"
         title={editing ? `编辑 ArgoCD 服务端 · ${editing.name}` : '登记 ArgoCD 服务端控制面'}
-        subtitle="访问令牌与私有 CA 证书均加密保存，不回显明文"
         onCancel={() => setModalOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setModalOpen(false)}>
-              取消
-            </button>
-            <button type="button" className="btn btn-primary" onClick={handleSave}>
-              保存并探测连接
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setModalOpen(false)}
+            onSubmit={handleSave}
+            submitText="保存并探测连接"
+          />
         }
       >
-        <div className="flex flex-col gap-3.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>服务端标识名称 (name) *</span>
-              <input
-                type="text"
+        <p className="text-caption text-[var(--text-secondary)] m-0 mb-3">
+          访问令牌与私有 CA 证书均加密保存，不回显明文
+        </p>
+        <Form layout="vertical">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+            <Form.Item label="服务端标识名称 (name)" required>
+              <Input
+                className="mono"
                 value={formName}
-                onChange={(e) => setFormName(e.target.value)}
+                onChange={(val) => setFormName(val)}
                 placeholder="例如：argo-prod-edge"
-                className="w-full h-9 px-3 rounded-lg border border-[var(--border)] mono"
               />
-            </label>
-            <label className="form-field m-0">
-              <span>绑定 K8s 集群 (clusterId) *</span>
-              <select
+            </Form.Item>
+            <Form.Item label="绑定 K8s 集群 (clusterId)" required>
+              <Select
                 value={formCluster}
-                onChange={(e) => setFormCluster(e.target.value)}
-              >
-                <option value="prod-k3s">prod-k3s (生产核心)</option>
-                <option value="prod-edge">prod-edge (边缘网关)</option>
-                <option value="staging-k8s">staging-k8s (预发集群)</option>
-                <option value="legacy-prod">legacy-prod (存量集群)</option>
-              </select>
-            </label>
+                onChange={(val) => setFormCluster(val)}
+                options={[
+                  { label: 'prod-k3s (生产核心)', value: 'prod-k3s' },
+                  { label: 'prod-edge (边缘网关)', value: 'prod-edge' },
+                  { label: 'staging-k8s (预发集群)', value: 'staging-k8s' },
+                  { label: 'legacy-prod (存量集群)', value: 'legacy-prod' },
+                ]}
+              />
+            </Form.Item>
           </div>
 
-          <label className="form-field m-0">
-            <span>API Endpoint (HTTPS) *</span>
-            <input
-              type="text"
+          <Form.Item label="API Endpoint (HTTPS)" required>
+            <Input
+              className="mono"
               value={formEndpoint}
-              onChange={(e) => setFormEndpoint(e.target.value)}
+              onChange={(val) => setFormEndpoint(val)}
               placeholder="https://argocd.prod.internal:8443"
-              className="w-full h-9 px-3 rounded-lg border border-[var(--border)] mono"
             />
-          </label>
+          </Form.Item>
 
-          <label className="form-field m-0">
-            <span>
-              控制面访问令牌 (authToken · Write-Only) {editing ? '(留空保持原密文)' : '*'}
-            </span>
-            <LegacyPasswordInput
+          <Form.Item
+            label={`控制面访问令牌 (authToken · Write-Only)${editing ? ' (留空保持原密文)' : ''}`}
+            required={!editing}
+          >
+            <PasswordInput
               value={formToken}
-              onChange={setFormToken}
+              onChange={(val) => setFormToken(val)}
               autoComplete="new-password"
               placeholder={
                 editing
@@ -507,90 +567,78 @@ export const ArgoServerListPage: React.FC<ArgoServerListPageProps> = ({
                   : '粘贴 ArgoCD Project / Account Bearer Token'
               }
             />
-          </label>
+          </Form.Item>
 
-          <div className="form-field m-0">
-            <span>私有 TLS CA 证书束策略 (三态 caCert 控制)</span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-1">
-              {editing?.hasCaCert && (
-                <button
-                  type="button"
-                  className={`preference-pill text-left ${
-                    caMode === 'keep' ? 'active' : ''
-                  }`}
-                  onClick={() => setCaMode('keep')}
-                >
-                  <strong>保持已存 CA</strong>
-                  <small>不改动现有私有根证书</small>
-                </button>
-              )}
-              <button
-                type="button"
-                className={`preference-pill text-left ${
-                  caMode === 'clear' ? 'active' : ''
-                }`}
-                onClick={() => setCaMode('clear')}
-              >
-                <strong>使用系统信任库</strong>
-                <small>公网/标准签发证书</small>
-              </button>
-              <button
-                type="button"
-                className={`preference-pill text-left ${
-                  caMode === 'replace' ? 'active' : ''
-                }`}
-                onClick={() => setCaMode('replace')}
-              >
-                <strong>上传新 PEM 证书</strong>
-                <small>自签或企业内网私有 CA</small>
-              </button>
-            </div>
-          </div>
+          <Form.Item
+            label="私有 TLS CA 证书束策略 (三态 caCert 控制)"
+            extra={
+              caMode === 'keep'
+                ? '不改动现有私有根证书'
+                : caMode === 'clear'
+                  ? '使用公网/标准签发系统根证书库'
+                  : '上传自签或企业内网私有 CA PEM 证书束'
+            }
+          >
+            <Radio.Group
+              type="button"
+              value={caMode}
+              options={caRadioOptions}
+              onChange={(val) => setCaMode(val as CaCertTriState)}
+            />
+          </Form.Item>
 
           {caMode === 'replace' && (
-            <label className="form-field m-0">
-              <span>PEM 格式根证书束 (-----BEGIN CERTIFICATE-----) *</span>
-              <textarea
-                className="code"
+            <Form.Item label="PEM 格式根证书束 (-----BEGIN CERTIFICATE-----)" required className="mb-0">
+              <Input.TextArea
+                rows={4}
+                className="mono"
                 value={caPem}
-                onChange={(e) => setCaPem(e.target.value)}
-                placeholder="-----BEGIN CERTIFICATE-----&#10;MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw...&#10;-----END CERTIFICATE-----"
+                onChange={(val) => setCaPem(val)}
+                placeholder={
+                  '-----BEGIN CERTIFICATE-----\nMIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw...\n-----END CERTIFICATE-----'
+                }
               />
-            </label>
+            </Form.Item>
           )}
-        </div>
-      </LegacyAppModal>
-      <LegacyAppModal
+        </Form>
+      </AppModal>
+
+      <AppModal
         visible={deleteServerTarget !== null}
         size="sm"
         title="确认解绑并删除 ArgoCD 服务端"
-        subtitle={deleteServerTarget ? `即将解绑控制面「${deleteServerTarget.name} (${deleteServerTarget.endpoint})」` : ''}
         onCancel={() => setDeleteServerTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setDeleteServerTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
+          <Space size={8}>
+            <Button onClick={() => setDeleteServerTarget(null)}>取消</Button>
+            <Button
+              type="primary"
+              status="danger"
               onClick={() => {
                 if (!deleteServerTarget) return;
                 setServers((prev) => prev.filter((item) => item.id !== deleteServerTarget.id));
-                onToast('已删除 ArgoCD 服务端', `${deleteServerTarget.name} 托管凭据与 CA 证书已擦除`);
+                onToast(
+                  '已删除 ArgoCD 服务端',
+                  `${deleteServerTarget.name} 托管凭据与 CA 证书已擦除`,
+                );
                 setDeleteServerTarget(null);
               }}
             >
               确认删除
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        <p className="text-[14px] text-[var(--text-secondary)] m-0">
+        {deleteServerTarget ? (
+          <p className="text-body-sm font-medium text-[var(--text-primary)] m-0 mb-2 break-all">
+            即将解绑控制面「{deleteServerTarget.name} ({deleteServerTarget.endpoint})」
+          </p>
+        ) : null}
+        <p className="text-[var(--text-secondary)] m-0">
           解绑仅从平台注销该 ArgoCD 控制面连接及托管令牌，不会卸载宿主集群中的 ArgoCD 组件。
         </p>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+      </AppModal>
+    </PageContainer>
   );
 };
 

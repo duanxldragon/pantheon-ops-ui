@@ -1,24 +1,39 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  Copy,
-  Database,
-  Edit3,
-  FolderUp,
-  Play,
-  Plus,
-  RefreshCw,
-  Server,
-  Trash2,
-} from 'lucide-react';
+  Button,
+  Form,
+  Grid,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageEmpty,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconCopy,
+  IconDashboard,
+  IconDelete,
+  IconDesktop,
+  IconEdit,
+  IconPlayArrow,
+  IconPlus,
+  IconRefresh,
+  IconStorage,
+  IconUpload,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  FormModalFooter,
+  PageContainer,
+  PageSplitLayout,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
 } from '../../../components';
 import type { View } from '../../../core/router/types';
 import {
@@ -35,6 +50,24 @@ export interface DatabaseInstanceWorkbenchProps {
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
 }
+
+const ROLE_FILTER_OPTIONS = [
+  '全部角色',
+  'Primary 主库',
+  'Replica 只读从库',
+  'Standalone 单机',
+];
+
+const ROLE_OPTIONS: OpsDatabaseInstanceRecord['role'][] = [
+  'Primary 主库',
+  'Replica 只读从库',
+  'Standalone 单机',
+];
+
+const SELECTED_ROW_CLASS =
+  '[&>td]:bg-[color-mix(in_srgb,var(--brand-primary)_10%,var(--panel-bg-solid))]!';
+const Row = Grid.Row;
+const Col = Grid.Col;
 
 const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
   engine,
@@ -107,14 +140,14 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
   );
 
   const openCreateModal = () => {
+    setNewCluster(isMysql ? 'mysql-core-ha' : 'pg-core-patroni');
     setNewHostIp(hosts[0]?.ip ?? '10.24.8.10');
     setNewPort(isMysql ? '3306' : '5432');
     setNewVersion(isMysql ? '8.4.3' : '16.4');
     setCreateOpen(true);
   };
 
-  const handleRegisterDb = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRegisterDb = () => {
     const host = hosts.find((h) => h.ip === newHostIp) ?? hosts[0];
     if (!host) return;
     const portNum = Number(newPort) || (isMysql ? 3306 : 5432);
@@ -175,8 +208,149 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
       : `postgresql://${active.hostIp}:${active.port}/postgres?sslmode=require`
     : '';
 
+  const columns: ColumnProps<OpsDatabaseInstanceRecord>[] = [
+    {
+      title: '实例名称 / 所属集群',
+      dataIndex: 'name',
+      width: TABLE_COLUMN_WIDTH.lg,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <div className="min-w-0">
+          <Tooltip content={item.name}>
+            <div className="font-medium mono truncate whitespace-nowrap">{item.name}</div>
+          </Tooltip>
+          <Tooltip content={`集群：${item.clusterName}`}>
+            <div className="text-caption text-[var(--text-tertiary)] truncate whitespace-nowrap">
+              集群：{item.clusterName}
+            </div>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '角色 / 版本',
+      dataIndex: 'role',
+      width: TABLE_COLUMN_WIDTH.md,
+      render: (_: unknown, item) => (
+        <div className="whitespace-nowrap">
+          <Tag size="small" color={item.role === 'Primary 主库' ? 'arcoblue' : 'gray'}>
+            {item.role}
+          </Tag>
+          <div className="mono text-caption text-[var(--text-tertiary)] mt-0.5 whitespace-nowrap">
+            v{item.version}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '宿主机 : 端口',
+      dataIndex: 'hostIp',
+      width: 180,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <div className="min-w-0">
+          <div className="mono whitespace-nowrap">
+            {item.hostIp}:{item.port}
+          </div>
+          <Tooltip content={item.hostName}>
+            <div className="text-caption text-[var(--text-tertiary)] truncate whitespace-nowrap">
+              {item.hostName}
+            </div>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '连接池 / 吞吐',
+      dataIndex: 'connections',
+      width: TABLE_COLUMN_WIDTH.md,
+      render: (_: unknown, item) => (
+        <div className="tabular whitespace-nowrap">
+          <div>{item.connections}</div>
+          <div className="text-caption text-[var(--text-tertiary)]">{item.qps}</div>
+        </div>
+      ),
+    },
+    {
+      title: '复制状态 / 24h 慢查询',
+      dataIndex: 'replicationLag',
+      width: 200,
+      ellipsis: true,
+      render: (_: unknown, item) => (
+        <div className="min-w-0">
+          <Tooltip content={item.replicationLag}>
+            <div className="tabular truncate whitespace-nowrap">{item.replicationLag}</div>
+          </Tooltip>
+          <div
+            className={`text-caption tabular whitespace-nowrap ${
+              item.slowQueries24h > 20
+                ? 'text-[var(--color-warning)] font-semibold'
+                : 'text-[var(--text-tertiary)]'
+            }`}
+          >
+            慢 SQL {item.slowQueries24h} 条
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 140,
+      render: (_: unknown, item) => (
+        <div className="whitespace-nowrap">
+          <StatusBadge tone={item.tone}>{item.status}</StatusBadge>
+        </div>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      render: (_: unknown, item) => (
+        <div
+          className="inline-flex items-center whitespace-nowrap"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Space size={0}>
+            <Button
+              type="text"
+              size="mini"
+              onClick={() =>
+                onToast(
+                  `${item.name} 探活通过`,
+                  `${item.hostIp}:${item.port} 握手正常`,
+                )
+              }
+            >
+              探活
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              icon={<IconEdit />}
+              onClick={() => setEditDbTarget({ ...item })}
+            >
+              编辑
+            </Button>
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              icon={<IconDelete />}
+              onClick={() => handleRemoveDb(item)}
+            >
+              删除
+            </Button>
+          </Space>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow={`数据库服务 / ${engine} 实例（独立有状态数据服务）`}
         title={`${engine} 数据库实例台账`}
@@ -186,24 +360,17 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
             : '独立管理虚拟机环境下的 PostgreSQL / Patroni 高可用实例（WAL 流复制延迟、连接池、慢 SQL 与归档策略），供上层应用按需松耦合引用'
         }
         extra={
-          <div className="head-buttons">
-            <button
-              type="button"
-              className="btn"
+          <Space size={8} wrap>
+            <Button
+              icon={<IconStorage />}
               onClick={() => onView(isMysql ? 'dbPostgres' : 'dbMysql')}
             >
-              <Database size={14} />
-              <span>切换至 {isMysql ? 'PostgreSQL' : 'MySQL'} 实例</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={openCreateModal}
-            >
-              <Plus size={14} />
-              <span>登记 {engine} 实例</span>
-            </button>
-          </div>
+              切换至 {isMysql ? 'PostgreSQL' : 'MySQL'} 实例
+            </Button>
+            <Button type="primary" icon={<IconPlus />} onClick={openCreateModal}>
+              登记 {engine} 实例
+            </Button>
+          </Space>
         }
       />
 
@@ -232,505 +399,407 @@ const DatabaseInstanceWorkbench: React.FC<DatabaseInstanceWorkbenchProps> = ({
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           active ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title={`${engine} 实例运维面板`}
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <h3 className="text-[15px] font-bold mono m-0">{active.name}</h3>
-                <span className="badge badge-neutral mono">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <Typography.Text className="text-body-lg font-semibold mono break-all">
+                  {active.name}
+                </Typography.Text>
+                <Tag size="small" className="mono">
                   {engine} {active.version}
-                </span>
+                </Tag>
               </div>
-              <p className="text-[12px] text-[var(--text-muted)] mt-0 mb-3">
+              <div className="text-caption text-[var(--text-tertiary)]">
                 集群：{active.clusterName} · {active.role}
-              </p>
+              </div>
 
-              <dl className="kv-dl">
-                <dt>承载虚拟机</dt>
-                <dd>
-                  <button
-                    type="button"
-                    className="mono text-[var(--primary)] hover:underline inline-flex items-center gap-1"
-                    onClick={() => {
-                      const matched = hosts.find((h) => h.ip === active.hostIp);
-                      if (matched) setActiveHostId(matched.id);
-                      onView('cmdbHostDetail');
-                    }}
-                  >
-                    <Server size={12} />
-                    <span>
+              <dl className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-body-sm m-0">
+                <dt className="text-[var(--text-tertiary)]">承载虚拟机</dt>
+                <dd className="m-0 min-w-0">
+                  <Tooltip content={`${active.hostName} (${active.hostIp}:${active.port})`}>
+                    <Button
+                      type="text"
+                      size="mini"
+                      className="px-0! mono max-w-full truncate"
+                      icon={<IconDesktop />}
+                      onClick={() => {
+                        const matched = hosts.find((h) => h.ip === active.hostIp);
+                        if (matched) setActiveHostId(matched.id);
+                        onView('cmdbHostDetail');
+                      }}
+                    >
                       {active.hostName} ({active.hostIp}:{active.port})
-                    </span>
-                  </button>
+                    </Button>
+                  </Tooltip>
                 </dd>
-                <dt>连接池 / 吞吐</dt>
-                <dd className="mono">
+                <dt className="text-[var(--text-tertiary)]">连接池/吞吐</dt>
+                <dd className="m-0 tabular min-w-0 break-words">
                   {active.connections} · {active.qps}
                 </dd>
-                <dt>主从复制状态</dt>
-                <dd className="mono">{active.replicationLag}</dd>
-                <dt>数据盘空间</dt>
-                <dd className="mono">{active.storageUsed}</dd>
-                <dt>备份策略</dt>
-                <dd>{active.backupPolicy}</dd>
-                <dt>Exporter 采集</dt>
-                <dd className="mono text-[12px]">{active.exporterEndpoint}</dd>
-                <dt>维护团队</dt>
-                <dd>{active.owner}</dd>
+                <dt className="text-[var(--text-tertiary)]">主从复制</dt>
+                <dd className="m-0 tabular min-w-0 break-words">{active.replicationLag}</dd>
+                <dt className="text-[var(--text-tertiary)]">数据盘空间</dt>
+                <dd className="m-0 tabular min-w-0 break-words">{active.storageUsed}</dd>
+                <dt className="text-[var(--text-tertiary)]">备份策略</dt>
+                <dd className="m-0 min-w-0 break-words">{active.backupPolicy}</dd>
+                <dt className="text-[var(--text-tertiary)]">Exporter</dt>
+                <dd className="m-0 mono text-caption break-all min-w-0">
+                  {active.exporterEndpoint}
+                </dd>
+                <dt className="text-[var(--text-tertiary)]">维护团队</dt>
+                <dd className="m-0 min-w-0 break-words">{active.owner}</dd>
               </dl>
 
-              <span className="section-micro-label">标准连接串 (不含凭据明文)</span>
-              <div className="p-2 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-between gap-2 mb-2">
-                <code className="mono text-[11px] truncate">{connUri}</code>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm shrink-0"
-                  onClick={() => onToast('已复制标准连接端点', connUri)}
+              <div>
+                <div className="text-caption text-[var(--text-secondary)] mb-1.5">
+                  标准连接串 (不含凭据明文)
+                </div>
+                <div className="p-2 rounded-[var(--radius-md)] bg-[var(--app-bg)] border border-[var(--panel-border)] flex items-center justify-between gap-2">
+                  <Tooltip content={connUri}>
+                    <code className="mono text-caption text-[var(--text-primary)] truncate min-w-0">
+                      {connUri}
+                    </code>
+                  </Tooltip>
+                  <Tooltip content="复制标准连接端点">
+                    <Button
+                      type="text"
+                      size="mini"
+                      icon={<IconCopy />}
+                      aria-label="复制标准连接端点"
+                      onClick={() => onToast('已复制标准连接端点', connUri)}
+                    />
+                  </Tooltip>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-caption text-[var(--text-secondary)] mb-1.5">
+                  上层应用只读引用 ({activeConsumerApps.length})
+                </div>
+                {activeConsumerApps.length === 0 ? (
+                  <div className="p-2.5 rounded-[var(--radius-md)] border border-dashed border-[var(--panel-border)] text-caption text-[var(--text-tertiary)]">
+                    当前作为独立数据库运行，暂未被上层应用挂载引用。
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    {activeConsumerApps.map((ref) => (
+                      <Tooltip key={ref.id} content={`${ref.appName} (${ref.purpose})`}>
+                        <Button
+                          size="mini"
+                          long
+                          className="max-w-full truncate text-left"
+                          onClick={() => onView('instances')}
+                        >
+                          {ref.appName} ({ref.purpose})
+                        </Button>
+                      </Tooltip>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Button
+                  type="outline"
+                  size="small"
+                  long
+                  icon={<IconRefresh />}
+                  onClick={() =>
+                    onToast(
+                      `${active.name} 协议探活正常`,
+                      `${active.hostIp}:${active.port} SELECT 1 耗时 4ms · ${active.replicationLag}`,
+                    )
+                  }
                 >
-                  <Copy size={12} />
-                </button>
+                  协议连接探活
+                </Button>
+                <Button
+                  size="small"
+                  long
+                  icon={<IconDashboard />}
+                  onClick={() => {
+                    setObservabilityFocus({
+                      mode: 'host',
+                      domain: '订单中心',
+                      hostIp: active.hostIp,
+                      serviceName: active.name,
+                    });
+                    onView('metrics');
+                  }}
+                >
+                  Exporter 指标
+                </Button>
+                <Button
+                  size="small"
+                  long
+                  icon={<IconUpload />}
+                  onClick={() => {
+                    setWorkflowTargetIps([active.hostIp]);
+                    onView('filedist');
+                  }}
+                >
+                  分发 {isMysql ? 'my.cnf' : 'postgresql.conf'}
+                </Button>
+                <Button
+                  size="small"
+                  long
+                  icon={<IconPlayArrow />}
+                  onClick={() => {
+                    setWorkflowTargetIps([active.hostIp]);
+                    onView('adhoc');
+                  }}
+                >
+                  慢查询 / 锁诊断
+                </Button>
               </div>
-
-              <span className="section-micro-label">
-                上层应用只读引用 ({activeConsumerApps.length})
-              </span>
-              {activeConsumerApps.length === 0 ? (
-                <div className="p-2.5 rounded border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
-                  当前作为独立数据库运行，暂未被上层应用挂载引用。
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {activeConsumerApps.map((ref) => (
-                    <button
-                      key={ref.id}
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => onView('instances')}
-                    >
-                      {ref.appName} ({ref.purpose})
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex flex-col gap-2 mt-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() =>
-                      onToast(
-                        `${active.name} 协议探活正常`,
-                        `${active.hostIp}:${active.port} SELECT 1 耗时 4ms · ${active.replicationLag}`,
-                      )
-                    }
-                  >
-                    <RefreshCw size={13} />
-                    <span>协议连接探活</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setObservabilityFocus({
-                        mode: 'host',
-                        domain: '订单中心',
-                        hostIp: active.hostIp,
-                        serviceName: active.name,
-                      });
-                      onView('metrics');
-                    }}
-                  >
-                    <Activity size={13} />
-                    <span>Exporter 指标</span>
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setWorkflowTargetIps([active.hostIp]);
-                      onView('filedist');
-                    }}
-                  >
-                    <FolderUp size={13} />
-                    <span>
-                      分发 {isMysql ? 'my.cnf' : 'postgresql.conf'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setWorkflowTargetIps([active.hostIp]);
-                      onView('adhoc');
-                    }}
-                  >
-                    <Play size={13} />
-                    <span>慢查询 / 锁诊断</span>
-                  </button>
-                </div>
-              </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder={`搜索 ${engine} 实例名、高可用集群名或宿主机 IP`}
-            filterOptions={[
-              '全部角色',
-              'Primary 主库',
-              'Replica 只读从库',
-              'Standalone 单机',
-            ]}
-            filterValue={roleFilter}
-            onFilterChange={setRoleFilter}
-            onReset={() => {
-              setQuery('');
-              setRoleFilter('全部角色');
-            }}
-          />
-
-          {filtered.length === 0 ? (
-            <LegacyPageEmpty
-              title={`暂无匹配的 ${engine} 实例`}
-              description="数据库实例独立于业务应用存在，可随时绑定任意 CMDB 主机登记纳管"
-              action={
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={openCreateModal}
-                >
-                  登记 {engine} 实例
-                </button>
-              }
+        <SearchToolbar
+          keyword={query}
+          keywordPlaceholder={`搜索 ${engine} 实例名、高可用集群名或宿主机 IP`}
+          onKeywordChange={setQuery}
+          inlineFilters={
+            <Select
+              className="w-44"
+              value={roleFilter}
+              onChange={setRoleFilter}
+              options={ROLE_FILTER_OPTIONS}
             />
-          ) : (
-            <LegacyAppTable>
-              <thead>
-                <tr>
-                  <th>实例名称 / 所属集群</th>
-                  <th>角色 / 版本</th>
-                  <th>宿主机 : 端口</th>
-                  <th>连接池 / 吞吐</th>
-                  <th>复制状态 / 24h 慢查询</th>
-                  <th>状态</th>
-                  <th className="whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((item) => (
-                  <tr
-                    key={item.id}
-                    className={active?.id === item.id ? 'selected' : ''}
-                    onClick={() => setSelectedId(item.id)}
-                  >
-                    <td>
-                      <div className="cell-primary">
-                        <span className="record-badge-icon">
-                          <Database size={14} />
-                        </span>
-                        <div>
-                          <strong className="mono text-[13px] block">
-                            {item.name}
-                          </strong>
-                          <small className="text-[12px] text-[var(--text-muted)]">
-                            集群：{item.clusterName}
-                          </small>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          item.role === 'Primary 主库'
-                            ? 'badge-info'
-                            : 'badge-neutral'
-                        }`}
-                      >
-                        {item.role}
-                      </span>
-                      <small className="block mono text-[12px] text-[var(--text-muted)] mt-0.5">
-                        v{item.version}
-                      </small>
-                    </td>
-                    <td className="mono text-[13px]">
-                      {item.hostIp}:{item.port}
-                      <small className="block text-[11px] text-[var(--text-muted)]">
-                        {item.hostName}
-                      </small>
-                    </td>
-                    <td className="mono text-[12px]">
-                      <span className="block">{item.connections}</span>
-                      <small className="text-[var(--text-muted)]">{item.qps}</small>
-                    </td>
-                    <td className="mono text-[12px]">
-                      <span className="block">{item.replicationLag}</span>
-                      <small
-                        className={
-                          item.slowQueries24h > 20
-                            ? 'text-[#b54708] font-semibold'
-                            : 'text-[var(--text-muted)]'
-                        }
-                      >
-                        慢 SQL {item.slowQueries24h} 条
-                      </small>
-                    </td>
-                    <td>
-                      <StatusBadge tone={item.tone}>{item.status}</StatusBadge>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToast(
-                              `${item.name} 探活通过`,
-                              `${item.hostIp}:${item.port} 握手正常`,
-                            );
-                          }}
-                        >
-                          探活
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditDbTarget({ ...item });
-                          }}
-                        >
-                          <Edit3 size={12} />
-                          <span>编辑</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoveDb(item);
-                          }}
-                        >
-                          <Trash2 size={12} />
-                          <span>删除</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </LegacyAppTable>
-          )}
-        </section>
-      </LegacyPageSplitLayout>
+          }
+          hasActiveFilters={Boolean(query) || roleFilter !== '全部角色'}
+          onClearAll={() => {
+            setQuery('');
+            setRoleFilter('全部角色');
+          }}
+        />
 
-      <LegacyAppModal
+        <AppTable<OpsDatabaseInstanceRecord>
+          rowKey="id"
+          columns={columns}
+          data={filtered}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          emptyText={`暂无匹配的 ${engine} 实例`}
+          rowClassName={(item) => (active?.id === item.id ? SELECTED_ROW_CLASS : '')}
+          onRow={(item) => ({ onClick: () => setSelectedId(item.id) })}
+        />
+      </PageSplitLayout>
+
+      <AppModal
         visible={createOpen}
         size="md"
         title={`登记独立 ${engine} 数据库实例`}
-        subtitle="数据库实例作为独立基础组件纳管，无需预先关联业务应用或业务域"
         onCancel={() => setCreateOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setCreateOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="register-db-form" className="btn btn-primary">
-              确认登记实例
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setCreateOpen(false)}
+            onSubmit={handleRegisterDb}
+            submitText="确认登记实例"
+          />
         }
       >
-        <form id="register-db-form" onSubmit={handleRegisterDb} className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>实例标识名 *</span>
-              <input
-                className="mono"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder={
-                  isMysql ? '例如：mysql-stock-primary' : '例如：pg-risk-primary'
-                }
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>所属集群标识</span>
-              <input
-                className="mono"
-                value={newCluster}
-                onChange={(e) => setNewCluster(e.target.value)}
-              />
-            </label>
-          </div>
+        <div className="text-caption text-[var(--text-secondary)] mb-3">
+          数据库实例作为独立基础组件纳管，无需预先关联业务应用或业务域
+        </div>
+        <Form layout="vertical">
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item label="实例标识名" required>
+                <Input
+                  className="mono"
+                  value={newName}
+                  onChange={setNewName}
+                  placeholder={
+                    isMysql ? '例如：mysql-stock-primary' : '例如：pg-risk-primary'
+                  }
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="所属集群标识">
+                <Input
+                  className="mono"
+                  value={newCluster}
+                  onChange={setNewCluster}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>高可用拓扑角色 *</span>
-              <select
-                value={newRole}
-                onChange={(e) =>
-                  setNewRole(e.target.value as OpsDatabaseInstanceRecord['role'])
-                }
-              >
-                <option value="Primary 主库">Primary 主库</option>
-                <option value="Replica 只读从库">Replica 只读从库</option>
-                <option value="Standalone 单机">Standalone 单机</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>引擎版本</span>
-              <input
-                className="mono"
-                value={newVersion}
-                onChange={(e) => setNewVersion(e.target.value)}
-              />
-            </label>
-          </div>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item label="高可用拓扑角色" required>
+                <Select
+                  value={newRole}
+                  onChange={(val) =>
+                    setNewRole(val as OpsDatabaseInstanceRecord['role'])
+                  }
+                  options={ROLE_OPTIONS}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="引擎版本">
+                <Input
+                  className="mono"
+                  value={newVersion}
+                  onChange={setNewVersion}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="form-field m-0 sm:col-span-2">
-              <span>承载 CMDB 主机 *</span>
-              <select
-                value={newHostIp}
-                onChange={(e) => setNewHostIp(e.target.value)}
-              >
-                {hosts.map((h) => (
-                  <option key={h.ip} value={h.ip}>
-                    {h.name} ({h.ip}) · {h.cpuCores}C/{h.memGb}G
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>监听端口 *</span>
-              <input
-                className="mono"
-                value={newPort}
-                onChange={(e) => setNewPort(e.target.value)}
-              />
-            </label>
-          </div>
-        </form>
-      </LegacyAppModal>
+          <Row gutter={12}>
+            <Col span={16}>
+              <Form.Item label="承载 CMDB 主机" required>
+                <Select
+                  value={newHostIp}
+                  onChange={setNewHostIp}
+                  options={hosts.map((h) => ({
+                    label: `${h.name} (${h.ip}) · ${h.cpuCores}C/${h.memGb}G`,
+                    value: h.ip,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item label="监听端口" required>
+                <Input
+                  className="mono"
+                  value={newPort}
+                  onChange={setNewPort}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+      </AppModal>
 
-      <LegacyAppModal
+      <AppModal
         visible={editDbTarget !== null}
         size="md"
         title={`编辑 ${engine} 实例 · ${editDbTarget?.name ?? ''}`}
-        subtitle={editDbTarget ? `宿主机 ${editDbTarget.hostIp}:${editDbTarget.port}` : ''}
         onCancel={() => setEditDbTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setEditDbTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                if (!editDbTarget) return;
-                updateDatabaseInstance(editDbTarget.id, {
-                  name: editDbTarget.name.trim() || editDbTarget.id,
-                  clusterName: editDbTarget.clusterName.trim(),
-                  role: editDbTarget.role,
-                  version: editDbTarget.version.trim(),
-                  port: Number(editDbTarget.port) || (isMysql ? 3306 : 5432),
-                  backupPolicy: editDbTarget.backupPolicy.trim(),
-                  owner: editDbTarget.owner.trim() || 'DBA 团队',
-                });
-                onToast(`${engine} 实例已更新`, `已保存 ${editDbTarget.name} 配置`);
-                setEditDbTarget(null);
-              }}
-            >
-              保存修改
-            </button>
-          </>
+          <FormModalFooter
+            onCancel={() => setEditDbTarget(null)}
+            onSubmit={() => {
+              if (!editDbTarget) return;
+              updateDatabaseInstance(editDbTarget.id, {
+                name: editDbTarget.name.trim() || editDbTarget.id,
+                clusterName: editDbTarget.clusterName.trim(),
+                role: editDbTarget.role,
+                version: editDbTarget.version.trim(),
+                port: Number(editDbTarget.port) || (isMysql ? 3306 : 5432),
+                backupPolicy: editDbTarget.backupPolicy.trim(),
+                owner: editDbTarget.owner.trim() || 'DBA 团队',
+              });
+              onToast(`${engine} 实例已更新`, `已保存 ${editDbTarget.name} 配置`);
+              setEditDbTarget(null);
+            }}
+            submitText="保存修改"
+          />
         }
       >
-        {editDbTarget && (
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="form-field m-0">
-                <span>实例名称 *</span>
-                <input
-                  className="mono"
-                  value={editDbTarget.name}
-                  onChange={(e) => setEditDbTarget({ ...editDbTarget, name: e.target.value })}
-                />
-              </label>
-              <label className="form-field m-0">
-                <span>所属集群</span>
-                <input
-                  className="mono"
-                  value={editDbTarget.clusterName}
-                  onChange={(e) => setEditDbTarget({ ...editDbTarget, clusterName: e.target.value })}
-                />
-              </label>
-              <label className="form-field m-0">
-                <span>拓扑角色</span>
-                <select
-                  value={editDbTarget.role}
-                  onChange={(e) =>
-                    setEditDbTarget({
-                      ...editDbTarget,
-                      role: e.target.value as OpsDatabaseInstanceRecord['role'],
-                    })
-                  }
-                >
-                  <option value="Primary 主库">Primary 主库</option>
-                  <option value="Replica 只读从库">Replica 只读从库</option>
-                  <option value="Standalone 单机">Standalone 单机</option>
-                </select>
-              </label>
-              <label className="form-field m-0">
-                <span>引擎版本</span>
-                <input
-                  className="mono"
-                  value={editDbTarget.version}
-                  onChange={(e) => setEditDbTarget({ ...editDbTarget, version: e.target.value })}
-                />
-              </label>
-              <label className="form-field m-0">
-                <span>监听端口</span>
-                <input
-                  type="number"
-                  className="mono"
-                  value={editDbTarget.port}
-                  onChange={(e) =>
-                    setEditDbTarget({ ...editDbTarget, port: Number(e.target.value) || 3306 })
-                  }
-                />
-              </label>
-              <label className="form-field m-0">
-                <span>维护团队</span>
-                <input
-                  value={editDbTarget.owner}
-                  onChange={(e) => setEditDbTarget({ ...editDbTarget, owner: e.target.value })}
-                />
-              </label>
+        {editDbTarget ? (
+          <>
+            <div className="text-caption text-[var(--text-secondary)] mb-3 mono">
+              宿主机 {editDbTarget.hostIp}:{editDbTarget.port}
             </div>
-            <label className="form-field m-0">
-              <span>备份策略</span>
-              <input
-                value={editDbTarget.backupPolicy}
-                onChange={(e) => setEditDbTarget({ ...editDbTarget, backupPolicy: e.target.value })}
-              />
-            </label>
-          </div>
-        )}
-      </LegacyAppModal>
-    </LegacyPageContainer>
+            <Form layout="vertical">
+              <Row gutter={12}>
+                <Col span={12}>
+                  <Form.Item label="实例名称" required>
+                    <Input
+                      className="mono"
+                      value={editDbTarget.name}
+                      onChange={(val) => setEditDbTarget({ ...editDbTarget, name: val })}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="所属集群">
+                    <Input
+                      className="mono"
+                      value={editDbTarget.clusterName}
+                      onChange={(val) =>
+                        setEditDbTarget({ ...editDbTarget, clusterName: val })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="拓扑角色">
+                    <Select
+                      value={editDbTarget.role}
+                      onChange={(val) =>
+                        setEditDbTarget({
+                          ...editDbTarget,
+                          role: val as OpsDatabaseInstanceRecord['role'],
+                        })
+                      }
+                      options={ROLE_OPTIONS}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="引擎版本">
+                    <Input
+                      className="mono"
+                      value={editDbTarget.version}
+                      onChange={(val) =>
+                        setEditDbTarget({ ...editDbTarget, version: val })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="监听端口">
+                    <InputNumber
+                      className="mono w-full"
+                      min={1}
+                      max={65535}
+                      value={editDbTarget.port}
+                      onChange={(val) =>
+                        setEditDbTarget({
+                          ...editDbTarget,
+                          port: Number(val) || (isMysql ? 3306 : 5432),
+                        })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="维护团队">
+                    <Input
+                      value={editDbTarget.owner}
+                      onChange={(val) =>
+                        setEditDbTarget({ ...editDbTarget, owner: val })
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Form.Item label="备份策略" className="mb-0">
+                <Input
+                  value={editDbTarget.backupPolicy}
+                  onChange={(val) =>
+                    setEditDbTarget({ ...editDbTarget, backupPolicy: val })
+                  }
+                />
+              </Form.Item>
+            </Form>
+          </>
+        ) : null}
+      </AppModal>
+    </PageContainer>
   );
 };
 

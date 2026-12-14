@@ -1,5 +1,10 @@
-import React from 'react';
-import { ChevronDown, ChevronUp, Download } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Button, Radio, Space, Tag } from '@arco-design/web-react';
+import { IconDown, IconDownload, IconUp } from '@arco-design/web-react/icon';
+import {
+  TaskLogViewer as FoundationTaskLogViewer,
+  type TaskLogChunk,
+} from '@pantheon/base-ui';
 
 export type LogDockTab = 'logs' | 'events' | 'diff' | 'audit';
 
@@ -14,6 +19,27 @@ export interface TaskLogViewerProps {
   onDownload: () => void;
 }
 
+const LOG_LABELS = {
+  searchPlaceholder: '搜索日志与事件...',
+  pause: '暂停跟随',
+  resume: '恢复跟随',
+  wrap: '自动换行',
+  showingRows: '当前展示 {count} 条记录',
+  levelPlaceholder: '级别',
+  sourcePlaceholder: '节点/来源',
+  copy: '复制',
+  copied: '已复制',
+  download: '导出当前视图',
+  bufferedCount: '新增 {count} 条',
+  loading: '加载中...',
+  empty: '暂无输出记录',
+  error: '日志流读取失败',
+  forbidden: '无权限查看日志',
+  stale: '日志流已过期',
+  partial: '部分日志已截断',
+  ready: '',
+} as const;
+
 const TaskLogViewer: React.FC<TaskLogViewerProps> = ({
   dockTab,
   onDockTabChange,
@@ -23,130 +49,172 @@ const TaskLogViewer: React.FC<TaskLogViewerProps> = ({
   onToggleAutoScroll,
   host2Fixed,
   onDownload,
-}) => (
-  <section className="bottom-dock">
-    <div className="dock-tabs">
-      {(
-        [
-          { id: 'logs', label: '实时日志', count: host2Fixed ? 21 : 18 },
-          { id: 'events', label: '事件', count: 5 },
-          { id: 'diff', label: '变更差异', count: 3 },
-          { id: 'audit', label: '审计记录', count: 6 },
-        ] as const
-      ).map((t) => (
-        <button
-          type="button"
-          key={t.id}
-          className={`dock-tab-btn ${dockTab === t.id ? 'active' : ''}`}
-          onClick={() => onDockTabChange(t.id)}
-        >
-          <span>{t.label}</span>
-          <span className="dark-count-pill">{t.count}</span>
-        </button>
-      ))}
+}) => {
+  const tabs = useMemo(
+    () =>
+      [
+        { id: 'logs', label: '实时日志', count: host2Fixed ? 21 : 18 },
+        { id: 'events', label: '事件', count: 5 },
+        { id: 'diff', label: '变更差异', count: 3 },
+        { id: 'audit', label: '审计记录', count: 6 },
+      ] as const,
+    [host2Fixed],
+  );
 
-      <div className="ml-auto flex items-center gap-2">
-        <button
-          type="button"
-          className={`btn btn-sm ${autoScroll ? 'btn-primary' : ''}`}
-          onClick={onToggleAutoScroll}
-        >
-          {autoScroll ? '自动滚动：开' : '自动滚动：关'}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={onDownload}>
-          <Download size={13} />
-          <span>下载日志</span>
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={onToggleCollapse}
-          aria-label={dockCollapsed ? '展开底部面板' : '折叠底部面板'}
-        >
-          {dockCollapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-        </button>
-      </div>
-    </div>
+  const chunks = useMemo<TaskLogChunk[]>(() => {
+    if (dockTab === 'logs') {
+      return [
+        {
+          sequence: 1,
+          timestamp: '14:32:18.044',
+          source: 'host-02',
+          level: 'INFO',
+          content: '[host-02] Running pre-install checks...',
+        },
+        {
+          sequence: 2,
+          timestamp: '14:32:18.731',
+          source: 'host-02',
+          level: 'INFO',
+          content: '[host-02] Checking port availability: 8080',
+        },
+        {
+          sequence: 3,
+          timestamp: '14:32:19.102',
+          source: 'host-02',
+          level: host2Fixed ? 'INFO' : 'ERROR',
+          content: host2Fixed
+            ? '[host-02] Old PID 23817 drained cleanly; port 8080 bound by order-api v1.8.4'
+            : '[host-02] ERROR: address already in use by java (PID 23817)',
+        },
+        {
+          sequence: 4,
+          timestamp: '14:32:19.106',
+          source: 'system',
+          level: host2Fixed ? 'INFO' : 'WARN',
+          content: host2Fixed
+            ? '[system] Retry succeeded. Proceeding to health verification.'
+            : '[system] Step halted safely. Downstream nodes are blocked.',
+        },
+      ];
+    }
+    if (dockTab === 'events') {
+      return [
+        {
+          sequence: 1,
+          timestamp: '14:32:19',
+          source: 'scheduler',
+          level: host2Fixed ? 'INFO' : 'ERROR',
+          content: host2Fixed
+            ? '[scheduler] host-02 step install_app retry exited with code 0'
+            : '[scheduler] host-02 step install_app exited with code 1',
+        },
+        {
+          sequence: 2,
+          timestamp: '14:32:04',
+          source: 'artifact',
+          level: 'INFO',
+          content: '[artifact] Verified order-api:v1.8.4 checksum across 3 hosts',
+        },
+      ];
+    }
+    if (dockTab === 'diff') {
+      return [
+        {
+          sequence: 1,
+          timestamp: 'image',
+          source: 'order-api',
+          level: 'DIFF',
+          content: 'order-api: v1.8.3 → v1.8.4 (DB pool max 50 → 80)',
+        },
+        {
+          sequence: 2,
+          timestamp: 'config',
+          source: 'application.yaml',
+          level: 'DIFF',
+          content: 'application.yaml: server.shutdown=graceful (+1 line)',
+        },
+      ];
+    }
+    return [
+      {
+        sequence: 1,
+        timestamp: '14:30:12',
+        source: '王晨',
+        level: 'AUDIT',
+        content: '王晨: Approved production deploy gate for #1842',
+      },
+      {
+        sequence: 2,
+        timestamp: '14:29:50',
+        source: 'Administrator',
+        level: 'AUDIT',
+        content: 'Administrator: Created deployment task order-service-prod #1842',
+      },
+    ];
+  }, [dockTab, host2Fixed]);
 
-    {!dockCollapsed && (
-      <div className="terminal">
-        {dockTab === 'logs' && (
-          <>
-            <div className="terminal-line">
-              <time>14:32:18.044</time>
-              <b>host-02</b>
-              <span>Running pre-install checks...</span>
-            </div>
-            <div className="terminal-line">
-              <time>14:32:18.731</time>
-              <b>host-02</b>
-              <span>Checking port availability: 8080</span>
-            </div>
-            <div className={`terminal-line ${host2Fixed ? '' : 'error'}`}>
-              <time>14:32:19.102</time>
-              <b>host-02</b>
-              <span>
-                {host2Fixed
-                  ? 'INFO: Old PID 23817 drained cleanly; port 8080 bound by order-api v1.8.4'
-                  : 'ERROR: address already in use by java (PID 23817)'}
+  const activeTabMeta = tabs.find((t) => t.id === dockTab) ?? tabs[0];
+
+  return (
+    <section className="bottom-dock">
+      <div className="flex items-center justify-between gap-3 flex-wrap px-3.5 py-2 border-b border-[var(--panel-border)] bg-[var(--panel-muted)]">
+        <Radio.Group
+          type="button"
+          size="small"
+          value={dockTab}
+          onChange={(val) => onDockTabChange(val as LogDockTab)}
+          options={tabs.map((t) => ({
+            value: t.id,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <span>{t.label}</span>
+                <Tag size="small" className="tabular">
+                  {t.count}
+                </Tag>
               </span>
-            </div>
-            <div className="terminal-line">
-              <time>14:32:19.106</time>
-              <b>system</b>
-              <span>
-                {host2Fixed
-                  ? 'Retry succeeded. Proceeding to health verification.'
-                  : 'Step halted safely. Downstream nodes are blocked.'}
-              </span>
-            </div>
-          </>
-        )}
-        {dockTab === 'events' && (
-          <>
-            <div className="terminal-line">
-              <time>14:32:19</time>
-              <b>scheduler</b>
-              <span>host-02 step install_app exited with code 1</span>
-            </div>
-            <div className="terminal-line">
-              <time>14:32:04</time>
-              <b>artifact</b>
-              <span>Verified order-api:v1.8.4 checksum across 3 hosts</span>
-            </div>
-          </>
-        )}
-        {dockTab === 'diff' && (
-          <>
-            <div className="terminal-line">
-              <time>image</time>
-              <b>order-api</b>
-              <span>v1.8.3 → v1.8.4 (DB pool max 50 → 80)</span>
-            </div>
-            <div className="terminal-line">
-              <time>config</time>
-              <b>application.yaml</b>
-              <span>server.shutdown=graceful (+1 line)</span>
-            </div>
-          </>
-        )}
-        {dockTab === 'audit' && (
-          <>
-            <div className="terminal-line">
-              <time>14:30:12</time>
-              <b>王晨</b>
-              <span>Approved production deploy gate for #1842</span>
-            </div>
-            <div className="terminal-line">
-              <time>14:29:50</time>
-              <b>Administrator</b>
-              <span>Created deployment task order-service-prod #1842</span>
-            </div>
-          </>
-        )}
+            ),
+          }))}
+        />
+
+        <Space size={8} wrap>
+          <Button
+            size="small"
+            type={autoScroll ? 'primary' : 'default'}
+            onClick={onToggleAutoScroll}
+          >
+            {autoScroll ? '自动滚动：开' : '自动滚动：关'}
+          </Button>
+          <Button size="small" icon={<IconDownload />} onClick={onDownload}>
+            下载日志
+          </Button>
+          <Button
+            size="small"
+            icon={dockCollapsed ? <IconUp /> : <IconDown />}
+            onClick={onToggleCollapse}
+            aria-label={dockCollapsed ? '展开底部面板' : '折叠底部面板'}
+          />
+        </Space>
       </div>
-    )}
-  </section>
-);
+
+      {!dockCollapsed ? (
+        <div className="p-2 bg-[var(--panel-bg)]">
+          <FoundationTaskLogViewer
+            title={`${activeTabMeta.label} (${activeTabMeta.count})`}
+            chunks={chunks}
+            labels={LOG_LABELS}
+            followTail={autoScroll}
+            paused={!autoScroll}
+            onPausedChange={(nextPaused) => {
+              if (nextPaused === autoScroll) {
+                onToggleAutoScroll();
+              }
+            }}
+          />
+        </div>
+      ) : null}
+    </section>
+  );
+};
 
 export default TaskLogViewer;

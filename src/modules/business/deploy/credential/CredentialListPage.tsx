@@ -1,23 +1,37 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  AlertTriangle,
-  Edit3,
-  KeyRound,
-  Play,
-  Plus,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-  Trash2,
-} from 'lucide-react';
+  Alert,
+  Button,
+  Card,
+  Dropdown,
+  Form,
+  Input,
+  Menu,
+  Select,
+  Space,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyPageContainer,
-  LegacyPageSplitLayout,
-  LegacySearchToolbar,
-  LegacySideRailPanel,
+  IconDelete,
+  IconDesktop,
+  IconDown,
+  IconEdit,
+  IconLock,
+  IconPlayArrow,
+  IconRefresh,
+  IconSafe,
+  IconThunderbolt,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  PageContainer,
+  PageSplitLayout,
+  PasswordInput,
+  SearchToolbar,
+  SideRailPanel,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../../components';
 import type { View } from '../../../../core/router/types';
 import {
@@ -28,6 +42,14 @@ import {
   type CredentialKind,
   type OpsCredentialRecord,
 } from '../../shared';
+
+const CREDENTIAL_KIND_OPTIONS: Array<{ label: string; value: CredentialKind }> = [
+  { label: 'SSH 私钥', value: 'SSH 私钥' },
+  { label: 'SSH 密码', value: 'SSH 密码' },
+  { label: 'SSH + Sudo 提权', value: 'SSH + Sudo 提权' },
+  { label: 'Harbor 镜像仓', value: 'Harbor 镜像仓' },
+  { label: 'Agent Token', value: 'Agent Token' },
+];
 
 const CredentialListPage: React.FC<{
   onView: (v: View) => void;
@@ -94,13 +116,9 @@ const CredentialListPage: React.FC<{
     [hosts, active],
   );
 
-  const cmdbDepositedCount = credentials.filter(
-    (c) => c.source === 'CMDB 批量纳管沉淀',
-  ).length;
   const expiringCount = credentials.filter((c) => c.expiresDays <= 30).length;
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateSubmit = () => {
     if (!newName.trim() || !newSecret.trim()) {
       setFormErr('请填写凭据唯一标识名与密文内容（密文提交后仅加密存储、永不回显）');
       return;
@@ -150,8 +168,166 @@ const CredentialListPage: React.FC<{
     onToast(`已销毁凭据「${cred.name}」`, '加密密文已从凭据库永久擦除');
   };
 
+  const columns: ColumnProps<OpsCredentialRecord>[] = [
+    {
+      title: '凭据标识',
+      dataIndex: 'name',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, c: OpsCredentialRecord) => (
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="record-badge-icon shrink-0">
+            <IconLock />
+          </span>
+          <div className="min-w-0 flex-1">
+            <Tooltip content={c.name}>
+              <span className="block font-medium mono truncate text-[var(--text-primary)]">
+                {c.name}
+              </span>
+            </Tooltip>
+            <span className="block mono text-caption text-[var(--text-tertiary)] whitespace-nowrap">
+              •••••••• (只写保护)
+            </span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '类型 / 账号',
+      dataIndex: 'kind',
+      width: 180,
+      ellipsis: true,
+      render: (_: unknown, c: OpsCredentialRecord) => (
+        <div className="min-w-0">
+          <span className="block whitespace-nowrap">{c.kind}</span>
+          <Tooltip content={`user: ${c.username}`}>
+            <span className="block mono text-caption text-[var(--text-tertiary)] truncate">
+              user: {c.username}
+            </span>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      title: '授权作用域 (Scope)',
+      dataIndex: 'scope',
+      width: 200,
+      ellipsis: true,
+      render: (val: string) => (
+        <Tooltip content={val}>
+          <span className="block truncate">{val}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '来源',
+      dataIndex: 'source',
+      width: 165,
+      render: (val: string) => (
+        <StatusBadge tone={val === 'CMDB 批量纳管沉淀' ? 'run' : 'ok'}>{val}</StatusBadge>
+      ),
+    },
+    {
+      title: '关联主机',
+      key: 'boundHosts',
+      width: 115,
+      render: (_: unknown, c: OpsCredentialRecord) => {
+        const boundIps = hostCountByCred[c.name] ?? [];
+        return (
+          <span className="tabular whitespace-nowrap">
+            {boundIps.length > 0 ? (
+              <span className="font-medium text-[var(--brand-primary)]">
+                {boundIps.length} 台主机
+              </span>
+            ) : (
+              <span className="text-[var(--text-tertiary)]">0 台</span>
+            )}
+          </span>
+        );
+      },
+    },
+    {
+      title: '有效期 / 状态',
+      dataIndex: 'status',
+      width: 160,
+      render: (_: unknown, c: OpsCredentialRecord) => (
+        <StatusBadge tone={c.tone}>
+          {c.status} · {c.expiresDays}天
+        </StatusBadge>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      fixed: 'right',
+      render: (_: unknown, c: OpsCredentialRecord) => (
+        <Space size={4}>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleVerifyCred(c);
+            }}
+          >
+            测活
+          </Button>
+          <Button
+            type="text"
+            size="mini"
+            onClick={(e) => {
+              e.stopPropagation();
+              setRotateNewSecret('');
+              setRotateTarget(c);
+            }}
+          >
+            轮换
+          </Button>
+          <Dropdown
+            trigger="click"
+            position="br"
+            droplist={
+              <Menu
+                onClickMenuItem={(key, e) => {
+                  e.stopPropagation();
+                  if (key === 'edit') {
+                    setEditCredTarget({ ...c });
+                  } else if (key === 'delete') {
+                    handleDeleteCred(c);
+                  }
+                }}
+              >
+                <Menu.Item key="edit">
+                  <IconEdit className="mr-1.5" />
+                  编辑
+                </Menu.Item>
+                <Menu.Item key="delete">
+                  <span className="text-[var(--color-error)]">
+                    <IconDelete className="mr-1.5" />
+                    删除
+                  </span>
+                </Menu.Item>
+              </Menu>
+            }
+          >
+            <Button
+              type="text"
+              size="mini"
+              onClick={(e) => {
+                e.stopPropagation();
+              }}
+            >
+              更多 <IconDown />
+            </Button>
+          </Dropdown>
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="部署与分发 / 部署凭据"
         title="虚拟机部署凭据托管中心"
@@ -186,16 +362,16 @@ const CredentialListPage: React.FC<{
         ]}
       />
 
-      <LegacyPageSplitLayout
-        rightRail={
+      <PageSplitLayout
+        rail={
           active ? (
-            <LegacySideRailPanel
+            <SideRailPanel
               title="凭据作用域与主机引用"
               extra={<StatusBadge tone={active.tone}>{active.status}</StatusBadge>}
             >
               <div className="flex items-center gap-2 mb-3">
-                <KeyRound size={16} className="text-[var(--primary)]" />
-                <strong className="mono text-[15px]">{active.name}</strong>
+                <IconLock className="text-[var(--brand-primary)]" />
+                <span className="font-medium mono">{active.name}</span>
               </div>
               <dl className="kv-dl">
                 <dt>凭据类型</dt>
@@ -203,7 +379,7 @@ const CredentialListPage: React.FC<{
                 <dt>登录账号</dt>
                 <dd className="mono">{active.username}</dd>
                 <dt>密文回显策略</dt>
-                <dd className="mono text-[#067647]">•••••••• (Write-Only 永不回显)</dd>
+                <dd className="mono text-[var(--color-success)]">•••••••• (Write-Only 永不回显)</dd>
                 <dt>授权作用域</dt>
                 <dd>{active.scope}</dd>
                 <dt>沉淀来源</dt>
@@ -211,14 +387,14 @@ const CredentialListPage: React.FC<{
                 <dt>最近测活</dt>
                 <dd>{active.lastVerified}</dd>
                 <dt>剩余有效期</dt>
-                <dd>{active.expiresDays} 天</dd>
+                <dd className="tabular">{active.expiresDays} 天</dd>
               </dl>
 
               <span className="section-micro-label">
                 绑定此凭据的 CMDB 主机 ({activeBoundHosts.length})
               </span>
               {activeBoundHosts.length === 0 ? (
-                <div className="p-2.5 rounded-lg border border-dashed border-[var(--border)] text-[12px] text-[var(--text-muted)]">
+                <div className="p-2.5 rounded-[var(--radius-lg)] border border-dashed border-[var(--panel-border)] text-caption text-[var(--text-tertiary)]">
                   当前暂无主机直接绑定该凭据。
                 </div>
               ) : (
@@ -226,283 +402,173 @@ const CredentialListPage: React.FC<{
                   {activeBoundHosts.map((h) => (
                     <div
                       key={h.ip}
-                      className="px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] flex items-center justify-between text-[12px]"
+                      className="px-2.5 py-1.5 rounded-[var(--radius-lg)] border border-[var(--panel-border)] bg-[var(--panel-muted)] flex items-center justify-between text-caption"
                     >
                       <span className="inline-flex items-center gap-1.5 mono">
-                        <Server size={12} className="text-[var(--primary)]" />
+                        <IconDesktop className="text-[var(--brand-primary)]" />
                         {h.name}
                       </span>
-                      <span className="mono text-[var(--text-muted)]">{h.ip}</span>
+                      <span className="mono text-[var(--text-tertiary)]">{h.ip}</span>
                     </div>
                   ))}
                 </div>
               )}
 
               <div className="flex flex-col gap-2 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-wide"
+                <Button
+                  type="primary"
+                  long
+                  icon={<IconRefresh />}
                   onClick={() => {
                     setRotateNewSecret('');
                     setRotateTarget(active);
                   }}
                 >
-                  <RefreshCw size={14} />
-                  <span>轮换密码 / 升级为 SSH 密钥</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-wide"
+                  轮换密码 / 升级为 SSH 密钥
+                </Button>
+                <Button
+                  long
+                  icon={<IconThunderbolt />}
                   onClick={() => handleVerifyCred(active)}
                 >
-                  <Activity size={14} />
-                  <span>对绑定主机执行批量测活</span>
-                </button>
-                {activeBoundHosts.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-wide"
+                  对绑定主机执行批量测活
+                </Button>
+                {activeBoundHosts.length > 0 ? (
+                  <Button
+                    long
+                    icon={<IconPlayArrow />}
                     onClick={() => {
                       setWorkflowTargetIps(activeBoundHosts.map((h) => h.ip));
                       onView('adhoc');
                     }}
                   >
-                    <Play size={14} />
-                    <span>带入关联主机执行快速命令</span>
-                  </button>
-                )}
+                    带入关联主机执行快速命令
+                  </Button>
+                ) : null}
               </div>
-            </LegacySideRailPanel>
+            </SideRailPanel>
           ) : undefined
         }
       >
-        <section className="col-main">
-          <LegacySearchToolbar
-            query={query}
-            onQueryChange={setQuery}
-            placeholder="搜索凭据名称、登录账号或授权范围"
-            filterOptions={['全部来源', '手动创建', '密钥轮换同步']}
-            filterValue={sourceFilter}
-            onFilterChange={setSourceFilter}
-            onReset={() => {
+        <div className="flex flex-col gap-3">
+          <SearchToolbar
+            keyword={query}
+            keywordPlaceholder="搜索凭据名称、登录账号或授权范围"
+            onKeywordChange={setQuery}
+            inlineFilters={
+              <Select
+                style={{ width: 170 }}
+                value={sourceFilter}
+                onChange={(val) => setSourceFilter(val)}
+                options={['全部来源', '手动创建', '密钥轮换同步', 'CMDB 批量纳管沉淀'].map(
+                  (opt) => ({
+                    label: opt,
+                    value: opt,
+                  }),
+                )}
+              />
+            }
+            hasActiveFilters={Boolean(query || sourceFilter !== '全部来源')}
+            onClearAll={() => {
               setQuery('');
               setSourceFilter('全部来源');
             }}
           />
 
-          <LegacyAppTable>
-            <thead>
-              <tr>
-                <th>凭据标识</th>
-                <th>类型 / 账号</th>
-                <th>授权作用域 (Scope)</th>
-                <th>来源</th>
-                <th>关联主机</th>
-                <th>有效期 / 状态</th>
-                <th className="whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((c) => {
-                const boundIps = hostCountByCred[c.name] ?? [];
-                return (
-                  <tr
-                    key={c.id}
-                    className={active?.id === c.id ? 'selected' : ''}
-                    onClick={() => setSelectedId(c.id)}
-                  >
-                    <td>
-                      <div className="cell-primary">
-                        <span className="record-badge-icon">
-                          <KeyRound size={14} />
-                        </span>
-                        <div>
-                          <strong className="mono text-[13px] block">{c.name}</strong>
-                          <small className="mono text-[11px] text-[var(--text-muted)]">
-                            •••••••• (只写保护)
-                          </small>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span className="block text-[13px]">{c.kind}</span>
-                      <small className="mono text-[12px] text-[var(--text-muted)]">
-                        user: {c.username}
-                      </small>
-                    </td>
-                    <td className="text-[13px]">{c.scope}</td>
-                    <td>
-                      <StatusBadge
-                        tone={c.source === 'CMDB 批量纳管沉淀' ? 'run' : 'ok'}
-                      >
-                        {c.source}
-                      </StatusBadge>
-                    </td>
-                    <td className="tabular">
-                      {boundIps.length > 0 ? (
-                        <span className="text-[var(--primary)] font-semibold">
-                          {boundIps.length} 台主机
-                        </span>
-                      ) : (
-                        <span className="text-[var(--text-muted)]">0 台</span>
-                      )}
-                    </td>
-                    <td>
-                      <StatusBadge tone={c.tone}>
-                        {c.status} · {c.expiresDays}天
-                      </StatusBadge>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleVerifyCred(c);
-                          }}
-                        >
-                          测活
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditCredTarget({ ...c });
-                          }}
-                        >
-                          <Edit3 size={12} />
-                          <span>编辑</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setRotateNewSecret('');
-                            setRotateTarget(c);
-                          }}
-                        >
-                          轮换
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-[var(--danger)]"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteCred(c);
-                          }}
-                        >
-                          <Trash2 size={12} />
-                          <span>删除</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
+          <Card className="page-panel">
+            <AppTable<OpsCredentialRecord>
+              rowKey="id"
+              data={filtered}
+              columns={columns}
+              scroll={{ x: 'max-content' }}
+              pagination={false}
+              emptyText="未找到匹配的托管凭据"
+              onRow={(record) => ({
+                onClick: () => setSelectedId(record.id),
+                className:
+                  active?.id === record.id
+                    ? 'cursor-pointer bg-[var(--brand-primary-muted)]'
+                    : 'cursor-pointer',
               })}
-            </tbody>
-          </LegacyAppTable>
-        </section>
-      </LegacyPageSplitLayout>
+            />
+          </Card>
+        </div>
+      </PageSplitLayout>
 
       {/* Create Write-Only Credential Modal */}
-      <LegacyAppModal
+      <AppModal
         visible={createOpen}
         size="md"
         title="新建只写加密托管凭据"
-        subtitle="密码、私钥与 Token 一经提交即进入后端加密信封，任何接口与前端界面均不可读取明文"
         onCancel={() => setCreateOpen(false)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setCreateOpen(false)}>
-              取消
-            </button>
-            <button type="submit" form="cred-create-form" className="btn btn-primary">
-              <ShieldCheck size={14} />
-              <span>加密写入凭据库</span>
-            </button>
-          </>
+          <Space>
+            <Button onClick={() => setCreateOpen(false)}>取消</Button>
+            <Button type="primary" icon={<IconSafe />} onClick={handleCreateSubmit}>
+              加密写入凭据库
+            </Button>
+          </Space>
         }
       >
-        <form id="cred-create-form" onSubmit={handleCreateSubmit} className="flex flex-col gap-3">
-          {formErr && (
-            <div className="insight-box danger m-0">
-              <div className="flex items-center gap-2">
-                <AlertTriangle size={14} />
-                <span>{formErr}</span>
-              </div>
-            </div>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="form-field m-0">
-              <span>凭据唯一标识 *</span>
-              <input
-                className="mono"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="例如：payment-prod-ssh-key"
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>凭据类型 *</span>
-              <select
-                value={newKind}
-                onChange={(e) => setNewKind(e.target.value as CredentialKind)}
-              >
-                <option value="SSH 私钥">SSH 私钥</option>
-                <option value="SSH 密码">SSH 密码</option>
-                <option value="SSH + Sudo 提权">SSH + Sudo 提权</option>
-                <option value="Harbor 镜像仓">Harbor 镜像仓</option>
-                <option value="Agent Token">Agent Token</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>登录用户名 / Robot 账号</span>
-              <input
-                className="mono"
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value)}
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>授权作用域 (业务域 / 环境)</span>
-              <input
-                value={newScope}
-                onChange={(e) => setNewScope(e.target.value)}
-                placeholder="例如：订单中心 / 生产环境"
-              />
-            </label>
+        <div className="flex flex-col gap-3">
+          <div className="text-caption text-[var(--text-secondary)]">
+            密码、私钥与 Token 一经提交即进入后端加密信封，任何接口与前端界面均不可读取明文
           </div>
-          <label className="form-field m-0">
-            <span>密文内容 *（Write-Only 掩码输入，提交后自动清零内存）</span>
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={newSecret}
-              onChange={(e) => setNewSecret(e.target.value)}
-              placeholder="输入密码、Token 或私钥口令..."
-            />
-          </label>
-        </form>
-      </LegacyAppModal>
+          {formErr ? <Alert type="error" content={formErr} /> : null}
+          <Form layout="vertical">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
+              <Form.Item label="凭据唯一标识" required>
+                <Input
+                  className="mono"
+                  value={newName}
+                  onChange={setNewName}
+                  placeholder="例如：payment-prod-ssh-key"
+                />
+              </Form.Item>
+              <Form.Item label="凭据类型" required>
+                <Select
+                  value={newKind}
+                  onChange={(val) => setNewKind(val as CredentialKind)}
+                  options={CREDENTIAL_KIND_OPTIONS}
+                />
+              </Form.Item>
+              <Form.Item label="登录用户名 / Robot 账号">
+                <Input className="mono" value={newUsername} onChange={setNewUsername} />
+              </Form.Item>
+              <Form.Item label="授权作用域 (业务域 / 环境)">
+                <Input
+                  value={newScope}
+                  onChange={setNewScope}
+                  placeholder="例如：订单中心 / 生产环境"
+                />
+              </Form.Item>
+            </div>
+            <Form.Item
+              label="密文内容（Write-Only 掩码输入，提交后自动清零内存）"
+              required
+            >
+              <PasswordInput
+                autoComplete="new-password"
+                value={newSecret}
+                onChange={setNewSecret}
+                placeholder="输入密码、Token 或私钥口令..."
+              />
+            </Form.Item>
+          </Form>
+        </div>
+      </AppModal>
 
       {/* Rotate Credential Modal */}
-      <LegacyAppModal
-        visible={!!rotateTarget}
+      <AppModal
+        visible={Boolean(rotateTarget)}
         size="sm"
         title={`轮换凭据密钥 · ${rotateTarget?.name ?? ''}`}
-        subtitle="适用于将 CMDB 初始交付 root 密码轮换为新强密码或定期合规换密，关联主机无需重新绑定"
         onCancel={() => setRotateTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setRotateTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+          <Space>
+            <Button onClick={() => setRotateTarget(null)}>取消</Button>
+            <Button
+              type="primary"
               disabled={!rotateNewSecret.trim()}
               onClick={() => {
                 if (!rotateTarget) return;
@@ -516,41 +582,44 @@ const CredentialListPage: React.FC<{
               }}
             >
               确认轮换并测活
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
         <div className="flex flex-col gap-3">
-          <div className="p-2.5 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[12px]">
-            关联受影响主机：<strong>{(hostCountByCred[rotateTarget?.name ?? ''] ?? []).length}</strong> 台
+          <div className="text-caption text-[var(--text-secondary)]">
+            适用于将 CMDB 初始交付 root 密码轮换为新强密码或定期合规换密，关联主机无需重新绑定
           </div>
-          <label className="form-field m-0">
-            <span>输入新密码或新密钥标识 *</span>
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={rotateNewSecret}
-              onChange={(e) => setRotateNewSecret(e.target.value)}
-              placeholder="全程脱敏输入..."
-            />
-          </label>
+          <div className="p-2.5 rounded-[var(--radius-lg)] bg-[var(--panel-muted)] border border-[var(--panel-border)] text-caption">
+            关联受影响主机：
+            <span className="font-medium tabular ml-1">
+              {(hostCountByCred[rotateTarget?.name ?? ''] ?? []).length}
+            </span>{' '}
+            台
+          </div>
+          <Form layout="vertical">
+            <Form.Item label="输入新密码或新密钥标识" required>
+              <PasswordInput
+                autoComplete="new-password"
+                value={rotateNewSecret}
+                onChange={setRotateNewSecret}
+                placeholder="全程脱敏输入..."
+              />
+            </Form.Item>
+          </Form>
         </div>
-      </LegacyAppModal>
+      </AppModal>
 
-      <LegacyAppModal
+      <AppModal
         visible={editCredTarget !== null}
         size="sm"
         title={`编辑凭据元信息 · ${editCredTarget?.name ?? ''}`}
-        subtitle="仅修改账号与授权作用域，历史密文严格执行 Write-Only 不回显"
         onCancel={() => setEditCredTarget(null)}
         footer={
-          <>
-            <button type="button" className="btn" onClick={() => setEditCredTarget(null)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+          <Space>
+            <Button onClick={() => setEditCredTarget(null)}>取消</Button>
+            <Button
+              type="primary"
               onClick={() => {
                 if (!editCredTarget) return;
                 updateCredential(editCredTarget.id, {
@@ -563,46 +632,43 @@ const CredentialListPage: React.FC<{
               }}
             >
               保存修改
-            </button>
-          </>
+            </Button>
+          </Space>
         }
       >
-        {editCredTarget && (
-          <div className="flex flex-col gap-3">
-            <label className="form-field m-0">
-              <span>凭据类型</span>
-              <select
-                value={editCredTarget.kind}
-                onChange={(e) =>
-                  setEditCredTarget({ ...editCredTarget, kind: e.target.value as CredentialKind })
-                }
-              >
-                <option value="SSH 私钥">SSH 私钥</option>
-                <option value="SSH 密码">SSH 密码</option>
-                <option value="SSH + Sudo 提权">SSH + Sudo 提权</option>
-                <option value="Harbor 镜像仓">Harbor 镜像仓</option>
-                <option value="Agent Token">Agent Token</option>
-              </select>
-            </label>
-            <label className="form-field m-0">
-              <span>登录账号</span>
-              <input
-                className="mono"
-                value={editCredTarget.username}
-                onChange={(e) => setEditCredTarget({ ...editCredTarget, username: e.target.value })}
-              />
-            </label>
-            <label className="form-field m-0">
-              <span>授权作用域</span>
-              <input
-                value={editCredTarget.scope}
-                onChange={(e) => setEditCredTarget({ ...editCredTarget, scope: e.target.value })}
-              />
-            </label>
+        {editCredTarget ? (
+          <div className="flex flex-col gap-2">
+            <div className="text-caption text-[var(--text-secondary)]">
+              仅修改账号与授权作用域，历史密文严格执行 Write-Only 不回显
+            </div>
+            <Form layout="vertical">
+              <Form.Item label="凭据类型">
+                <Select
+                  value={editCredTarget.kind}
+                  onChange={(val) =>
+                    setEditCredTarget({ ...editCredTarget, kind: val as CredentialKind })
+                  }
+                  options={CREDENTIAL_KIND_OPTIONS}
+                />
+              </Form.Item>
+              <Form.Item label="登录账号">
+                <Input
+                  className="mono"
+                  value={editCredTarget.username}
+                  onChange={(val) => setEditCredTarget({ ...editCredTarget, username: val })}
+                />
+              </Form.Item>
+              <Form.Item label="授权作用域">
+                <Input
+                  value={editCredTarget.scope}
+                  onChange={(val) => setEditCredTarget({ ...editCredTarget, scope: val })}
+                />
+              </Form.Item>
+            </Form>
           </div>
-        )}
-      </LegacyAppModal>
-    </LegacyPageContainer>
+        ) : null}
+      </AppModal>
+    </PageContainer>
   );
 };
 

@@ -1,34 +1,53 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  ArrowLeft,
-  CheckCircle2,
-  Cpu,
-  KeyRound,
-  Layers,
-  Play,
-  Plus,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-  Terminal,
-} from 'lucide-react';
+  Button,
+  Card,
+  Select,
+  Space,
+  Tabs,
+  Tag,
+  Tooltip,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
-  LegacyAppModal,
-  LegacyAppTable,
-  LegacyGovernanceSummaryBar,
-  LegacyPageContainer,
-} from '../../../../components';
+  IconApps,
+  IconArrowLeft,
+  IconCheckCircle,
+  IconCodeSquare,
+  IconDashboard,
+  IconRefresh,
+  IconSafe,
+  IconStorage,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
+  AppTable,
+  GovernanceSummaryBar,
+  PageContainer,
+  TABLE_ACTION_COLUMN_WIDTH,
+} from '@pantheon/base-ui';
 import type { View } from '../../../../core/router/types';
 import {
   BusinessPageHeader,
   StatusBadge,
   useOpsWorkflow,
+  type OpsDeployJobRecord,
+  type OpsServiceInstanceRecord,
 } from '../../shared';
 
 export interface CmdbHostDetailProps {
   onView: (v: View) => void;
   onToast: (title: string, desc: string) => void;
+}
+
+interface MonitoringTargetRow {
+  id: string;
+  exporter: string;
+  endpoint: string;
+  jobName: string;
+  interval: string;
+  status: '健康抓取' | '拉取延迟' | '未接入';
+  tone: 'ok' | 'warn' | 'idle';
 }
 
 const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
@@ -40,10 +59,8 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
     deployJobs,
     setActiveDeployJobId,
     setActiveBizDomain,
-    setWorkflowTargetIps,
     setObservabilityFocus,
     updateHost,
-    deployComponentToHosts,
   } = useOpsWorkflow();
 
   const host = useMemo(
@@ -71,17 +88,9 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
     [deployJobs, host],
   );
 
-  const monitoringTargets = useMemo(() => {
+  const monitoringTargets = useMemo<MonitoringTargetRow[]>(() => {
     const installed = host.installedComponents ?? [];
-    const list: Array<{
-      id: string;
-      exporter: string;
-      endpoint: string;
-      jobName: string;
-      interval: string;
-      status: '健康抓取' | '拉取延迟' | '未接入';
-      tone: 'ok' | 'warn' | 'idle';
-    }> = [
+    const list: MonitoringTargetRow[] = [
       {
         id: 'mt-node',
         exporter: 'node_exporter (宿主机系统指标)',
@@ -148,74 +157,286 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
     );
   };
 
-  const handleInstallObsAgent = () => {
-    const job = deployComponentToHosts({
-      componentId: 'comp-obs-agent',
-      version: 'v2.6.0',
-      targetIps: [host.ip],
-      domain: host.domain === '待分配空闲机' ? '订单中心' : host.domain,
-      env: host.env,
-      strategy: '单机即时安装 + Prometheus 自动注册',
-      credentialName: host.credentialName,
-    });
-    onToast(
-      '已创建采集器安装任务并纳管监控',
-      `任务 #${job.id} 已为 ${host.name} 接入 Node Exporter + Promtail`,
-    );
-  };
+  const instanceColumns: ColumnProps<OpsServiceInstanceRecord>[] = [
+    {
+      title: '服务实例 / 应用',
+      dataIndex: 'serviceName',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <Tooltip content={`${r.serviceName} (${r.appName} · ${r.carrier})`}>
+          <div className="min-w-0">
+            <div className="font-medium text-[var(--text-primary)] truncate">
+              {r.serviceName}
+            </div>
+            <div className="text-caption text-[var(--text-tertiary)] truncate">
+              {r.appName} · {r.carrier}
+            </div>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '监听端点',
+      dataIndex: 'endpoint',
+      width: 180,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <span className="mono text-caption text-[var(--text-primary)] whitespace-nowrap">
+          {r.endpoint}
+        </span>
+      ),
+    },
+    {
+      title: '运行版本 / 基线',
+      dataIndex: 'version',
+      width: 220,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <span className="mono text-caption whitespace-nowrap">
+          {r.version}{' '}
+          <span className="text-[var(--text-tertiary)]">(基线 {r.baselineVersion})</span>
+        </span>
+      ),
+    },
+    {
+      title: '健康状态',
+      dataIndex: 'status',
+      width: 120,
+      render: (_: unknown, r) => <StatusBadge tone={r.tone}>{r.status}</StatusBadge>,
+    },
+    {
+      title: '操作',
+      dataIndex: 'action',
+      width: TABLE_ACTION_COLUMN_WIDTH.single,
+      fixed: 'right',
+      render: (_: unknown, r) => (
+        <Button
+          type="text"
+          size="mini"
+          onClick={() => {
+            setObservabilityFocus({
+              mode: 'service',
+              domain: r.domain,
+              hostIp: host.ip,
+              serviceName: r.serviceName,
+            });
+            onView('traces');
+          }}
+        >
+          查看调用链
+        </Button>
+      ),
+    },
+  ];
+
+  const taskColumns: ColumnProps<OpsDeployJobRecord>[] = [
+    {
+      title: '任务单号 / 名称',
+      dataIndex: 'id',
+      width: 260,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <Tooltip content={`#${r.id} · ${r.name} (${r.template})`}>
+          <div className="min-w-0">
+            <div
+              role="button"
+              tabIndex={0}
+              className="font-medium text-[var(--brand-primary)] hover:underline truncate cursor-pointer"
+              onClick={() => {
+                setActiveDeployJobId(r.id);
+                onView('deployTaskDetail');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setActiveDeployJobId(r.id);
+                  onView('deployTaskDetail');
+                }
+              }}
+            >
+              <span className="mono">#{r.id}</span> · {r.name}
+            </div>
+            <div className="text-caption text-[var(--text-tertiary)] truncate">
+              {r.template}
+            </div>
+          </div>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '变更对象 / 版本',
+      dataIndex: 'service',
+      width: 220,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <span className="mono text-caption whitespace-nowrap">
+          {r.service}: {r.fromVer} → <strong>{r.targetVer}</strong>
+        </span>
+      ),
+    },
+    {
+      title: '发布策略',
+      dataIndex: 'strategy',
+      width: 180,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <Tooltip content={r.strategy}>
+          <span className="block truncate text-caption text-[var(--text-secondary)]">
+            {r.strategy}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '任务状态',
+      dataIndex: 'status',
+      width: 120,
+      render: (_: unknown, r) => (
+        <StatusBadge
+          tone={
+            r.status === '全部成功'
+              ? 'ok'
+              : r.status === '部分失败'
+                ? 'danger'
+                : 'warn'
+          }
+        >
+          {r.status}
+        </StatusBadge>
+      ),
+    },
+    {
+      title: '操作',
+      dataIndex: 'action',
+      width: 128,
+      fixed: 'right',
+      render: (_: unknown, r) => (
+        <Button
+          type="text"
+          size="mini"
+          onClick={() => {
+            setActiveDeployJobId(r.id);
+            onView('deployTaskDetail');
+          }}
+        >
+          进入任务详情
+        </Button>
+      ),
+    },
+  ];
+
+  const monitoringColumns: ColumnProps<MonitoringTargetRow>[] = [
+    {
+      title: '采集组件',
+      dataIndex: 'exporter',
+      width: 240,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <Tooltip content={r.exporter}>
+          <span className="block truncate font-medium text-body-sm text-[var(--text-primary)]">
+            {r.exporter}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: 'Scrape Endpoint',
+      dataIndex: 'endpoint',
+      width: 220,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <span className="mono text-caption whitespace-nowrap">{r.endpoint}</span>
+      ),
+    },
+    {
+      title: 'Prometheus / Loki Job',
+      dataIndex: 'jobName',
+      width: 200,
+      ellipsis: true,
+      render: (_: unknown, r) => (
+        <span className="mono text-caption whitespace-nowrap">{r.jobName}</span>
+      ),
+    },
+    {
+      title: '采集状态',
+      dataIndex: 'status',
+      width: 120,
+      render: (_: unknown, r) => <StatusBadge tone={r.tone}>{r.status}</StatusBadge>,
+    },
+    {
+      title: '探活',
+      dataIndex: 'probe',
+      width: TABLE_ACTION_COLUMN_WIDTH.single,
+      fixed: 'right',
+      render: (_: unknown, r) => (
+        <Button
+          type="text"
+          size="mini"
+          onClick={() => {
+            updateHost(host.ip, { monitoringStatus: '采集中' });
+            onToast(
+              '监控目标探活正常 (HTTP 200)',
+              `${r.endpoint} 响应耗时 9ms，指标样本流正常`,
+            );
+          }}
+        >
+          立即探活
+        </Button>
+      ),
+    },
+  ];
 
   return (
-    <LegacyPageContainer>
+    <PageContainer>
       <BusinessPageHeader
         eyebrow="CMDB / 主机资产详情"
         title={`主机详情 · ${host.name}`}
         description="主机硬件规格、系统内核与标签事实底账；下游服务实例与变更记录通过只读引用松耦合展示。"
         extra={
-          <div className="head-buttons">
-            <button type="button" className="btn" onClick={() => onView('cmdb')}>
-              <ArrowLeft size={13} />
-              <span>返回主机列表</span>
-            </button>
-            <select
-              className="select"
+          <Space size={8} wrap>
+            <Button icon={<IconArrowLeft />} onClick={() => onView('cmdb')}>
+              返回主机列表
+            </Button>
+            <Select
+              style={{ width: 240 }}
               aria-label="快速切换受管主机"
               value={host.id}
-              onChange={(e) => setActiveHostId(e.target.value)}
-            >
-              {hosts.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name} ({h.ip})
-                </option>
-              ))}
-            </select>
-            <button type="button" className="btn" onClick={handleCollectConfig}>
-              <RefreshCw size={13} />
-              <span>一次性 SSH 重采硬件</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+              onChange={(val) => setActiveHostId(val)}
+              options={hosts.map((h) => ({
+                label: `${h.name} (${h.ip})`,
+                value: h.id,
+              }))}
+            />
+            <Button icon={<IconRefresh />} onClick={handleCollectConfig}>
+              一次性 SSH 重采硬件
+            </Button>
+            <Button
+              type="primary"
+              icon={<IconCodeSquare />}
               onClick={() => setTerminalOpen(true)}
             >
-              <Terminal size={13} />
-              <span>Web SSH 终端</span>
-            </button>
-          </div>
+              Web SSH 终端
+            </Button>
+          </Space>
         }
       />
 
-      <LegacyGovernanceSummaryBar
+      <GovernanceSummaryBar
+        title={`${host.name} (${host.ip}:${host.sshPort})`}
         metrics={[
           {
+            key: 'status',
             label: '资产状态与最近采集',
             value: `${host.status} · ${host.seen}`,
-            tone: host.tone === 'danger' ? 'warn' : 'ok',
           },
           {
+            key: 'specs',
             label: '客观硬件规格',
             value: `${host.cpuCores} vCPU / ${host.memGb} GiB / ${host.diskGb} GiB`,
           },
           {
+            key: 'domain',
             label: '业务域引用 (可选快照)',
             value:
               !host.domain || host.domain === '未关联'
@@ -223,150 +444,124 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
                 : `${host.domain} · ${host.env}`,
           },
           {
+            key: 'labels',
             label: '资源标签键值',
             value: `${Object.keys(host.labels ?? {}).length} 项标签`,
-            tone: 'ok',
           },
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 mb-3">
-        <div className="card p-4 lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5 mb-3">
-            <div className="flex items-center gap-2">
-              <Server size={14} className="text-[var(--primary)]" />
-              <span className="text-[13px] font-semibold">主机硬件与系统事实底账</span>
-            </div>
-            <StatusBadge tone={host.tone}>{host.status}</StatusBadge>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-y-2.5 gap-x-4 text-[13px]">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 my-3">
+        <Card
+          className="page-panel lg:col-span-7"
+          title={
+            <span className="inline-flex items-center gap-2 text-body font-medium">
+              <IconStorage className="text-[var(--brand-primary)]" />
+              <span>主机硬件与系统事实底账</span>
+            </span>
+          }
+          extra={<StatusBadge tone={host.tone}>{host.status}</StatusBadge>}
+        >
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-y-3 gap-x-4 text-body-sm">
             <div>
-              <span className="block text-[11px] text-[var(--text-muted)]">主机名</span>
-              <strong className="mono">{host.name}</strong>
+              <span className="block text-caption text-[var(--text-tertiary)]">主机名</span>
+              <strong className="font-medium text-[var(--text-primary)]">{host.name}</strong>
             </div>
             <div>
-              <span className="block text-[11px] text-[var(--text-muted)]">SSH 端点</span>
+              <span className="block text-caption text-[var(--text-tertiary)]">SSH 端点</span>
               <span className="mono">
                 {host.ip}:{host.sshPort}
               </span>
             </div>
             <div>
-              <span className="block text-[11px] text-[var(--text-muted)]">操作系统与内核</span>
+              <span className="block text-caption text-[var(--text-tertiary)]">操作系统与内核</span>
               <span>
-                {host.os} (<code className="mono text-[11px]">{host.kernel}</code>)
+                {host.os} (<code className="mono text-caption">{host.kernel}</code>)
               </span>
             </div>
             <div>
-              <span className="block text-[11px] text-[var(--text-muted)]">业务域引用 (松耦合可选)</span>
+              <span className="block text-caption text-[var(--text-tertiary)]">
+                业务域引用 (松耦合可选)
+              </span>
               {host.domain && host.domain !== '未关联' && host.domain !== '待分配空闲机' ? (
-                <button
-                  type="button"
-                  className="text-[var(--primary)] font-medium hover:underline inline-flex items-center gap-1"
+                <Button
+                  type="text"
+                  size="mini"
+                  icon={<IconApps />}
                   onClick={() => {
                     setActiveBizDomain(host.domain);
                     onView('bizscopeDetail');
                   }}
                 >
-                  <Layers size={12} />
-                  <span>
-                    {host.domain} · {host.env}
-                  </span>
-                </button>
+                  {host.domain} · {host.env}
+                </Button>
               ) : (
-                <span className="text-[var(--text-muted)]">未关联（独立资源）</span>
+                <span className="text-[var(--text-tertiary)]">未关联（独立资源）</span>
               )}
             </div>
             <div>
-              <span className="block text-[11px] text-[var(--text-muted)]">配置采集方式</span>
-              <span className="text-[12px]">SSH 即采即弃（不存部署凭据）</span>
+              <span className="block text-caption text-[var(--text-tertiary)]">配置采集方式</span>
+              <span className="text-caption text-[var(--text-secondary)]">
+                SSH 即采即弃（不存部署凭据）
+              </span>
             </div>
             <div>
-              <span className="block text-[11px] text-[var(--text-muted)]">责任团队</span>
+              <span className="block text-caption text-[var(--text-tertiary)]">责任团队</span>
               <span>{host.owner}</span>
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="card p-4 lg:col-span-5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5 mb-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck size={14} className="text-[var(--primary)]" />
-                <span className="text-[13px] font-semibold">HostKey 指纹与规范标签</span>
-              </div>
-              <span
-                className={`badge ${
-                  fingerprintTrusted ? 'badge-success' : 'badge-warning'
-                }`}
-              >
-                {fingerprintTrusted ? 'ED25519 已锁定' : '待复核'}
-              </span>
-            </div>
-            <div className="rounded bg-[var(--surface-subtle)] border border-[var(--border)] px-3 py-2 flex items-center justify-between gap-2 mb-3">
-              <code className="mono text-[12px] truncate">
+        <Card
+          className="page-panel lg:col-span-5"
+          title={
+            <span className="inline-flex items-center gap-2 text-body font-medium">
+              <IconSafe className="text-[var(--brand-primary)]" />
+              <span>HostKey 指纹与规范标签</span>
+            </span>
+          }
+          extra={
+            <Tag size="small" color={fingerprintTrusted ? 'green' : 'orange'}>
+              {fingerprintTrusted ? 'ED25519 已锁定' : '待复核'}
+            </Tag>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <div className="rounded-[var(--radius-md)] bg-[var(--panel-muted)] border border-[var(--panel-border)] px-3 py-2 flex items-center justify-between gap-2">
+              <code className="mono text-caption truncate text-[var(--text-primary)]">
                 SHA256:p9K2xV8mQ4L7nR3wT6yB1cF5hJ0dG8sA2eU4iO9pL3k
               </code>
-              <button
-                type="button"
-                className="btn btn-sm shrink-0"
+              <Button
+                size="mini"
                 onClick={() => {
                   setFingerprintTrusted(true);
                   onToast('SSH 指纹基线已更新', `${host.ip} HostKey 指纹已锁定至会话缓存`);
                 }}
               >
                 复核指纹
-              </button>
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {Object.entries(host.labels ?? {}).map(([k, v]) => (
+                <Tag key={k} size="small" className="mono">
+                  {k}={v}
+                </Tag>
+              ))}
             </div>
           </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {Object.entries(host.labels ?? {}).map(([k, v]) => (
-              <span key={k} className="badge badge-neutral mono">
-                {k}={v}
-              </span>
-            ))}
-          </div>
-        </div>
+        </Card>
       </div>
 
-      <div className="card">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setTab('hardware')}
-              className={`btn btn-sm ${tab === 'hardware' ? 'btn-primary' : ''}`}
-            >
-              硬件磁盘与已装包事实
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('instances')}
-              className={`btn btn-sm ${tab === 'instances' ? 'btn-primary' : ''}`}
-            >
-              外部服务实例引用 ({hostInstances.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('tasks')}
-              className={`btn btn-sm ${tab === 'tasks' ? 'btn-primary' : ''}`}
-            >
-              外部部署记录引用 ({hostDeployTasks.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('monitoring')}
-              className={`btn btn-sm ${tab === 'monitoring' ? 'btn-primary' : ''}`}
-            >
-              外部观测端点参考 ({monitoringTargets.length})
-            </button>
-          </div>
-
-          {tab === 'monitoring' && (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="btn btn-sm"
+      <Card className="page-panel">
+        <Tabs
+          activeTab={tab}
+          onChange={(k) => setTab(k as typeof tab)}
+          extra={
+            tab === 'monitoring' ? (
+              <Button
+                size="small"
+                icon={<IconDashboard />}
                 onClick={() => {
                   setObservabilityFocus({
                     mode: 'host',
@@ -377,256 +572,107 @@ const CmdbHostDetail: React.FC<CmdbHostDetailProps> = ({ onView, onToast }) => {
                   onView('metrics');
                 }}
               >
-                <Activity size={12} />
-                <span>打开外部指标查询</span>
-              </button>
-            </div>
-          )}
-        </div>
-
-        {tab === 'instances' && (
-          <LegacyAppTable
-            data={hostInstances}
-            rowKey={(r) => r.id}
-            emptyText="当前主机暂未挂载业务服务实例，可前往「安装部署 → 软件组件」下发制品。"
-            columns={[
-              {
-                key: 'serviceName',
-                title: '服务实例 / 应用',
-                render: (r) => (
-                  <div>
-                    <strong className="mono text-[13px]">{r.serviceName}</strong>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {r.appName} · {r.carrier}
-                    </div>
-                  </div>
-                ),
-              },
-              {
-                key: 'endpoint',
-                title: '监听端点',
-                render: (r) => <span className="mono text-[12px]">{r.endpoint}</span>,
-              },
-              {
-                key: 'version',
-                title: '运行版本 / 基线',
-                render: (r) => (
-                  <span className="mono text-[12px]">
-                    {r.version}{' '}
-                    <span className="text-[var(--text-muted)]">
-                      (基线 {r.baselineVersion})
+                打开外部指标查询
+              </Button>
+            ) : null
+          }
+        >
+          <Tabs.TabPane key="hardware" title="硬件磁盘与已装包事实">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-body-sm">
+              <div className="rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)] p-3.5 space-y-2">
+                <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                  <IconStorage className="text-[var(--brand-primary)]" />
+                  <span>已安装受管软件包 ({(host.installedComponents ?? []).length})</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(host.installedComponents ?? []).length === 0 ? (
+                    <span className="text-[var(--text-tertiary)]">
+                      纯净裸机，尚未安装业务组件
                     </span>
-                  </span>
-                ),
-              },
-              {
-                key: 'status',
-                title: '健康状态',
-                width: '120px',
-                render: (r) => <StatusBadge tone={r.tone}>{r.status}</StatusBadge>,
-              },
-              {
-                key: 'action',
-                title: '操作',
-                width: '140px',
-                align: 'right',
-                render: (r) => (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      setObservabilityFocus({
-                        mode: 'service',
-                        domain: r.domain,
-                        hostIp: host.ip,
-                        serviceName: r.serviceName,
-                      });
-                      onView('traces');
-                    }}
-                  >
-                    查看调用链
-                  </button>
-                ),
-              },
-            ]}
-          />
-        )}
-
-        {tab === 'tasks' && (
-          <LegacyAppTable
-            data={hostDeployTasks}
-            rowKey={(r) => r.id}
-            emptyText="当前主机暂无历史部署任务记录"
-            columns={[
-              {
-                key: 'id',
-                title: '任务单号 / 名称',
-                render: (r) => (
-                  <div>
-                    <button
-                      type="button"
-                      className="mono font-semibold text-[var(--primary)] hover:underline"
-                      onClick={() => {
-                        setActiveDeployJobId(r.id);
-                        onView('deployTaskDetail');
-                      }}
-                    >
-                      #{r.id} · {r.name}
-                    </button>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {r.template}
-                    </div>
-                  </div>
-                ),
-              },
-              {
-                key: 'service',
-                title: '变更对象 / 版本',
-                render: (r) => (
-                  <span className="mono text-[12px]">
-                    {r.service}: {r.fromVer} → <strong>{r.targetVer}</strong>
-                  </span>
-                ),
-              },
-              {
-                key: 'strategy',
-                title: '发布策略',
-                render: (r) => <span className="text-[12px]">{r.strategy}</span>,
-              },
-              {
-                key: 'status',
-                title: '任务状态',
-                width: '120px',
-                render: (r) => (
-                  <StatusBadge
-                    tone={
-                      r.status === '全部成功'
-                        ? 'ok'
-                        : r.status === '部分失败'
-                          ? 'danger'
-                          : 'warn'
-                    }
-                  >
-                    {r.status}
-                  </StatusBadge>
-                ),
-              },
-              {
-                key: 'action',
-                title: '操作',
-                width: '120px',
-                align: 'right',
-                render: (r) => (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      setActiveDeployJobId(r.id);
-                      onView('deployTaskDetail');
-                    }}
-                  >
-                    进入任务详情
-                  </button>
-                ),
-              },
-            ]}
-          />
-        )}
-
-        {tab === 'monitoring' && (
-          <LegacyAppTable
-            data={monitoringTargets}
-            rowKey={(r) => r.id}
-            columns={[
-              {
-                key: 'exporter',
-                title: '采集组件',
-                render: (r) => (
-                  <span className="font-medium text-[13px]">{r.exporter}</span>
-                ),
-              },
-              {
-                key: 'endpoint',
-                title: 'Scrape Endpoint',
-                render: (r) => <span className="mono text-[12px]">{r.endpoint}</span>,
-              },
-              {
-                key: 'jobName',
-                title: 'Prometheus / Loki Job',
-                render: (r) => <span className="mono text-[12px]">{r.jobName}</span>,
-              },
-              {
-                key: 'status',
-                title: '采集状态',
-                width: '120px',
-                render: (r) => <StatusBadge tone={r.tone}>{r.status}</StatusBadge>,
-              },
-              {
-                key: 'probe',
-                title: '探活',
-                width: '120px',
-                align: 'right',
-                render: (r) => (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      updateHost(host.ip, { monitoringStatus: '采集中' });
-                      onToast(
-                        '监控目标探活正常 (HTTP 200)',
-                        `${r.endpoint} 响应耗时 9ms，指标样本流正常`,
-                      );
-                    }}
-                  >
-                    立即探活
-                  </button>
-                ),
-              },
-            ]}
-          />
-        )}
-
-        {tab === 'hardware' && (
-          <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px]">
-            <div className="rounded border border-[var(--border)] p-3 space-y-2">
-              <div className="flex items-center gap-1.5 font-semibold">
-                <Cpu size={14} className="text-[var(--primary)]" />
-                <span>已安装受管软件包 ({(host.installedComponents ?? []).length})</span>
+                  ) : (
+                    (host.installedComponents ?? []).map((pkg) => (
+                      <Tag key={pkg} size="small" color="arcoblue" className="mono">
+                        <IconCheckCircle className="mr-1" />
+                        {pkg}
+                      </Tag>
+                    ))
+                  )}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(host.installedComponents ?? []).length === 0 ? (
-                  <span className="text-[var(--text-muted)]">纯净裸机，尚未安装业务组件</span>
-                ) : (
-                  (host.installedComponents ?? []).map((pkg) => (
-                    <span key={pkg} className="badge badge-info mono">
-                      <CheckCircle2 size={11} />
-                      <span>{pkg}</span>
-                    </span>
-                  ))
-                )}
+              <div className="rounded-[var(--radius-md)] border border-[var(--panel-border)] bg-[var(--panel-muted)] p-3.5 space-y-1.5 text-caption">
+                <div className="font-medium text-body-sm text-[var(--text-primary)]">
+                  文件系统与主网卡摘要
+                </div>
+                <div className="mono text-[var(--text-secondary)]">
+                  eth0 · {host.ip}/24 · MTU 1500 · 10GbE Up
+                </div>
+                <div className="tabular text-[var(--text-secondary)]">
+                  / (xfs) · 80 GiB · 已用 28% | /data (xfs) · {host.diskGb - 80} GiB · 已用{' '}
+                  {host.diskPct}%
+                </div>
               </div>
             </div>
-            <div className="rounded border border-[var(--border)] p-3 space-y-1.5 mono text-[12px]">
-              <div className="font-sans font-semibold text-[13px]">文件系统与主网卡摘要</div>
-              <div>eth0 · {host.ip}/24 · MTU 1500 · 10GbE Up</div>
-              <div>
-                / (xfs) · 80 GiB · 已用 28% | /data (xfs) · {host.diskGb - 80} GiB · 已用{' '}
-                {host.diskPct}%
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+          </Tabs.TabPane>
 
-      <LegacyAppModal
+          <Tabs.TabPane
+            key="instances"
+            title={`外部服务实例引用 (${hostInstances.length})`}
+          >
+            <AppTable<OpsServiceInstanceRecord>
+              data={hostInstances}
+              rowKey="id"
+              columns={instanceColumns}
+              emptyText="当前主机暂未挂载业务服务实例，可前往「安装部署 → 软件组件」下发制品。"
+              scroll={{ x: 'max-content' }}
+              pagination={false}
+            />
+          </Tabs.TabPane>
+
+          <Tabs.TabPane
+            key="tasks"
+            title={`外部部署记录引用 (${hostDeployTasks.length})`}
+          >
+            <AppTable<OpsDeployJobRecord>
+              data={hostDeployTasks}
+              rowKey="id"
+              columns={taskColumns}
+              emptyText="当前主机暂无历史部署任务记录"
+              scroll={{ x: 'max-content' }}
+              pagination={false}
+            />
+          </Tabs.TabPane>
+
+          <Tabs.TabPane
+            key="monitoring"
+            title={`外部观测端点参考 (${monitoringTargets.length})`}
+          >
+            <AppTable<MonitoringTargetRow>
+              data={monitoringTargets}
+              rowKey="id"
+              columns={monitoringColumns}
+              emptyText="当前主机暂无监控采集端点"
+              scroll={{ x: 'max-content' }}
+              pagination={false}
+            />
+          </Tabs.TabPane>
+        </Tabs>
+      </Card>
+
+      <AppModal
         visible={terminalOpen}
         size="lg"
         title={`Web SSH 安全终端 · ${host.sshUser}@${host.ip}:${host.sshPort}`}
-        subtitle={`托管凭据 ${host.credentialName} 免密注入（不暴露私钥/密码明文）`}
         onCancel={() => setTerminalOpen(false)}
+        footer={
+          <Button onClick={() => setTerminalOpen(false)}>关闭终端</Button>
+        }
       >
-        <pre className="m-0 rounded bg-[#0b1220] p-4 font-mono text-[12px] leading-relaxed text-[#a7f3d0] overflow-x-auto">
-{`Connected to ${host.name} (${host.ip}:${host.sshPort}) via Pantheon Bastion
+        <div className="flex flex-col gap-2">
+          <div className="text-caption text-[var(--text-secondary)]">
+            托管凭据 <span className="mono">{host.credentialName}</span> 免密注入（不暴露私钥/密码明文）
+          </div>
+          <pre className="m-0 rounded-[var(--radius-md)] bg-[var(--shell-sider-bg)] p-4 mono text-caption leading-relaxed text-[var(--shell-sider-text)] overflow-x-auto">
+            {`Connected to ${host.name} (${host.ip}:${host.sshPort}) via Pantheon Bastion
 HostKey ED25519 verified · Audit Session #TERM-${host.ip.replace(/\./g, '')}
 [${host.sshUser}@${host.name} ~]$ uname -sr && uptime
 ${host.os} (${host.kernel})
@@ -634,9 +680,10 @@ ${host.os} (${host.kernel})
 [${host.sshUser}@${host.name} ~]$ df -h /data
 Filesystem      Size  Used Avail Use% Mounted on
 /dev/nvme1n1p1  ${host.diskGb - 80}G  ${Math.round(((host.diskGb - 80) * host.diskPct) / 100)}G  ${Math.round(((host.diskGb - 80) * (100 - host.diskPct)) / 100)}G  ${host.diskPct}% /data`}
-        </pre>
-      </LegacyAppModal>
-    </LegacyPageContainer>
+          </pre>
+        </div>
+      </AppModal>
+    </PageContainer>
   );
 };
 

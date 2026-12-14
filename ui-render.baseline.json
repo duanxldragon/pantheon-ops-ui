@@ -1,251 +1,68 @@
 {
   "$comment": "UI render audit frozen findings; may only decrease.",
   "views": {
-    "desktop /dashboard": {
-      "small-text": 3
-    },
-    "desktop /business/cmdb/host": {
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/cmdb/group": {
-      "cell-char-wrap": 7,
-      "small-text": 10
-    },
-    "desktop /business/cmdb/label": {
-      "cell-char-wrap": 1,
-      "small-text": 3
-    },
-    "desktop /business/bizscope/list": {
-      "small-text": 3
-    },
-    "desktop /business/bizscope/environment": {
-      "small-text": 3
-    },
-    "desktop /business/bizscope/binding/unbound": {
-      "cell-char-wrap": 1,
-      "small-text": 3
-    },
-    "desktop /business/bizscope/binding/allocated": {
-      "small-text": 3
-    },
-    "desktop /business/database/mysql": {
-      "cell-char-wrap": 6,
-      "action-col-clipped": 1,
-      "small-text": 13
-    },
-    "desktop /business/database/postgres": {
-      "cell-char-wrap": 4,
-      "action-col-clipped": 1,
-      "small-text": 10
-    },
-    "desktop /business/middleware/redis": {
-      "cell-char-wrap": 3,
-      "small-text": 6
-    },
-    "desktop /business/middleware/mq": {
-      "cell-char-wrap": 4,
-      "small-text": 6
-    },
-    "desktop /business/middleware/gateway": {
-      "cell-char-wrap": 1,
-      "small-text": 5
-    },
-    "desktop /business/service/application": {
-      "small-text": 7
-    },
-    "desktop /business/service/catalog": {
-      "cell-char-wrap": 2,
-      "small-text": 3
-    },
-    "desktop /business/service/instance/process": {
-      "cell-char-wrap": 9,
-      "small-text": 7
-    },
-    "desktop /business/service/instance/dependencies": {
-      "cell-char-wrap": 1,
-      "small-text": 3
-    },
-    "desktop /business/service/topology": {
-      "small-text": 3
-    },
-    "desktop /business/deploy/adhoc": {
-      "small-text": 3
-    },
-    "desktop /business/deploy/package": {
-      "cell-char-wrap": 7,
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/deploy/template": {
-      "cell-char-wrap": 4,
-      "small-text": 3
-    },
-    "desktop /business/deploy/credential": {
-      "cell-char-wrap": 11,
-      "action-col-clipped": 1,
-      "small-text": 8
-    },
-    "desktop /business/deploy/task": {
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/filedist/library": {
-      "cell-char-wrap": 8,
-      "small-text": 3
-    },
-    "desktop /business/filedist/task": {
-      "small-text": 3
-    },
-    "desktop /business/filedist/storage": {
-      "cell-char-wrap": 7,
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/k8s/cluster": {
-      "cell-char-wrap": 5,
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/k8s/workload": {
-      "cell-char-wrap": 12,
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/k8s/pod": {
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/k8s/service": {
-      "action-col-clipped": 1,
-      "small-text": 6
-    },
-    "desktop /business/k8s/ingress": {
-      "action-col-clipped": 1,
-      "small-text": 7
-    },
-    "desktop /business/k8s/config/configmaps": {
-      "action-col-clipped": 1,
-      "small-text": 6
-    },
-    "desktop /business/k8s/config/secrets": {
-      "cell-char-wrap": 1,
-      "action-col-clipped": 1,
-      "small-text": 5
-    },
-    "desktop /business/k8s/storage/pvc": {
-      "small-text": 3
-    },
-    "desktop /business/k8s/storage/pv": {
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/k8s/storage/storageclass": {
-      "small-text": 3
-    },
-    "desktop /business/k8s/release": {
-      "cell-char-wrap": 1,
-      "small-text": 3
-    },
-    "desktop /business/k8s/backup": {
-      "small-text": 3
-    },
-    "desktop /business/k8s/sync": {
-      "cell-char-wrap": 3,
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/k8s/rbac": {
-      "small-text": 3
-    },
-    "desktop /business/cicd/argocd/applications": {
-      "small-text": 3
-    },
-    "desktop /business/cicd/argocd/repositories": {
-      "cell-char-wrap": 8,
-      "action-col-clipped": 1,
-      "small-text": 7
-    },
-    "desktop /business/cicd/argocd/servers": {
-      "cell-char-wrap": 9,
-      "action-col-clipped": 1,
-      "small-text": 13
-    },
-    "desktop /business/observability/overview": {
-      "cell-char-wrap": 2,
-      "small-text": 3
-    },
-    "desktop /business/observability/targets": {
-      "small-text": 18
-    },
-    "desktop /business/observability/datasources": {
-      "cell-char-wrap": 2,
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "desktop /business/observability/metrics/host": {
-      "small-text": 3
-    },
-    "desktop /business/observability/metrics/apm": {
-      "small-text": 3
-    },
-    "desktop /business/observability/logs": {
-      "small-text": 3
-    },
-    "desktop /business/observability/traces": {
-      "small-text": 3
-    },
-    "desktop /business/observability/alerts/events": {
-      "small-text": 6
-    },
-    "desktop /business/observability/alerts/rules": {
-      "small-text": 7
-    },
-    "desktop /business/observability/alerts/silences": {
-      "small-text": 3
-    },
-    "desktop /business/observability/alerts/channels": {
-      "cell-char-wrap": 1,
-      "small-text": 3
-    },
-    "desktop /system/user": {
-      "cell-char-wrap": 10,
-      "action-col-clipped": 1,
-      "small-text": 18
-    },
-    "laptop /dashboard": {
-      "topbar-overlap": 1,
-      "small-text": 3
-    },
-    "laptop /business/cmdb/host": {
-      "topbar-overlap": 1,
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "laptop /business/k8s/workload": {
-      "topbar-overlap": 1,
-      "cell-char-wrap": 12,
-      "action-col-clipped": 1,
-      "small-text": 3
-    },
-    "mobile /dashboard": {
-      "small-text": 2
-    },
-    "mobile /business/cmdb/host": {
-      "action-col-clipped": 1,
-      "small-text": 2
-    },
-    "mobile /business/k8s/workload": {
-      "cell-char-wrap": 12,
-      "action-col-clipped": 1,
-      "small-text": 2
-    },
-    "dark /dashboard": {
-      "small-text": 3
-    },
-    "dark /business/cmdb/host": {
-      "action-col-clipped": 1,
-      "small-text": 3
-    }
+    "desktop /dashboard": {},
+    "desktop /business/cmdb/host": {},
+    "desktop /business/cmdb/group": {},
+    "desktop /business/cmdb/label": {},
+    "desktop /business/bizscope/list": {},
+    "desktop /business/bizscope/environment": {},
+    "desktop /business/bizscope/binding/unbound": {},
+    "desktop /business/bizscope/binding/allocated": {},
+    "desktop /business/database/mysql": {},
+    "desktop /business/database/postgres": {},
+    "desktop /business/middleware/redis": {},
+    "desktop /business/middleware/mq": {},
+    "desktop /business/middleware/gateway": {},
+    "desktop /business/service/application": {},
+    "desktop /business/service/catalog": {},
+    "desktop /business/service/instance/process": {},
+    "desktop /business/service/instance/dependencies": {},
+    "desktop /business/service/topology": {},
+    "desktop /business/deploy/adhoc": {},
+    "desktop /business/deploy/package": {},
+    "desktop /business/deploy/template": {},
+    "desktop /business/deploy/credential": {},
+    "desktop /business/deploy/task": {},
+    "desktop /business/filedist/library": {},
+    "desktop /business/filedist/task": {},
+    "desktop /business/filedist/storage": {},
+    "desktop /business/k8s/cluster": {},
+    "desktop /business/k8s/workload": {},
+    "desktop /business/k8s/pod": {},
+    "desktop /business/k8s/service": {},
+    "desktop /business/k8s/ingress": {},
+    "desktop /business/k8s/config/configmaps": {},
+    "desktop /business/k8s/config/secrets": {},
+    "desktop /business/k8s/storage/pvc": {},
+    "desktop /business/k8s/storage/pv": {},
+    "desktop /business/k8s/storage/storageclass": {},
+    "desktop /business/k8s/release": {},
+    "desktop /business/k8s/backup": {},
+    "desktop /business/k8s/sync": {},
+    "desktop /business/k8s/rbac": {},
+    "desktop /business/cicd/argocd/applications": {},
+    "desktop /business/cicd/argocd/repositories": {},
+    "desktop /business/cicd/argocd/servers": {},
+    "desktop /business/observability/overview": {},
+    "desktop /business/observability/targets": {},
+    "desktop /business/observability/datasources": {},
+    "desktop /business/observability/metrics/host": {},
+    "desktop /business/observability/metrics/apm": {},
+    "desktop /business/observability/logs": {},
+    "desktop /business/observability/traces": {},
+    "desktop /business/observability/alerts/events": {},
+    "desktop /business/observability/alerts/rules": {},
+    "desktop /business/observability/alerts/silences": {},
+    "desktop /business/observability/alerts/channels": {},
+    "desktop /system/user": {},
+    "laptop /dashboard": {},
+    "laptop /business/cmdb/host": {},
+    "laptop /business/k8s/workload": {},
+    "mobile /dashboard": {},
+    "mobile /business/cmdb/host": {},
+    "mobile /business/k8s/workload": {},
+    "dark /dashboard": {},
+    "dark /business/cmdb/host": {}
   }
 }
